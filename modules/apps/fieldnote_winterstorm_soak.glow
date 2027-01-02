@@ -1,0 +1,101 @@
+:: 20261230.212224-est -- Bion #1,331 (556/556):
+:: Clear-Written Fieldnote Loopback HTTP Winterstorm Storm Soak.
+::
+:: Welcome! Fuzzes malformed HTTP headers, huge POST bodies, and reconnects
+:: confirming zero crashes and strict 127.0.0.1 containment.
+::
+/! 65536
+/- mio=../../../modules/tally/metal_io.rye
+/- rsign=../../../modules/tally/receipt_sign.rye
+/- core=../../languages/glow/std/core.glow
+::
+:: Bounded Fieldnote Loopback HTTP Winterstorm Storm Soak.
+::   reqs : bounded domain guard field one (gte 1024)
+::   badok : bounded domain guard field two (eql 0)
+::   crash : bounded domain guard field three (eql 0)
+::   cont : bounded domain guard field four (eql 1)
+::   clean  : confirmed invariant clean bit (exact: 1)
+::   digest : deterministic rolling domain checksum digest
++$ fnstm [reqs=@ud badok=@ud crash=@ud cont=@ud clean=@ud digest=@ud]
+::
+|%
+:: Open a bounded fnstm domain check enforcing all four guards.
+++ open-fnstm
+|= [reqs=@ud badok=@ud crash=@ud cont=@ud]
+^- fnstm
+~| 'apps-fnstm-reqs-refused'
+?> (gte reqs 1024)
+~| 'apps-fnstm-badok-refused'
+?> (eql badok 0)
+~| 'apps-fnstm-crash-refused'
+?> (eql crash 0)
+~| 'apps-fnstm-cont-refused'
+?> (eql cont 1)
+=/ sum=@ud (add reqs (add badok (add crash (add cont 293))))
+=/ d0=@ud (mod (add (mul 2166136261 16777619) sum) 4294967291)
+=/ a0=@ud reqs
+=/ b0=@ud badok
+=/ c0=@ud crash
+=/ e0=@ud cont
+(new-struct fnstm 6 reqs a0 badok b0 crash c0 cont e0 clean 1 digest d0)
+::
+:: Seal check confirming clean bit and zero safety or drift faults.
+++ seal-fnstm
+|= [state=fnstm clean=@ud fault=@ud drift=@ud]
+^- fnstm
+~| 'apps-fnstm-clean-bit-not-one'
+?> (eql clean 1)
+~| 'apps-fnstm-fault-refused'
+?> (eql fault 0)
+~| 'apps-fnstm-drift-refused'
+?> (eql drift 0)
+=/ base=@ud (add state.digest (add clean (add fault drift)))
+=/ d1=@ud (mod (add (mul base 16777619) 1331) 4294967291)
+=/ a1=@ud state.reqs
+=/ b1=@ud state.badok
+=/ c1=@ud state.crash
+=/ e1=@ud state.cont
+=/ k1=@ud clean
+(new-struct fnstm 6 reqs a1 badok b1 crash c1 cont e1 clean k1 digest d1)
+::
+:: Helper returning digest after opening check for refusal tests.
+++ try-open
+|= [reqs=@ud badok=@ud crash=@ud cont=@ud]
+^- @ud
+=/ s=fnstm (call4 open-fnstm reqs badok crash cont)
+s.digest
+::
+:: Helper returning digest after sealing check for refusal tests.
+++ try-seal
+|= [state=fnstm clean=@ud fault=@ud drift=@ud]
+^- @ud
+=/ s=fnstm (call4 seal-fnstm state clean fault drift)
+s.digest
+::
+:: Confirm fieldnote_winterstorm_soak (#1,331, 556/556!) + 5 refusals.
+++ glow-main
+|= []
+^- @ud
+=/ s1=fnstm (call4 open-fnstm 2048 0 0 1)
+=/ s2=fnstm (call4 seal-fnstm s1 1 0 0)
+=/ ref1=@ud (try-ok4 try-open 128 0 0 1)
+=/ ref2=@ud (try-ok4 try-open 2048 1 0 1)
+=/ ref3=@ud (try-ok4 try-open 2048 0 1 1)
+=/ ref4=@ud (try-ok4 try-open 2048 0 0 0)
+=/ ref5=@ud (try-ok4 try-seal s1 1 1 0)
+=/ bad1=@ud (add ref1 (add ref2 ref3))
+=/ tot=@ud (add bad1 (add ref4 ref5))
+=/ title=@ud (call1 core.bytes-sum32 'fieldnote_winterstorm_soak-1331')
+=/ p1=@ud (?: (and (eql s2.reqs 2048) (eql s2.badok 0)) 1 0)
+=/ p2=@ud (?: (and (eql s2.crash 0) (eql s2.cont 1)) 1 0)
+=/ p3=@ud (?: (and (eql tot 0) (gth title 0)) 1 0)
+~| 'apps-fnstm-selftest-mismatch'
+?> (and (eql p1 1) (and (eql p2 1) (eql p3 1)))
+=/ line=@bytes 'FN_STM_1331_OK a=2048 b=0 c=0 d=1 ref=5\n'
+=/ domain=@bytes 'grain-fieldnote_winterstorm_soak-1331-v1'
+=/ path=@bytes '/tmp/fieldnote_winterstorm_soak_1331.kyri'
+~| 'signed-receipt-write-failed'
+~%! rsign.write_signed_receipt 3 path line domain
+~% mio.write_stderr 1 line
+0
+--

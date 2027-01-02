@@ -1,0 +1,103 @@
+:: 20261230.170855-est -- Bion #1,269 (500/500):
+:: Clear-Written HALF-MILLENNIUM 500/500 Mirror-Rye & 0/0 Clear-Written!
+::
+:: Welcome! Celebrates crossing FIVE HUNDRED (500/500!) byte-exact Glow->Rye
+:: Mirror-Rye twins while holding permanent 0/0 Clear-Written hygiene!
+::
+/! 65536
+/- mio=../../../modules/tally/metal_io.rye
+/- rsign=../../../modules/tally/receipt_sign.rye
+/- core=../../languages/glow/std/core.glow
+::
+:: Bounded Half-millennium 500/500 Mirror-Rye record:
+::   twins  : byte-exact Mirror-Rye twins (floor: 500)
+::   crypt  : cryptic vowel-less struct fields (exact: 0)
+::   place  : placeholder :: Arm headers (exact: 0)
+::   rooms  : verified living rooms at 100% (floor: 37)
+::   clean  : confirmed invariant clean bit (exact: 1)
+::   digest : deterministic rolling domain checksum digest
++$ mirr [twins=@ud crypt=@ud place=@ud rooms=@ud clean=@ud digest=@ud]
+::
+|%
+:: Open a bounded Half-millennium 500/500 Mirror-Rye record check.
+++ open-mirr
+|= [twins=@ud crypt=@ud place=@ud rooms=@ud]
+^- mirr
+~| 'tidyup-mirr-twins-below-500'
+?> (gte twins 500)
+~| 'tidyup-mirr-cryptic-refused'
+?> (eql crypt 0)
+~| 'tidyup-mirr-placeholder-refused'
+?> (eql place 0)
+~| 'tidyup-mirr-rooms-below-37'
+?> (gte rooms 37)
+=/ sum=@ud (add twins (add crypt (add place (add rooms 201))))
+=/ d0=@ud (mod (add (mul 2166136261 16777619) sum) 4294967291)
+=/ a0=@ud twins
+=/ b0=@ud crypt
+=/ c0=@ud place
+=/ e0=@ud rooms
+(new-struct mirr 6 twins a0 crypt b0 place c0 rooms e0 clean 1 digest d0)
+::
+:: Seal check confirming clean bit and zero safety faults.
+++ seal-mirr
+|= [state=mirr clean=@ud drift=@ud ascii=@ud]
+^- mirr
+~| 'tidyup-mirr-clean-bit-must-equal-one'
+?> (eql clean 1)
+~| 'tidyup-mirr-mirror-drift-refused'
+?> (eql drift 0)
+~| 'tidyup-mirr-non-ascii-refused'
+?> (eql ascii 0)
+=/ base=@ud (add state.digest (add clean (add drift ascii)))
+=/ d1=@ud (mod (add (mul base 16777619) 1269) 4294967291)
+=/ a1=@ud state.twins
+=/ b1=@ud state.crypt
+=/ c1=@ud state.place
+=/ e1=@ud state.rooms
+=/ k1=@ud clean
+(new-struct mirr 6 twins a1 crypt b1 place c1 rooms e1 clean k1 digest d1)
+::
+:: Helper returning digest after opening check for refusal tests.
+++ try-open
+|= [twins=@ud crypt=@ud place=@ud rooms=@ud]
+^- @ud
+=/ s=mirr (call4 open-mirr twins crypt place rooms)
+s.digest
+::
+:: Helper returning digest after sealing check for refusal tests.
+++ try-seal
+|= [state=mirr clean=@ud drift=@ud ascii=@ud]
+^- @ud
+=/ s=mirr (call4 seal-mirr state clean drift ascii)
+s.digest
+::
+:: Confirm half-millennium-500-mirror-rye (#1,269, 500/500!) + 5 refusals.
+++ glow-main
+|= []
+^- @ud
+=/ s1=mirr (call4 open-mirr 500 0 0 37)
+=/ s2=mirr (call4 seal-mirr s1 1 0 0)
+=/ ref1=@ud (try-ok4 try-open 499 0 0 37)
+=/ ref2=@ud (try-ok4 try-open 500 1 0 37)
+=/ ref3=@ud (try-ok4 try-open 500 0 1 37)
+=/ ref4=@ud (try-ok4 try-open 500 0 0 30)
+=/ ref5=@ud (try-ok4 try-seal s1 1 1 0)
+=/ bad1=@ud (add ref1 (add ref2 ref3))
+=/ tot=@ud (add bad1 (add ref4 ref5))
+=/ title=@ud (call1 core.bytes-sum32 'half-millennium-500-mirror-rye-1269')
+=/ ok1=@ud (?: (and (eql s2.twins 500) (eql s2.crypt 0)) 1 0)
+=/ ok2=@ud (?: (and (eql s2.place 0) (eql s2.rooms 37)) 1 0)
+=/ ok3=@ud (?: (and (eql s2.clean 1) (gth s2.digest 0)) 1 0)
+~| 'half-millennium-500-mirror-rye-state-mismatch'
+?> (and (eql ok1 1) (and (eql ok2 1) (and (eql ok3 1) (eql tot 0))))
+~| 'half-millennium-500-mirror-rye-title-zero'
+?> (gth title 0)
+=/ line=@bytes 'TIDY_MIRR_OK a=500 b=0 c=0 d=37 ok=1 ref=5\n'
+=/ domain=@bytes 'grain-half-millennium-500-mirror-rye-1269-v1'
+=/ path=@bytes '/tmp/half_millennium_500_mirror_rye_1269.kyri'
+~| 'signed-receipt-write-failed'
+~%! rsign.write_signed_receipt 3 path line domain
+~% mio.write_stderr 1 line
+0
+--

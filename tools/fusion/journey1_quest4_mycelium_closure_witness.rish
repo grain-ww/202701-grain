@@ -1,0 +1,27 @@
+# 20261230.171153-est -- Witness for Bion #1,277 (507/507):
+# Clear-Written Journey 1 Quest 4 Closure: Kresfa, 375 Commons, & Vortex.
+
+let cli = "./tools/.build/grain-ww"
+let rye = "./languages/rye/bin/rye"
+let src = "modules/fusion/journey1_quest4_mycelium_closure.glow"
+let mir = "modules/fusion/rye/journey1_quest4_mycelium_closure.rye"
+let pen = "tools/.build/journey1_quest4_mycelium_closure_1277_pen"
+let bin = pen + "/journey1_quest4_mycelium_closure"
+let rcp = "/tmp/journey1_quest4_mycelium_closure_1277.kyri"
+
+assert (run [cli "tidyup" "check" src]).ok else "tidyup failed"
+assert (run [cli "glow" "lower" src "--check"]).ok else "mirror parity failed"
+let mk = "rm -rf " + pen + " " + rcp + " && mkdir -p " + pen
+assert (run ["sh" "-c" mk]).ok else "mk"
+let b = run [rye "build" mir ("-femit-bin=" + bin)]
+assert b.ok else ("build failed: " + b.err + b.out)
+let r = run [bin]
+assert r.ok else ("run failed: " + r.err + r.out)
+let out = r.out + r.err
+let want = "J1_Q4_OK a=3 b=6 c=6 d=0 ok=1 ref=5"
+assert (out contains want) else ("bad out: " + out)
+let chk = "test -s " + rcp + " && grep -q 'sig ' " + rcp
+assert (run ["sh" "-c" chk]).ok else "missing signed receipt"
+assert (run ["rm" "-f" rcp]).ok else "rm receipt"
+let msg = "GREEN: journey1_quest4_mycelium_closure -- #1,277 (507/507!) OK!"
+say msg

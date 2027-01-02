@@ -1,0 +1,27 @@
+# 20261230.165022-est -- Witness for Bion #1,249 (482/482):
+# Clear-Written Captain Mode Watch `incense` Lila-First Autonomy Guard.
+
+let cli = "./tools/.build/grain-ww"
+let rye = "./languages/rye/bin/rye"
+let src = "modules/skislope/captain_incense_watch_gov.glow"
+let mir = "modules/skislope/rye/captain_incense_watch_gov.rye"
+let pen = "tools/.build/captain_incense_watch_gov_1249_pen"
+let bin = pen + "/captain_incense_watch_gov"
+let rcp = "/tmp/captain_incense_watch_gov_1249.kyri"
+
+assert (run [cli "tidyup" "check" src]).ok else "tidyup failed"
+assert (run [cli "glow" "lower" src "--check"]).ok else "mirror parity failed"
+let mk = "rm -rf " + pen + " " + rcp + " && mkdir -p " + pen
+assert (run ["sh" "-c" mk]).ok else "mk"
+let b = run [rye "build" mir ("-femit-bin=" + bin)]
+assert b.ok else ("build failed: " + b.err + b.out)
+let r = run [bin]
+assert r.ok else ("run failed: " + r.err + r.out)
+let out = r.out + r.err
+let want = "VORT_CWAT_OK a=6 b=12 c=1 d=0 ok=1 ref=5"
+assert (out contains want) else ("bad out: " + out)
+let chk = "test -s " + rcp + " && grep -q 'sig ' " + rcp
+assert (run ["sh" "-c" chk]).ok else "missing signed receipt"
+assert (run ["rm" "-f" rcp]).ok else "rm receipt"
+let msg = "GREEN: captain_incense_watch_gov -- #1,249 (482/482!) OK!"
+say msg

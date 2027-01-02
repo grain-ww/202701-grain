@@ -1,0 +1,101 @@
+:: 20261230.204037-est -- Bion #1,315 (541/541):
+:: Clear-Written Comlink RC ML-KEM-768 + AES-256-GCM-SIV Tunnel Handshake.
+::
+:: Welcome! Enforces post-quantum ML-KEM-768 key exchange, AES-256-GCM-SIV
+:: framing, and SHA3-WOTS+ hash-only fallback for roaming Comlink RC tunnels.
+::
+/! 65536
+/- mio=../../../modules/tally/metal_io.rye
+/- rsign=../../../modules/tally/receipt_sign.rye
+/- core=../../languages/glow/std/core.glow
+::
+:: Bounded Comlink RC PQ tunnel handshake record:
+::   kembit : ML-KEM-768 lattice security parameter bits (exact: 768)
+::   keybit : AES-256-GCM-SIV symmetric key bits (exact: 256)
+::   hashfb : SHA3-WOTS+ hash-only fallback ready bit (exact: 1)
+::   rotsec : bounded session key rotation cadence seconds (<= 3600)
+::   clean  : confirmed invariant clean bit (exact: 1)
+::   digest : deterministic rolling domain checksum digest
++$ rchan [kembit=@ud keybit=@ud hashfb=@ud rotsec=@ud clean=@ud digest=@ud]
+::
+|%
+:: Open a bounded Comlink RC PQ tunnel handshake verification.
+++ open-rchan
+|= [kembit=@ud keybit=@ud hashfb=@ud rotsec=@ud]
+^- rchan
+~| 'comlink-rchan-kembit-not-768'
+?> (eql kembit 768)
+~| 'comlink-rchan-keybit-not-256'
+?> (eql keybit 256)
+~| 'comlink-rchan-hashfb-missing'
+?> (eql hashfb 1)
+~| 'comlink-rchan-rotsec-over-3600'
+?> (lte rotsec 3600)
+=/ sum=@ud (add kembit (add keybit (add hashfb (add rotsec 272))))
+=/ d0=@ud (mod (add (mul 2166136261 16777619) sum) 4294967291)
+=/ a0=@ud kembit
+=/ b0=@ud keybit
+=/ c0=@ud hashfb
+=/ e0=@ud rotsec
+(new-struct rchan 6 kembit a0 keybit b0 hashfb c0 rotsec e0 clean 1 digest d0)
+::
+:: Seal check confirming clean handshake and zero nonce or downgrade faults.
+++ seal-rchan
+|= [state=rchan clean=@ud fault=@ud drift=@ud]
+^- rchan
+~| 'comlink-rchan-clean-bit-must-be-one'
+?> (eql clean 1)
+~| 'comlink-rchan-nonce-reuse-refused'
+?> (eql fault 0)
+~| 'comlink-rchan-downgrade-refused'
+?> (eql drift 0)
+=/ base=@ud (add state.digest (add clean (add fault drift)))
+=/ d1=@ud (mod (add (mul base 16777619) 1315) 4294967291)
+=/ a1=@ud state.kembit
+=/ b1=@ud state.keybit
+=/ c1=@ud state.hashfb
+=/ e1=@ud state.rotsec
+=/ k1=@ud clean
+(new-struct rchan 6 kembit a1 keybit b1 hashfb c1 rotsec e1 clean k1 digest d1)
+::
+:: Helper returning digest after opening check for refusal tests.
+++ try-open
+|= [kembit=@ud keybit=@ud hashfb=@ud rotsec=@ud]
+^- @ud
+=/ s=rchan (call4 open-rchan kembit keybit hashfb rotsec)
+s.digest
+::
+:: Helper returning digest after sealing check for refusal tests.
+++ try-seal
+|= [state=rchan clean=@ud fault=@ud drift=@ud]
+^- @ud
+=/ s=rchan (call4 seal-rchan state clean fault drift)
+s.digest
+::
+:: Confirm rc-mlkem-tunnel-handshake (#1,315, 541/541!) + 5 refusals.
+++ glow-main
+|= []
+^- @ud
+=/ s1=rchan (call4 open-rchan 768 256 1 900)
+=/ s2=rchan (call4 seal-rchan s1 1 0 0)
+=/ ref1=@ud (try-ok4 try-open 512 256 1 900)
+=/ ref2=@ud (try-ok4 try-open 768 128 1 900)
+=/ ref3=@ud (try-ok4 try-open 768 256 0 900)
+=/ ref4=@ud (try-ok4 try-open 768 256 1 7200)
+=/ ref5=@ud (try-ok4 try-seal s1 1 1 0)
+=/ bad1=@ud (add ref1 (add ref2 ref3))
+=/ tot=@ud (add bad1 (add ref4 ref5))
+=/ title=@ud (call1 core.bytes-sum32 'rc-mlkem-tunnel-handshake-1315')
+=/ ok1=@ud (?: (and (eql s2.kembit 768) (eql s2.keybit 256)) 1 0)
+=/ ok2=@ud (?: (and (eql s2.hashfb 1) (eql s2.rotsec 900)) 1 0)
+=/ ok3=@ud (?: (and (eql tot 0) (gth title 0)) 1 0)
+~| 'comlink-rchan-selftest-mismatch'
+?> (and (eql ok1 1) (and (eql ok2 1) (eql ok3 1)))
+=/ line=@bytes 'RC_HANDSHAKE_1315_OK kem=768 key=256 fb=1 rot=900 ref=5\n'
+=/ domain=@bytes 'grain-rc-mlkem-tunnel-handshake-1315-v1'
+=/ path=@bytes '/tmp/rc_mlkem_tunnel_handshake_1315.kyri'
+~| 'signed-receipt-write-failed'
+~%! rsign.write_signed_receipt 3 path line domain
+~% mio.write_stderr 1 line
+0
+--

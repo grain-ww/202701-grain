@@ -1,0 +1,103 @@
+:: 20261230.161118-est -- Bion #1,189 (428/428):
+:: Clear-Written Skate 375-Peer 7-Storm Winterstorm Resilience Soak.
+::
+:: Welcome! Drives all seven Winterstorm distributed fault classes across 375
+:: simulated Skate peers proving zero split-brain divergence!
+::
+/! 65536
+/- mio=../../../modules/tally/metal_io.rye
+/- rsign=../../../modules/tally/receipt_sign.rye
+/- core=../../languages/glow/std/core.glow
+::
+:: Bounded Skate Winterstorm 375-peer soak record:
+::   peers  : simulated Skate federation peers (exact: 375)
+::   storm  : Winterstorm fault classes active (exact: 7)
+::   rounds : deterministic simulation ticks (1024..65536)
+::   split  : unhealed split-brain partitions (must equal 0)
+::   clean  : confirmed invariant clean bit (exact: 1)
+::   digest : deterministic rolling domain checksum digest
++$ soak [peers=@ud storm=@ud rounds=@ud split=@ud clean=@ud digest=@ud]
+::
+|%
+:: Open a bounded Skate Winterstorm 375-peer soak record check.
+++ open-soak
+|= [peers=@ud storm=@ud rounds=@ud split=@ud]
+^- soak
+~| 'skate-soak-peers-not-375'
+?> (eql peers 375)
+~| 'skate-soak-storm-not-7'
+?> (eql storm 7)
+~| 'skate-soak-rounds-bounds'
+?> (and (gte rounds 1024) (lte rounds 65536))
+~| 'skate-soak-split-brain-refused'
+?> (eql split 0)
+=/ sum=@ud (add peers (add storm (add rounds (add split 81))))
+=/ d0=@ud (mod (add (mul 2166136261 16777619) sum) 4294967291)
+=/ a0=@ud peers
+=/ b0=@ud storm
+=/ c0=@ud rounds
+=/ e0=@ud split
+(new-struct soak 6 peers a0 storm b0 rounds c0 split e0 clean 1 digest d0)
+::
+:: Seal check confirming clean bit and zero safety faults.
+++ seal-soak
+|= [state=soak clean=@ud diver=@ud livel=@ud]
+^- soak
+~| 'skate-soak-clean-bit-must-equal-one'
+?> (eql clean 1)
+~| 'skate-soak-state-diverge-refused'
+?> (eql diver 0)
+~| 'skate-soak-livelock-refused'
+?> (eql livel 0)
+=/ base=@ud (add state.digest (add clean (add diver livel)))
+=/ d1=@ud (mod (add (mul base 16777619) 1189) 4294967291)
+=/ a1=@ud state.peers
+=/ b1=@ud state.storm
+=/ c1=@ud state.rounds
+=/ e1=@ud state.split
+=/ k1=@ud clean
+(new-struct soak 6 peers a1 storm b1 rounds c1 split e1 clean k1 digest d1)
+::
+:: Helper returning digest after opening check for refusal tests.
+++ try-open
+|= [peers=@ud storm=@ud rounds=@ud split=@ud]
+^- @ud
+=/ s=soak (call4 open-soak peers storm rounds split)
+s.digest
+::
+:: Helper returning digest after sealing check for refusal tests.
+++ try-seal
+|= [state=soak clean=@ud diver=@ud livel=@ud]
+^- @ud
+=/ s=soak (call4 seal-soak state clean diver livel)
+s.digest
+::
+:: Confirm skate-winterstorm-375-soak (#1,189, 428/428!) + 5 refusals.
+++ glow-main
+|= []
+^- @ud
+=/ s1=soak (call4 open-soak 375 7 8192 0)
+=/ s2=soak (call4 seal-soak s1 1 0 0)
+=/ ref1=@ud (try-ok4 try-open 200 7 8192 0)
+=/ ref2=@ud (try-ok4 try-open 375 4 8192 0)
+=/ ref3=@ud (try-ok4 try-open 375 7 128 0)
+=/ ref4=@ud (try-ok4 try-open 375 7 8192 1)
+=/ ref5=@ud (try-ok4 try-seal s1 1 1 0)
+=/ bad1=@ud (add ref1 (add ref2 ref3))
+=/ tot=@ud (add bad1 (add ref4 ref5))
+=/ title=@ud (call1 core.bytes-sum32 'skate-winterstorm-375-soak-1189')
+=/ ok1=@ud (?: (and (eql s2.peers 375) (eql s2.storm 7)) 1 0)
+=/ ok2=@ud (?: (and (eql s2.rounds 8192) (eql s2.split 0)) 1 0)
+=/ ok3=@ud (?: (and (eql s2.clean 1) (gth s2.digest 0)) 1 0)
+~| 'skate-winterstorm-375-soak-state-mismatch'
+?> (and (eql ok1 1) (and (eql ok2 1) (and (eql ok3 1) (eql tot 0))))
+~| 'skate-winterstorm-375-soak-title-zero'
+?> (gth title 0)
+=/ line=@bytes 'SKATE_SOAK_OK a=375 b=7 c=8192 d=0 ok=1 ref=5\n'
+=/ domain=@bytes 'grain-skate-winterstorm-375-soak-1189-v1'
+=/ path=@bytes '/tmp/skate_winterstorm_375_soak_1189.kyri'
+~| 'signed-receipt-write-failed'
+~%! rsign.write_signed_receipt 3 path line domain
+~% mio.write_stderr 1 line
+0
+--

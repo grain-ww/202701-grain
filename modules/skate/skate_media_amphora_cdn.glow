@@ -1,0 +1,103 @@
+:: 20261230.161102-est -- Bion #1,186 (425/425):
+:: Clear-Written Skate Content-Addressed Amphora Edge Media Vessel.
+::
+:: Welcome! Serves immutable SHA3-256 content-addressed media blobs through
+:: Amphora vessels with zero hotlink tracking or surveillance cookies!
+::
+/! 65536
+/- mio=../../../modules/tally/metal_io.rye
+/- rsign=../../../modules/tally/receipt_sign.rye
+/- core=../../languages/glow/std/core.glow
+::
+:: Bounded Skate Amphora media vessel record:
+::   blobs  : verified content-addressed media blobs (1..4096)
+::   chunk  : bounded media chunk size in KiB (16..1024)
+::   edges  : serving Star/Planet Amphora mirrors (1..375)
+::   track  : surveillance cookies or beacons allowed (exact: 0)
+::   clean  : confirmed invariant clean bit (exact: 1)
+::   digest : deterministic rolling domain checksum digest
++$ medi [blobs=@ud chunk=@ud edges=@ud track=@ud clean=@ud digest=@ud]
+::
+|%
+:: Open a bounded Skate Amphora media vessel record check.
+++ open-medi
+|= [blobs=@ud chunk=@ud edges=@ud track=@ud]
+^- medi
+~| 'skate-medi-blobs-bounds'
+?> (and (gte blobs 1) (lte blobs 4096))
+~| 'skate-medi-chunk-bounds'
+?> (and (gte chunk 16) (lte chunk 1024))
+~| 'skate-medi-edges-bounds'
+?> (and (gte edges 1) (lte edges 375))
+~| 'skate-medi-tracker-refused'
+?> (eql track 0)
+=/ sum=@ud (add blobs (add chunk (add edges (add track 78))))
+=/ d0=@ud (mod (add (mul 2166136261 16777619) sum) 4294967291)
+=/ a0=@ud blobs
+=/ b0=@ud chunk
+=/ c0=@ud edges
+=/ e0=@ud track
+(new-struct medi 6 blobs a0 chunk b0 edges c0 track e0 clean 1 digest d0)
+::
+:: Seal check confirming clean bit and zero safety faults.
+++ seal-medi
+|= [state=medi clean=@ud hashm=@ud overs=@ud]
+^- medi
+~| 'skate-medi-clean-bit-must-equal-one'
+?> (eql clean 1)
+~| 'skate-medi-sha3-mismatch-refused'
+?> (eql hashm 0)
+~| 'skate-medi-blob-oversize-refused'
+?> (eql overs 0)
+=/ base=@ud (add state.digest (add clean (add hashm overs)))
+=/ d1=@ud (mod (add (mul base 16777619) 1186) 4294967291)
+=/ a1=@ud state.blobs
+=/ b1=@ud state.chunk
+=/ c1=@ud state.edges
+=/ e1=@ud state.track
+=/ k1=@ud clean
+(new-struct medi 6 blobs a1 chunk b1 edges c1 track e1 clean k1 digest d1)
+::
+:: Helper returning digest after opening check for refusal tests.
+++ try-open
+|= [blobs=@ud chunk=@ud edges=@ud track=@ud]
+^- @ud
+=/ s=medi (call4 open-medi blobs chunk edges track)
+s.digest
+::
+:: Helper returning digest after sealing check for refusal tests.
+++ try-seal
+|= [state=medi clean=@ud hashm=@ud overs=@ud]
+^- @ud
+=/ s=medi (call4 seal-medi state clean hashm overs)
+s.digest
+::
+:: Confirm skate-media-amphora-cdn (#1,186, 425/425!) + 5 refusals.
+++ glow-main
+|= []
+^- @ud
+=/ s1=medi (call4 open-medi 256 64 25 0)
+=/ s2=medi (call4 seal-medi s1 1 0 0)
+=/ ref1=@ud (try-ok4 try-open 0 64 25 0)
+=/ ref2=@ud (try-ok4 try-open 256 4 25 0)
+=/ ref3=@ud (try-ok4 try-open 256 64 0 0)
+=/ ref4=@ud (try-ok4 try-open 256 64 25 1)
+=/ ref5=@ud (try-ok4 try-seal s1 1 1 0)
+=/ bad1=@ud (add ref1 (add ref2 ref3))
+=/ tot=@ud (add bad1 (add ref4 ref5))
+=/ title=@ud (call1 core.bytes-sum32 'skate-media-amphora-cdn-1186')
+=/ ok1=@ud (?: (and (eql s2.blobs 256) (eql s2.chunk 64)) 1 0)
+=/ ok2=@ud (?: (and (eql s2.edges 25) (eql s2.track 0)) 1 0)
+=/ ok3=@ud (?: (and (eql s2.clean 1) (gth s2.digest 0)) 1 0)
+~| 'skate-media-amphora-cdn-state-mismatch'
+?> (and (eql ok1 1) (and (eql ok2 1) (and (eql ok3 1) (eql tot 0))))
+~| 'skate-media-amphora-cdn-title-zero'
+?> (gth title 0)
+=/ line=@bytes 'SKATE_MEDI_OK a=256 b=64 c=25 d=0 ok=1 ref=5\n'
+=/ domain=@bytes 'grain-skate-media-amphora-cdn-1186-v1'
+=/ path=@bytes '/tmp/skate_media_amphora_cdn_1186.kyri'
+~| 'signed-receipt-write-failed'
+~%! rsign.write_signed_receipt 3 path line domain
+~% mio.write_stderr 1 line
+0
+--

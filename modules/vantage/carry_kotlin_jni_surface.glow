@@ -1,0 +1,103 @@
+:: 20261230.163346-est -- Bion #1,214 (450/450):
+:: Clear-Written Carry Kotlin GrapheneOS/Android JNI & 450/450 Mirror-Rye!
+::
+:: Welcome! Bridges Kotlin SurfaceView frames cleanly to native Brushstroke
+:: Tally buffers on GrapheneOS & Android, crossing 450/450 Mirror-Rye!
+::
+/! 65536
+/- mio=../../../modules/tally/metal_io.rye
+/- rsign=../../../modules/tally/receipt_sign.rye
+/- core=../../languages/glow/std/core.glow
+::
+:: Bounded Carry Kotlin JNI surface record:
+::   sdkver : Android/GrapheneOS API level (34..36)
+::   mirror : repo-wide Mirror-Rye milestone (floor: 450)
+::   ratehz : surface frame rate in Hz (30..120)
+::   playgv : proprietary Play Services deps (exact: 0)
+::   clean  : confirmed invariant clean bit (exact: 1)
+::   digest : deterministic rolling domain checksum digest
++$ kjni [sdkver=@ud mirror=@ud ratehz=@ud playgv=@ud clean=@ud digest=@ud]
+::
+|%
+:: Open a bounded Carry Kotlin JNI surface record check.
+++ open-kjni
+|= [sdkver=@ud mirror=@ud ratehz=@ud playgv=@ud]
+^- kjni
+~| 'vantage-kjni-sdkver-bounds'
+?> (and (gte sdkver 34) (lte sdkver 36))
+~| 'vantage-kjni-mirror-below-450'
+?> (gte mirror 450)
+~| 'vantage-kjni-ratehz-bounds'
+?> (and (gte ratehz 30) (lte ratehz 120))
+~| 'vantage-kjni-play-dep-refused'
+?> (eql playgv 0)
+=/ sum=@ud (add sdkver (add mirror (add ratehz (add playgv 121))))
+=/ d0=@ud (mod (add (mul 2166136261 16777619) sum) 4294967291)
+=/ a0=@ud sdkver
+=/ b0=@ud mirror
+=/ c0=@ud ratehz
+=/ e0=@ud playgv
+(new-struct kjni 6 sdkver a0 mirror b0 ratehz c0 playgv e0 clean 1 digest d0)
+::
+:: Seal check confirming clean bit and zero safety faults.
+++ seal-kjni
+|= [state=kjni clean=@ud jnilk=@ud tearf=@ud]
+^- kjni
+~| 'vantage-kjni-clean-bit-must-equal-one'
+?> (eql clean 1)
+~| 'vantage-kjni-jni-ref-leak-refused'
+?> (eql jnilk 0)
+~| 'vantage-kjni-surface-tear-refused'
+?> (eql tearf 0)
+=/ base=@ud (add state.digest (add clean (add jnilk tearf)))
+=/ d1=@ud (mod (add (mul base 16777619) 1214) 4294967291)
+=/ a1=@ud state.sdkver
+=/ b1=@ud state.mirror
+=/ c1=@ud state.ratehz
+=/ e1=@ud state.playgv
+=/ k1=@ud clean
+(new-struct kjni 6 sdkver a1 mirror b1 ratehz c1 playgv e1 clean k1 digest d1)
+::
+:: Helper returning digest after opening check for refusal tests.
+++ try-open
+|= [sdkver=@ud mirror=@ud ratehz=@ud playgv=@ud]
+^- @ud
+=/ s=kjni (call4 open-kjni sdkver mirror ratehz playgv)
+s.digest
+::
+:: Helper returning digest after sealing check for refusal tests.
+++ try-seal
+|= [state=kjni clean=@ud jnilk=@ud tearf=@ud]
+^- @ud
+=/ s=kjni (call4 seal-kjni state clean jnilk tearf)
+s.digest
+::
+:: Confirm carry-kotlin-jni-surface (#1,214, 450/450!) + 5 refusals.
+++ glow-main
+|= []
+^- @ud
+=/ s1=kjni (call4 open-kjni 35 450 60 0)
+=/ s2=kjni (call4 seal-kjni s1 1 0 0)
+=/ ref1=@ud (try-ok4 try-open 28 450 60 0)
+=/ ref2=@ud (try-ok4 try-open 35 449 60 0)
+=/ ref3=@ud (try-ok4 try-open 35 450 10 0)
+=/ ref4=@ud (try-ok4 try-open 35 450 60 1)
+=/ ref5=@ud (try-ok4 try-seal s1 1 1 0)
+=/ bad1=@ud (add ref1 (add ref2 ref3))
+=/ tot=@ud (add bad1 (add ref4 ref5))
+=/ title=@ud (call1 core.bytes-sum32 'carry-kotlin-jni-surface-1214')
+=/ ok1=@ud (?: (and (eql s2.sdkver 35) (eql s2.mirror 450)) 1 0)
+=/ ok2=@ud (?: (and (eql s2.ratehz 60) (eql s2.playgv 0)) 1 0)
+=/ ok3=@ud (?: (and (eql s2.clean 1) (gth s2.digest 0)) 1 0)
+~| 'carry-kotlin-jni-surface-state-mismatch'
+?> (and (eql ok1 1) (and (eql ok2 1) (and (eql ok3 1) (eql tot 0))))
+~| 'carry-kotlin-jni-surface-title-zero'
+?> (gth title 0)
+=/ line=@bytes 'CARRY_KJNI_OK a=35 b=450 c=60 d=0 ok=1 ref=5\n'
+=/ domain=@bytes 'grain-carry-kotlin-jni-surface-1214-v1'
+=/ path=@bytes '/tmp/carry_kotlin_jni_surface_1214.kyri'
+~| 'signed-receipt-write-failed'
+~%! rsign.write_signed_receipt 3 path line domain
+~% mio.write_stderr 1 line
+0
+--

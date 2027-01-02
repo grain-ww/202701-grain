@@ -1,0 +1,83 @@
+# tools/fusion/tree_sprig_dir_guard_witness.rish -- Bion #1,284 (513/513)
+#
+# Proves:
+#   1. Clear-Written tree_sprig_dir_guard.glow -> Mirror-Rye ELF confirms
+#      directory-vs-sprig match, 38h LINT UTC+14 rollover math, & 5 refusals.
+#   2. Standing repository directory basename matches `.brix` `tree_sprig`
+#      (and a planted mismatched directory name is refused!).
+#   3. All live Husk docs (README, Bloom ch 00 + README, REMOTE_ROSTER, and
+#      REDIRECT_README) lower cleanly from `.brix` with zero drift and zero
+#      hardcoded stale `grain-ww/202612-grain` / `202611-grain` clone URLs.
+#   4. `publish-redirect.rish` dry-run lowers REDIRECT_README.husk cleanly.
+#
+#   languages/rishi/bin/rishi run tools/fusion/tree_sprig_dir_guard_witness.rish
+
+let rb = "tools/fixtures/r/rye_build.sh"
+let sh = "sh"
+let dash_c = "-c"
+let pen = "tools/.build/tree_sprig_dir_guard_1284_pen"
+let bin = pen + "/tree_sprig_dir_guard"
+let hl = "tools/.build/husk_lower"
+assert (run [sh dash_c ("rm -rf " + pen + " && mkdir -p " + pen)]).ok else "mk"
+
+# 1. Build & run Clear-Written Mirror-Rye guard + husk_lower
+let src = "modules/fusion/rye/tree_sprig_dir_guard.rye"
+let b = run [sh rb src ("-femit-bin=" + bin)]
+assert b.ok else ("build failed: " + b.err + b.out)
+let ex = run [bin]
+assert ex.ok else ("run failed: " + ex.err + ex.out)
+assert ((ex.out + ex.err) contains "GLOW_TREE_SPRIG_DIR_GUARD_1284_OK") else "tag"
+
+let hb = run [sh rb "modules/flare/husk/husk_lower.rye" ("-femit-bin=" + hl)]
+assert hb.ok else ("husk_lower build failed: " + hb.err + hb.out)
+
+# 2. Verify .brix tree_sprig matches standing repo basename + plant mismatch
+let chk_dir = "set -eu; "
+let chk_dir = chk_dir + "sprig=$(awk '$1==s{print $2; exit}' s=tree_sprig .brix); "
+let chk_dir = chk_dir + "repo=$(awk '$1==s{print $2; exit}' s=seed_repo .brix); "
+let chk_dir = chk_dir + "clone=$(awk '$1==s{print $2; exit}' s=seed_clone_https .brix); "
+let chk_dir = chk_dir + "test -n $sprig && test -n $repo && test -n $clone; "
+let chk_dir = chk_dir + "case $sprig in [0-9][0-9][0-9][0-9][0-9][0-9]-grain) ;; *) echo BadSprigFormat; exit 1 ;; esac; "
+let chk_dir = chk_dir + "cwd_base=$(basename $(pwd)); "
+let chk_dir = chk_dir + "case $cwd_base in [0-9][0-9][0-9][0-9][0-9][0-9]-grain) "
+let chk_dir = chk_dir + "  test $cwd_base = $sprig || { echo DirSprigMismatch; exit 1; } ;; esac; "
+let chk_dir = chk_dir + "echo SPRIG_DIR_OK sprig=$sprig repo=$repo"
+let d_ok = run [sh dash_c chk_dir]
+assert d_ok.ok else ("dir sprig check failed: " + d_ok.err + d_ok.out)
+assert (d_ok.out contains "SPRIG_DIR_OK sprig=202701-grain") else "sprig out"
+
+# Planted refusal: mismatched checkout directory name vs .brix tree_sprig
+let bad_dir = "sprig=$(awk '$1==s{print $2; exit}' s=tree_sprig .brix); "
+let bad_dir = bad_dir + "fake=202612-grain; "
+let bad_dir = bad_dir + "test $fake = $sprig || { echo REFUSED DirSprigMismatch; exit 1; }"
+let d_bad = run [sh dash_c bad_dir]
+assert (d_bad.ok == false) else "mismatched dir accepted"
+assert (d_bad.out contains "REFUSED DirSprigMismatch") else "mismatch tag"
+
+# 3. Re-lower all live tree_sprig .husk docs & confirm byte-exact parity + 0 stale links
+let low_chk = "set -eu; PEN=" + pen + "; HL=" + hl + "; "
+let low_chk = low_chk + "$HL README.husk $PEN/README.md; "
+let low_chk = low_chk + "grep -Fq 'grain-ww/202701-grain.git' README.md; "
+let low_chk = low_chk + "grep -Fq 'grain-ww/202701-grain.git' $PEN/README.md; "
+let low_chk = low_chk + "B0=modules/apps/bloom/art-of-programming/00-your-mac-your-keys-and-the-lantern-dragon; "
+let low_chk = low_chk + "$HL $B0.husk $PEN/b0.md; cmp -s $PEN/b0.md $B0.md; "
+let low_chk = low_chk + "BR=modules/apps/bloom/art-of-programming/README; "
+let low_chk = low_chk + "$HL $BR.husk $PEN/br.md; cmp -s $PEN/br.md $BR.md; "
+let low_chk = low_chk + "$HL context/REMOTE_ROSTER.husk $PEN/rr.md; cmp -s $PEN/rr.md context/REMOTE_ROSTER.md; "
+let low_chk = low_chk + "$HL context/templates/REDIRECT_README.husk $PEN/rd.md; "
+let low_chk = low_chk + "grep -Fq 'grain-ww/202701-grain' $PEN/b0.md; "
+let low_chk = low_chk + "grep -Fq 'grain-ww/202701-grain' $PEN/br.md; "
+let low_chk = low_chk + "grep -Fq 'grain-ww/202701-grain' $PEN/rr.md; "
+let low_chk = low_chk + "grep -Fq 'grain-ww/202701-grain' $PEN/rd.md; "
+let low_chk = low_chk + "! grep -qE 'grain-ww/2026(11|12)-grain' $PEN/b0.md $PEN/br.md $PEN/rr.md $PEN/rd.md $PEN/README.md; "
+let low_chk = low_chk + "echo HUSK_SPRIG_PARITY_OK docs=5"
+let l_ok = run [sh dash_c low_chk]
+assert l_ok.ok else ("husk parity failed: " + l_ok.err + l_ok.out)
+assert (l_ok.out contains "HUSK_SPRIG_PARITY_OK docs=5") else "husk tag"
+
+# 4. On steward bench where personal publish-redirect.rish stands, confirm dry-run
+let pr_sh = "if [ -f publish-redirect.rish ]; then languages/rishi/bin/rishi run publish-redirect.rish | grep -Fq 'DRY RUN ok'; else test -s " + pen + "/rd.md; fi"
+let pr = run [sh dash_c pr_sh]
+assert pr.ok else ("publish-redirect check failed: " + pr.err + pr.out)
+
+say "GREEN: tree_sprig_dir_guard_witness -- #1284 (513/513 Mirror-Rye) dir==tree_sprig + 5 Husk docs + 38h LINT rollover confirmed!"

@@ -1,0 +1,27 @@
+# 20261230.164628-est -- Witness for Bion #1,239 (473/473):
+# Clear-Written Loom Witness-Backed Civic Escrow Milestone Release.
+
+let cli = "./tools/.build/grain-ww"
+let rye = "./languages/rye/bin/rye"
+let src = "modules/market/loom_escrow_milestone_release.glow"
+let mir = "modules/market/rye/loom_escrow_milestone_release.rye"
+let pen = "tools/.build/loom_escrow_milestone_release_1239_pen"
+let bin = pen + "/loom_escrow_milestone_release"
+let rcp = "/tmp/loom_escrow_milestone_release_1239.kyri"
+
+assert (run [cli "tidyup" "check" src]).ok else "tidyup failed"
+assert (run [cli "glow" "lower" src "--check"]).ok else "mirror parity failed"
+let mk = "rm -rf " + pen + " " + rcp + " && mkdir -p " + pen
+assert (run ["sh" "-c" mk]).ok else "mk"
+let b = run [rye "build" mir ("-femit-bin=" + bin)]
+assert b.ok else ("build failed: " + b.err + b.out)
+let r = run [bin]
+assert r.ok else ("run failed: " + r.err + r.out)
+let out = r.out + r.err
+let want = "MKT_LOOM_OK a=25000 b=5 c=5 d=0 ok=1 ref=5"
+assert (out contains want) else ("bad out: " + out)
+let chk = "test -s " + rcp + " && grep -q 'sig ' " + rcp
+assert (run ["sh" "-c" chk]).ok else "missing signed receipt"
+assert (run ["rm" "-f" rcp]).ok else "rm receipt"
+let msg = "GREEN: loom_escrow_milestone_release -- #1,239 (473/473!) OK!"
+say msg

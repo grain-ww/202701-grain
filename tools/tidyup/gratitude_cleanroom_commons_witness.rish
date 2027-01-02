@@ -1,0 +1,27 @@
+# 20261230.170900-est -- Witness for Bion #1,270 (501/501):
+# Clear-Written Clean-Room Silo Gratitude & Dual-License Commons Audit.
+
+let cli = "./tools/.build/grain-ww"
+let rye = "./languages/rye/bin/rye"
+let src = "modules/tidyup/gratitude_cleanroom_commons.glow"
+let mir = "modules/tidyup/rye/gratitude_cleanroom_commons.rye"
+let pen = "tools/.build/gratitude_cleanroom_commons_1270_pen"
+let bin = pen + "/gratitude_cleanroom_commons"
+let rcp = "/tmp/gratitude_cleanroom_commons_1270.kyri"
+
+assert (run [cli "tidyup" "check" src]).ok else "tidyup failed"
+assert (run [cli "glow" "lower" src "--check"]).ok else "mirror parity failed"
+let mk = "rm -rf " + pen + " " + rcp + " && mkdir -p " + pen
+assert (run ["sh" "-c" mk]).ok else "mk"
+let b = run [rye "build" mir ("-femit-bin=" + bin)]
+assert b.ok else ("build failed: " + b.err + b.out)
+let r = run [bin]
+assert r.ok else ("run failed: " + r.err + r.out)
+let out = r.out + r.err
+let want = "TIDY_GRAT_OK a=24 b=3 c=1 d=0 ok=1 ref=5"
+assert (out contains want) else ("bad out: " + out)
+let chk = "test -s " + rcp + " && grep -q 'sig ' " + rcp
+assert (run ["sh" "-c" chk]).ok else "missing signed receipt"
+assert (run ["rm" "-f" rcp]).ok else "rm receipt"
+let msg = "GREEN: gratitude_cleanroom_commons -- #1,270 (501/501!) OK!"
+say msg

@@ -1,0 +1,103 @@
+:: 20261230.160750-est -- Bion #1,174 (414/414):
+:: Clear-Written Dive Four-Pane Brushstroke Native Client Shell.
+::
+:: Welcome! Lays out guild rail, channel tree, message stream, and member
+:: presence panes directly in Brushstroke without browser bloat!
+::
+/! 65536
+/- mio=../../../modules/tally/metal_io.rye
+/- rsign=../../../modules/tally/receipt_sign.rye
+/- core=../../languages/glow/std/core.glow
+::
+:: Bounded Dive four-pane shell record:
+::   panes  : active Dive UI panes (exact: 4)
+::   guilds : pinned constellation guilds in rail (1..64)
+::   chans  : visible channels per active guild (1..128)
+::   ratehz : calm UI repaint cadence in Hz (30..120)
+::   clean  : confirmed invariant clean bit (exact: 1)
+::   digest : deterministic rolling domain checksum digest
++$ dpne [panes=@ud guilds=@ud chans=@ud ratehz=@ud clean=@ud digest=@ud]
+::
+|%
+:: Open a bounded Dive four-pane shell record check.
+++ open-dpne
+|= [panes=@ud guilds=@ud chans=@ud ratehz=@ud]
+^- dpne
+~| 'pond-dpne-panes-not-4'
+?> (eql panes 4)
+~| 'pond-dpne-guilds-bounds'
+?> (and (gte guilds 1) (lte guilds 64))
+~| 'pond-dpne-chans-bounds'
+?> (and (gte chans 1) (lte chans 128))
+~| 'pond-dpne-ratehz-bounds'
+?> (and (gte ratehz 30) (lte ratehz 120))
+=/ sum=@ud (add panes (add guilds (add chans (add ratehz 61))))
+=/ d0=@ud (mod (add (mul 2166136261 16777619) sum) 4294967291)
+=/ a0=@ud panes
+=/ b0=@ud guilds
+=/ c0=@ud chans
+=/ e0=@ud ratehz
+(new-struct dpne 6 panes a0 guilds b0 chans c0 ratehz e0 clean 1 digest d0)
+::
+:: Seal check confirming clean bit and zero safety faults.
+++ seal-dpne
+|= [state=dpne clean=@ud clipp=@ud tearf=@ud]
+^- dpne
+~| 'pond-dpne-clean-bit-must-equal-one'
+?> (eql clean 1)
+~| 'pond-dpne-pane-clip-refused'
+?> (eql clipp 0)
+~| 'pond-dpne-frame-tear-refused'
+?> (eql tearf 0)
+=/ base=@ud (add state.digest (add clean (add clipp tearf)))
+=/ d1=@ud (mod (add (mul base 16777619) 1174) 4294967291)
+=/ a1=@ud state.panes
+=/ b1=@ud state.guilds
+=/ c1=@ud state.chans
+=/ e1=@ud state.ratehz
+=/ k1=@ud clean
+(new-struct dpne 6 panes a1 guilds b1 chans c1 ratehz e1 clean k1 digest d1)
+::
+:: Helper returning digest after opening check for refusal tests.
+++ try-open
+|= [panes=@ud guilds=@ud chans=@ud ratehz=@ud]
+^- @ud
+=/ s=dpne (call4 open-dpne panes guilds chans ratehz)
+s.digest
+::
+:: Helper returning digest after sealing check for refusal tests.
+++ try-seal
+|= [state=dpne clean=@ud clipp=@ud tearf=@ud]
+^- @ud
+=/ s=dpne (call4 seal-dpne state clean clipp tearf)
+s.digest
+::
+:: Confirm dive-four-pane-brush-shell (#1,174, 414/414!) + 5 refusals.
+++ glow-main
+|= []
+^- @ud
+=/ s1=dpne (call4 open-dpne 4 12 24 60)
+=/ s2=dpne (call4 seal-dpne s1 1 0 0)
+=/ ref1=@ud (try-ok4 try-open 3 12 24 60)
+=/ ref2=@ud (try-ok4 try-open 4 0 24 60)
+=/ ref3=@ud (try-ok4 try-open 4 12 0 60)
+=/ ref4=@ud (try-ok4 try-open 4 12 24 10)
+=/ ref5=@ud (try-ok4 try-seal s1 1 1 0)
+=/ bad1=@ud (add ref1 (add ref2 ref3))
+=/ tot=@ud (add bad1 (add ref4 ref5))
+=/ title=@ud (call1 core.bytes-sum32 'dive-four-pane-brush-shell-1174')
+=/ ok1=@ud (?: (and (eql s2.panes 4) (eql s2.guilds 12)) 1 0)
+=/ ok2=@ud (?: (and (eql s2.chans 24) (eql s2.ratehz 60)) 1 0)
+=/ ok3=@ud (?: (and (eql s2.clean 1) (gth s2.digest 0)) 1 0)
+~| 'dive-four-pane-brush-shell-state-mismatch'
+?> (and (eql ok1 1) (and (eql ok2 1) (and (eql ok3 1) (eql tot 0))))
+~| 'dive-four-pane-brush-shell-title-zero'
+?> (gth title 0)
+=/ line=@bytes 'DIVE_DPNE_OK a=4 b=12 c=24 d=60 ok=1 ref=5\n'
+=/ domain=@bytes 'grain-dive-four-pane-brush-shell-1174-v1'
+=/ path=@bytes '/tmp/dive_four_pane_brush_shell_1174.kyri'
+~| 'signed-receipt-write-failed'
+~%! rsign.write_signed_receipt 3 path line domain
+~% mio.write_stderr 1 line
+0
+--

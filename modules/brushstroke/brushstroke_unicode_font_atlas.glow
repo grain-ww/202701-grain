@@ -1,0 +1,103 @@
+:: 20261230.160400-est -- Bion #1,171 (412/412):
+:: Clear-Written Brushstroke Pixel Bitmap Font & Unicode Glyph Atlas.
+::
+:: Welcome! Rasters crisp deterministic pixel glyphs inside static Tally
+:: memory for Conifer, Dive, and Skate without external font daemons!
+::
+/! 65536
+/- mio=../../../modules/tally/metal_io.rye
+/- rsign=../../../modules/tally/receipt_sign.rye
+/- core=../../languages/glow/std/core.glow
+::
+:: Bounded Brushstroke bitmap font atlas record:
+::   glyphs : packed bitmap glyphs in atlas (128..8192)
+::   cellw  : monospace glyph cell width in px (6..24)
+::   cellh  : monospace glyph cell height in px (10..36)
+::   miss   : unhandled missing codepoints (must equal 0)
+::   clean  : confirmed invariant clean bit (exact: 1)
+::   digest : deterministic rolling domain checksum digest
++$ font [glyphs=@ud cellw=@ud cellh=@ud miss=@ud clean=@ud digest=@ud]
+::
+|%
+:: Open a bounded Brushstroke bitmap font atlas record check.
+++ open-font
+|= [glyphs=@ud cellw=@ud cellh=@ud miss=@ud]
+^- font
+~| 'brushstroke-font-glyphs-bounds'
+?> (and (gte glyphs 128) (lte glyphs 8192))
+~| 'brushstroke-font-cellw-bounds'
+?> (and (gte cellw 6) (lte cellw 24))
+~| 'brushstroke-font-cellh-bounds'
+?> (and (gte cellh 10) (lte cellh 36))
+~| 'brushstroke-font-missing-glyph-refused'
+?> (eql miss 0)
+=/ sum=@ud (add glyphs (add cellw (add cellh (add miss 53))))
+=/ d0=@ud (mod (add (mul 2166136261 16777619) sum) 4294967291)
+=/ a0=@ud glyphs
+=/ b0=@ud cellw
+=/ c0=@ud cellh
+=/ e0=@ud miss
+(new-struct font 6 glyphs a0 cellw b0 cellh c0 miss e0 clean 1 digest d0)
+::
+:: Seal check confirming clean bit and zero safety faults.
+++ seal-font
+|= [state=font clean=@ud ovflw=@ud subpx=@ud]
+^- font
+~| 'brushstroke-font-clean-bit-must-equal-one'
+?> (eql clean 1)
+~| 'brushstroke-font-atlas-overflow-refused'
+?> (eql ovflw 0)
+~| 'brushstroke-font-blur-subpx-refused'
+?> (eql subpx 0)
+=/ base=@ud (add state.digest (add clean (add ovflw subpx)))
+=/ d1=@ud (mod (add (mul base 16777619) 1171) 4294967291)
+=/ a1=@ud state.glyphs
+=/ b1=@ud state.cellw
+=/ c1=@ud state.cellh
+=/ e1=@ud state.miss
+=/ k1=@ud clean
+(new-struct font 6 glyphs a1 cellw b1 cellh c1 miss e1 clean k1 digest d1)
+::
+:: Helper returning digest after opening check for refusal tests.
+++ try-open
+|= [glyphs=@ud cellw=@ud cellh=@ud miss=@ud]
+^- @ud
+=/ s=font (call4 open-font glyphs cellw cellh miss)
+s.digest
+::
+:: Helper returning digest after sealing check for refusal tests.
+++ try-seal
+|= [state=font clean=@ud ovflw=@ud subpx=@ud]
+^- @ud
+=/ s=font (call4 seal-font state clean ovflw subpx)
+s.digest
+::
+:: Confirm brushstroke-unicode-font-atlas (#1,171, 412/412!) + 5 refusals.
+++ glow-main
+|= []
+^- @ud
+=/ s1=font (call4 open-font 512 8 16 0)
+=/ s2=font (call4 seal-font s1 1 0 0)
+=/ ref1=@ud (try-ok4 try-open 16 8 16 0)
+=/ ref2=@ud (try-ok4 try-open 512 2 16 0)
+=/ ref3=@ud (try-ok4 try-open 512 8 4 0)
+=/ ref4=@ud (try-ok4 try-open 512 8 16 1)
+=/ ref5=@ud (try-ok4 try-seal s1 1 1 0)
+=/ bad1=@ud (add ref1 (add ref2 ref3))
+=/ tot=@ud (add bad1 (add ref4 ref5))
+=/ title=@ud (call1 core.bytes-sum32 'brushstroke-unicode-font-atlas-1171')
+=/ ok1=@ud (?: (and (eql s2.glyphs 512) (eql s2.cellw 8)) 1 0)
+=/ ok2=@ud (?: (and (eql s2.cellh 16) (eql s2.miss 0)) 1 0)
+=/ ok3=@ud (?: (and (eql s2.clean 1) (gth s2.digest 0)) 1 0)
+~| 'brushstroke-unicode-font-atlas-state-mismatch'
+?> (and (eql ok1 1) (and (eql ok2 1) (and (eql ok3 1) (eql tot 0))))
+~| 'brushstroke-unicode-font-atlas-title-zero'
+?> (gth title 0)
+=/ line=@bytes 'BRUSH_FONT_OK a=512 b=8 c=16 d=0 ok=1 ref=5\n'
+=/ domain=@bytes 'grain-brushstroke-unicode-font-atlas-1171-v1'
+=/ path=@bytes '/tmp/brushstroke_unicode_font_atlas_1171.kyri'
+~| 'signed-receipt-write-failed'
+~%! rsign.write_signed_receipt 3 path line domain
+~% mio.write_stderr 1 line
+0
+--

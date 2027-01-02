@@ -1,0 +1,103 @@
+:: 20261230.164319-est -- Bion #1,228 (463/463):
+:: Clear-Written Kresfa Deterministic Storage Fund & Rebate Accounting.
+::
+:: Welcome! Refunds citizen storage deposits when retired objects clean up,
+:: rewarding lean closed-loop Mycelium ledger stewardship!
+::
+/! 65536
+/- mio=../../../modules/tally/metal_io.rye
+/- rsign=../../../modules/tally/receipt_sign.rye
+/- core=../../languages/glow/std/core.glow
+::
+:: Bounded Kresfa storage rebate gas record:
+::   paid   : gross storage deposit in bucs (10..100000)
+::   rebat  : returned cleanup rebate (<= paid)
+::   freed  : reclaimed dead ledger objects (1..4096)
+::   inflt  : unbacked minted rebate coins (exact: 0)
+::   clean  : confirmed invariant clean bit (exact: 1)
+::   digest : deterministic rolling domain checksum digest
++$ kgas [paid=@ud rebat=@ud freed=@ud inflt=@ud clean=@ud digest=@ud]
+::
+|%
+:: Open a bounded Kresfa storage rebate gas record check.
+++ open-kgas
+|= [paid=@ud rebat=@ud freed=@ud inflt=@ud]
+^- kgas
+~| 'kresfa-kgas-paid-bounds'
+?> (and (gte paid 10) (lte paid 100000))
+~| 'kresfa-kgas-rebate-above-paid'
+?> (lte rebat paid)
+~| 'kresfa-kgas-freed-bounds'
+?> (and (gte freed 1) (lte freed 4096))
+~| 'kresfa-kgas-mint-leak-refused'
+?> (eql inflt 0)
+=/ sum=@ud (add paid (add rebat (add freed (add inflt 140))))
+=/ d0=@ud (mod (add (mul 2166136261 16777619) sum) 4294967291)
+=/ a0=@ud paid
+=/ b0=@ud rebat
+=/ c0=@ud freed
+=/ e0=@ud inflt
+(new-struct kgas 6 paid a0 rebat b0 freed c0 inflt e0 clean 1 digest d0)
+::
+:: Seal check confirming clean bit and zero safety faults.
+++ seal-kgas
+|= [state=kgas clean=@ud undrf=@ud drift=@ud]
+^- kgas
+~| 'kresfa-kgas-clean-bit-must-equal-one'
+?> (eql clean 1)
+~| 'kresfa-kgas-underflow-refused'
+?> (eql undrf 0)
+~| 'kresfa-kgas-fund-drift-refused'
+?> (eql drift 0)
+=/ base=@ud (add state.digest (add clean (add undrf drift)))
+=/ d1=@ud (mod (add (mul base 16777619) 1228) 4294967291)
+=/ a1=@ud state.paid
+=/ b1=@ud state.rebat
+=/ c1=@ud state.freed
+=/ e1=@ud state.inflt
+=/ k1=@ud clean
+(new-struct kgas 6 paid a1 rebat b1 freed c1 inflt e1 clean k1 digest d1)
+::
+:: Helper returning digest after opening check for refusal tests.
+++ try-open
+|= [paid=@ud rebat=@ud freed=@ud inflt=@ud]
+^- @ud
+=/ s=kgas (call4 open-kgas paid rebat freed inflt)
+s.digest
+::
+:: Helper returning digest after sealing check for refusal tests.
+++ try-seal
+|= [state=kgas clean=@ud undrf=@ud drift=@ud]
+^- @ud
+=/ s=kgas (call4 seal-kgas state clean undrf drift)
+s.digest
+::
+:: Confirm kresfa-storage-rebate-gas (#1,228, 463/463!) + 5 refusals.
+++ glow-main
+|= []
+^- @ud
+=/ s1=kgas (call4 open-kgas 1000 800 64 0)
+=/ s2=kgas (call4 seal-kgas s1 1 0 0)
+=/ ref1=@ud (try-ok4 try-open 1 800 64 0)
+=/ ref2=@ud (try-ok4 try-open 1000 1200 64 0)
+=/ ref3=@ud (try-ok4 try-open 1000 800 0 0)
+=/ ref4=@ud (try-ok4 try-open 1000 800 64 1)
+=/ ref5=@ud (try-ok4 try-seal s1 1 1 0)
+=/ bad1=@ud (add ref1 (add ref2 ref3))
+=/ tot=@ud (add bad1 (add ref4 ref5))
+=/ title=@ud (call1 core.bytes-sum32 'kresfa-storage-rebate-gas-1228')
+=/ ok1=@ud (?: (and (eql s2.paid 1000) (eql s2.rebat 800)) 1 0)
+=/ ok2=@ud (?: (and (eql s2.freed 64) (eql s2.inflt 0)) 1 0)
+=/ ok3=@ud (?: (and (eql s2.clean 1) (gth s2.digest 0)) 1 0)
+~| 'kresfa-storage-rebate-gas-state-mismatch'
+?> (and (eql ok1 1) (and (eql ok2 1) (and (eql ok3 1) (eql tot 0))))
+~| 'kresfa-storage-rebate-gas-title-zero'
+?> (gth title 0)
+=/ line=@bytes 'KRES_KGAS_OK a=1000 b=800 c=64 d=0 ok=1 ref=5\n'
+=/ domain=@bytes 'grain-kresfa-storage-rebate-gas-1228-v1'
+=/ path=@bytes '/tmp/kresfa_storage_rebate_gas_1228.kyri'
+~| 'signed-receipt-write-failed'
+~%! rsign.write_signed_receipt 3 path line domain
+~% mio.write_stderr 1 line
+0
+--

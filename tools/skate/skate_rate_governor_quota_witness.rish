@@ -1,0 +1,27 @@
+# 20261230.161123-est -- Witness for Bion #1,190 (429/429):
+# Clear-Written Skate Multi-Tenant Token-Bucket Anti-Spam Governor.
+
+let cli = "./tools/.build/grain-ww"
+let rye = "./languages/rye/bin/rye"
+let src = "modules/skate/skate_rate_governor_quota.glow"
+let mir = "modules/skate/rye/skate_rate_governor_quota.rye"
+let pen = "tools/.build/skate_rate_governor_quota_1190_pen"
+let bin = pen + "/skate_rate_governor_quota"
+let rcp = "/tmp/skate_rate_governor_quota_1190.kyri"
+
+assert (run [cli "tidyup" "check" src]).ok else "tidyup failed"
+assert (run [cli "glow" "lower" src "--check"]).ok else "mirror parity failed"
+let mk = "rm -rf " + pen + " " + rcp + " && mkdir -p " + pen
+assert (run ["sh" "-c" mk]).ok else "mk"
+let b = run [rye "build" mir ("-femit-bin=" + bin)]
+assert b.ok else ("build failed: " + b.err + b.out)
+let r = run [bin]
+assert r.ok else ("run failed: " + r.err + r.out)
+let out = r.out + r.err
+let want = "SKATE_QUOT_OK a=60 b=15 c=375 d=0 ok=1 ref=5"
+assert (out contains want) else ("bad out: " + out)
+let chk = "test -s " + rcp + " && grep -q 'sig ' " + rcp
+assert (run ["sh" "-c" chk]).ok else "missing signed receipt"
+assert (run ["rm" "-f" rcp]).ok else "rm receipt"
+let msg = "GREEN: skate_rate_governor_quota -- #1,190 (429/429!) OK!"
+say msg

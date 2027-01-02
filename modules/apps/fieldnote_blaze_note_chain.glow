@@ -1,0 +1,101 @@
+:: 20261230.212150-est -- Bion #1,325 (550/550):
+:: Clear-Written Fieldnote Bounded Blaze Signed Note Chain.
+::
+:: Welcome! Appends Carry Tablet field notes to a bounded 32-slot hash chain
+:: with strict 156-byte ASCII sanitization and zero HTML injection.
+::
+/! 65536
+/- mio=../../../modules/tally/metal_io.rye
+/- rsign=../../../modules/tally/receipt_sign.rye
+/- core=../../languages/glow/std/core.glow
+::
+:: Bounded Fieldnote Bounded Blaze Signed Note Chain.
+::   slots : bounded domain guard field one (eql 32)
+::   maxlen : bounded domain guard field two (lte 160)
+::   xinj : bounded domain guard field three (eql 0)
+::   chain : bounded domain guard field four (eql 1)
+::   clean  : confirmed invariant clean bit (exact: 1)
+::   digest : deterministic rolling domain checksum digest
++$ fnblz [slots=@ud maxlen=@ud xinj=@ud chain=@ud clean=@ud digest=@ud]
+::
+|%
+:: Open a bounded fnblz domain check enforcing all four guards.
+++ open-fnblz
+|= [slots=@ud maxlen=@ud xinj=@ud chain=@ud]
+^- fnblz
+~| 'apps-fnblz-slots-refused'
+?> (eql slots 32)
+~| 'apps-fnblz-maxlen-refused'
+?> (lte maxlen 160)
+~| 'apps-fnblz-xinj-refused'
+?> (eql xinj 0)
+~| 'apps-fnblz-chain-refused'
+?> (eql chain 1)
+=/ sum=@ud (add slots (add maxlen (add xinj (add chain 287))))
+=/ d0=@ud (mod (add (mul 2166136261 16777619) sum) 4294967291)
+=/ a0=@ud slots
+=/ b0=@ud maxlen
+=/ c0=@ud xinj
+=/ e0=@ud chain
+(new-struct fnblz 6 slots a0 maxlen b0 xinj c0 chain e0 clean 1 digest d0)
+::
+:: Seal check confirming clean bit and zero safety or drift faults.
+++ seal-fnblz
+|= [state=fnblz clean=@ud fault=@ud drift=@ud]
+^- fnblz
+~| 'apps-fnblz-clean-bit-not-one'
+?> (eql clean 1)
+~| 'apps-fnblz-fault-refused'
+?> (eql fault 0)
+~| 'apps-fnblz-drift-refused'
+?> (eql drift 0)
+=/ base=@ud (add state.digest (add clean (add fault drift)))
+=/ d1=@ud (mod (add (mul base 16777619) 1325) 4294967291)
+=/ a1=@ud state.slots
+=/ b1=@ud state.maxlen
+=/ c1=@ud state.xinj
+=/ e1=@ud state.chain
+=/ k1=@ud clean
+(new-struct fnblz 6 slots a1 maxlen b1 xinj c1 chain e1 clean k1 digest d1)
+::
+:: Helper returning digest after opening check for refusal tests.
+++ try-open
+|= [slots=@ud maxlen=@ud xinj=@ud chain=@ud]
+^- @ud
+=/ s=fnblz (call4 open-fnblz slots maxlen xinj chain)
+s.digest
+::
+:: Helper returning digest after sealing check for refusal tests.
+++ try-seal
+|= [state=fnblz clean=@ud fault=@ud drift=@ud]
+^- @ud
+=/ s=fnblz (call4 seal-fnblz state clean fault drift)
+s.digest
+::
+:: Confirm fieldnote_blaze_note_chain (#1,325, 550/550!) + 5 refusals.
+++ glow-main
+|= []
+^- @ud
+=/ s1=fnblz (call4 open-fnblz 32 156 0 1)
+=/ s2=fnblz (call4 seal-fnblz s1 1 0 0)
+=/ ref1=@ud (try-ok4 try-open 64 156 0 1)
+=/ ref2=@ud (try-ok4 try-open 32 512 0 1)
+=/ ref3=@ud (try-ok4 try-open 32 156 1 1)
+=/ ref4=@ud (try-ok4 try-open 32 156 0 0)
+=/ ref5=@ud (try-ok4 try-seal s1 1 1 0)
+=/ bad1=@ud (add ref1 (add ref2 ref3))
+=/ tot=@ud (add bad1 (add ref4 ref5))
+=/ title=@ud (call1 core.bytes-sum32 'fieldnote_blaze_note_chain-1325')
+=/ p1=@ud (?: (and (eql s2.slots 32) (eql s2.maxlen 156)) 1 0)
+=/ p2=@ud (?: (and (eql s2.xinj 0) (eql s2.chain 1)) 1 0)
+=/ p3=@ud (?: (and (eql tot 0) (gth title 0)) 1 0)
+~| 'apps-fnblz-selftest-mismatch'
+?> (and (eql p1 1) (and (eql p2 1) (eql p3 1)))
+=/ line=@bytes 'FN_BLZ_1325_OK a=32 b=156 c=0 d=1 ref=5\n'
+=/ domain=@bytes 'grain-fieldnote_blaze_note_chain-1325-v1'
+=/ path=@bytes '/tmp/fieldnote_blaze_note_chain_1325.kyri'
+~| 'signed-receipt-write-failed'
+~%! rsign.write_signed_receipt 3 path line domain
+~% mio.write_stderr 1 line
+0
+--

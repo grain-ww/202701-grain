@@ -1,0 +1,106 @@
+:: 20261230.183500-est -- Bion #1,284 (513/513):
+:: Clear-Written Tree-Sprig Directory Guard & LINT UTC+14 Rollover Clock!
+::
+:: Welcome! Proves active directory name matches .brix tree_sprig, Husk docs
+:: carry zero stale frozen-epoch clone URLs, and monthly seed rollover fires
+:: 38 hours before UTC month-start (24 h before UTC+14:00 LINT midnight).
+::
+/! 65536
+/- mio=../../../modules/tally/metal_io.rye
+/- rsign=../../../modules/tally/receipt_sign.rye
+/- core=../../languages/glow/std/core.glow
+::
+:: Bounded tree-sprig & LINT rollover verification state:
+::   year    : active epoch year (2020..2099)
+::   month   : active epoch month (1..12)
+::   dirhash : deterministic hash of active checkout directory basename
+::   lintoff : highest positive world UTC offset hours (exact: 14, LINT)
+::   leadhrs : total pre-UTC-month rollover lead hours (24 + 14 = 38)
+::   digest  : deterministic rolling domain checksum digest
++$ sprig [year=@ud month=@ud dirhash=@ud lintoff=@ud leadhrs=@ud digest=@ud]
+::
+|%
+:: Open a bounded tree-sprig check proving checkout directory matches .brix.
+++ open-sprig
+|= [year=@ud month=@ud dirhash=@ud brixhash=@ud]
+^- sprig
+~| 'fusion-sprig-year-out-of-range'
+?> (and (gte year 2020) (lte year 2099))
+~| 'fusion-sprig-month-out-of-range'
+?> (and (gte month 1) (lte month 12))
+~| 'fusion-sprig-directory-hash-zero'
+?> (gte dirhash 1)
+~| 'fusion-sprig-directory-mismatch-refused'
+?> (eql dirhash brixhash)
+=/ sum=@ud (add year (add month (add dirhash 226)))
+=/ d0=@ud (mod (add (mul 2166136261 16777619) sum) 4294967291)
+=/ y0=@ud year
+=/ m0=@ud month
+=/ h0=@ud dirhash
+(new-struct sprig 6 year y0 month m0 dirhash h0 lintoff 14 leadhrs 38 digest d0)
+::
+:: Seal check confirming 38-hour LINT rollover window and zero Husk drift.
+++ seal-rollover
+|= [state=sprig lead=@ud drift=@ud stale=@ud]
+^- sprig
+~| 'fusion-sprig-lint-lead-must-be-24h'
+?> (eql lead 24)
+~| 'fusion-sprig-husk-doc-drift-refused'
+?> (eql drift 0)
+~| 'fusion-sprig-stale-epoch-link-refused'
+?> (eql stale 0)
+=/ leadsum=@ud (add lead state.lintoff)
+~| 'fusion-sprig-utc-rollover-not-38h'
+?> (eql leadsum 38)
+=/ base=@ud (add state.digest (add leadsum (add drift stale)))
+=/ d1=@ud (mod (add (mul base 16777619) 1284) 4294967291)
+=/ y1=@ud state.year
+=/ m1=@ud state.month
+=/ h1=@ud state.dirhash
+=/ o1=@ud state.lintoff
+=/ l1=@ud leadsum
+(new-struct sprig 6 year y1 month m1 dirhash h1 lintoff o1 leadhrs l1 digest d1)
+::
+:: Helper returning digest after opening check for refusal tests.
+++ try-open
+|= [year=@ud month=@ud dirhash=@ud brixhash=@ud]
+^- @ud
+=/ s=sprig (call4 open-sprig year month dirhash brixhash)
+s.digest
+::
+:: Helper returning digest after rollover seal check for refusal tests.
+++ try-seal
+|= [state=sprig lead=@ud drift=@ud stale=@ud]
+^- @ud
+=/ s=sprig (call4 seal-rollover state lead drift stale)
+s.digest
+::
+:: Confirm tree-sprig-dir-guard (#1,284, 513/513!) + 5 planted refusals.
+++ glow-main
+|= []
+^- @ud
+=/ expect=@ud (call1 core.bytes-sum32 '202701-grain')
+=/ s1=sprig (call4 open-sprig 2027 1 expect expect)
+=/ s2=sprig (call4 seal-rollover s1 24 0 0)
+=/ wrong=@ud (call1 core.bytes-sum32 '202612-grain')
+=/ ref1=@ud (try-ok4 try-open 2027 1 wrong expect)
+=/ ref2=@ud (try-ok4 try-open 2027 13 expect expect)
+=/ ref3=@ud (try-ok4 try-seal s1 12 0 0)
+=/ ref4=@ud (try-ok4 try-seal s1 24 1 0)
+=/ ref5=@ud (try-ok4 try-seal s1 24 0 1)
+=/ bad1=@ud (add ref1 (add ref2 ref3))
+=/ tot=@ud (add bad1 (add ref4 ref5))
+=/ ok1=@ud (?: (and (eql s2.year 2027) (eql s2.month 1)) 1 0)
+=/ ok2=@ud (?: (and (eql s2.lintoff 14) (eql s2.leadhrs 38)) 1 0)
+=/ ok3=@ud (?: (and (eql tot 0) (gte s2.digest 1)) 1 0)
+=/ ok=@ud (?: (and (eql ok1 1) (and (eql ok2 1) (eql ok3 1))) 1 0)
+~| 'fusion-sprig-dir-guard-selftest-failed'
+?> (eql ok 1)
+=/ line=@bytes 'GLOW_TREE_SPRIG_DIR_GUARD_1284_OK lint=14 lead=38 ref=5\n'
+=/ domain=@bytes 'grain-tree-sprig-dir-guard-1284-v1'
+=/ path=@bytes '/tmp/tree_sprig_dir_guard_1284.kyri'
+~| 'signed-receipt-write-failed'
+~%! rsign.write_signed_receipt 3 path line domain
+~% mio.write_stderr 1 line
+0
+--

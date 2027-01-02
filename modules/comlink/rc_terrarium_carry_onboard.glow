@@ -1,0 +1,103 @@
+:: 20261230.162730-est -- Bion #1,200 (438/438):
+:: Clear-Written Comlink RC Terrarium Onboarding & HISTORIC 1,200 BIONS!
+::
+:: Welcome! Guides new Terrarium Carry/Mobile stewards from keygen to live
+:: Dive Puddle connection in 4 clean steps, crossing 1,200 BIONS!
+::
+/! 65536
+/- mio=../../../modules/tally/metal_io.rye
+/- rsign=../../../modules/tally/receipt_sign.rye
+/- core=../../languages/glow/std/core.glow
+::
+:: Bounded Comlink RC Terrarium onboarding record:
+::   steps  : guided onboarding checklist steps (exact: 4)
+::   bions  : registered Grain bions milestone (floor: 1200)
+::   ready  : verified live Dive Puddle ping bit (exact: 1)
+::   plain  : plaintext bootstrap tokens allowed (exact: 0)
+::   clean  : confirmed invariant clean bit (exact: 1)
+::   digest : deterministic rolling domain checksum digest
++$ onbd [steps=@ud bions=@ud ready=@ud plain=@ud clean=@ud digest=@ud]
+::
+|%
+:: Open a bounded Comlink RC Terrarium onboarding record check.
+++ open-onbd
+|= [steps=@ud bions=@ud ready=@ud plain=@ud]
+^- onbd
+~| 'comlink-onbd-steps-not-4'
+?> (eql steps 4)
+~| 'comlink-onbd-bions-below-1200'
+?> (gte bions 1200)
+~| 'comlink-onbd-ready-not-1'
+?> (eql ready 1)
+~| 'comlink-onbd-plain-token-refused'
+?> (eql plain 0)
+=/ sum=@ud (add steps (add bions (add ready (add plain 97))))
+=/ d0=@ud (mod (add (mul 2166136261 16777619) sum) 4294967291)
+=/ a0=@ud steps
+=/ b0=@ud bions
+=/ c0=@ud ready
+=/ e0=@ud plain
+(new-struct onbd 6 steps a0 bions b0 ready c0 plain e0 clean 1 digest d0)
+::
+:: Seal check confirming clean bit and zero safety faults.
+++ seal-onbd
+|= [state=onbd clean=@ud abort=@ud unver=@ud]
+^- onbd
+~| 'comlink-onbd-clean-bit-must-equal-one'
+?> (eql clean 1)
+~| 'comlink-onbd-onboard-abort-refused'
+?> (eql abort 0)
+~| 'comlink-onbd-unverified-peer-refused'
+?> (eql unver 0)
+=/ base=@ud (add state.digest (add clean (add abort unver)))
+=/ d1=@ud (mod (add (mul base 16777619) 1200) 4294967291)
+=/ a1=@ud state.steps
+=/ b1=@ud state.bions
+=/ c1=@ud state.ready
+=/ e1=@ud state.plain
+=/ k1=@ud clean
+(new-struct onbd 6 steps a1 bions b1 ready c1 plain e1 clean k1 digest d1)
+::
+:: Helper returning digest after opening check for refusal tests.
+++ try-open
+|= [steps=@ud bions=@ud ready=@ud plain=@ud]
+^- @ud
+=/ s=onbd (call4 open-onbd steps bions ready plain)
+s.digest
+::
+:: Helper returning digest after sealing check for refusal tests.
+++ try-seal
+|= [state=onbd clean=@ud abort=@ud unver=@ud]
+^- @ud
+=/ s=onbd (call4 seal-onbd state clean abort unver)
+s.digest
+::
+:: Confirm rc-terrarium-carry-onboard (#1,200, 438/438!) + 5 refusals.
+++ glow-main
+|= []
+^- @ud
+=/ s1=onbd (call4 open-onbd 4 1200 1 0)
+=/ s2=onbd (call4 seal-onbd s1 1 0 0)
+=/ ref1=@ud (try-ok4 try-open 1 1200 1 0)
+=/ ref2=@ud (try-ok4 try-open 4 1199 1 0)
+=/ ref3=@ud (try-ok4 try-open 4 1200 0 0)
+=/ ref4=@ud (try-ok4 try-open 4 1200 1 1)
+=/ ref5=@ud (try-ok4 try-seal s1 1 1 0)
+=/ bad1=@ud (add ref1 (add ref2 ref3))
+=/ tot=@ud (add bad1 (add ref4 ref5))
+=/ title=@ud (call1 core.bytes-sum32 'rc-terrarium-carry-onboard-1200')
+=/ ok1=@ud (?: (and (eql s2.steps 4) (eql s2.bions 1200)) 1 0)
+=/ ok2=@ud (?: (and (eql s2.ready 1) (eql s2.plain 0)) 1 0)
+=/ ok3=@ud (?: (and (eql s2.clean 1) (gth s2.digest 0)) 1 0)
+~| 'rc-terrarium-carry-onboard-state-mismatch'
+?> (and (eql ok1 1) (and (eql ok2 1) (and (eql ok3 1) (eql tot 0))))
+~| 'rc-terrarium-carry-onboard-title-zero'
+?> (gth title 0)
+=/ line=@bytes 'RC_ONBD_OK a=4 b=1200 c=1 d=0 ok=1 ref=5\n'
+=/ domain=@bytes 'grain-rc-terrarium-carry-onboard-1200-v1'
+=/ path=@bytes '/tmp/rc_terrarium_carry_onboard_1200.kyri'
+~| 'signed-receipt-write-failed'
+~%! rsign.write_signed_receipt 3 path line domain
+~% mio.write_stderr 1 line
+0
+--

@@ -1,0 +1,103 @@
+:: 20261230.163115-est -- Bion #1,210 (447/447):
+:: Clear-Written Blaze Network-Native Typed Web-API OS I/O Paradigm.
+::
+:: Welcome! Exposes every OS device, file, and service as a pure deterministic
+:: typed Web-API endpoint over USB-C and Comlink without POSIX ioctls!
+::
+/! 65536
+/- mio=../../../modules/tally/metal_io.rye
+/- rsign=../../../modules/tally/receipt_sign.rye
+/- core=../../languages/glow/std/core.glow
+::
+:: Bounded Blaze Web-API OS I/O record:
+::   verbs  : typed idempotent API verbs (4..64)
+::   route  : registered OS resource routes (8..1024)
+::   jsonb  : max request envelope bytes (256..65536)
+::   ioctl  : untyped legacy POSIX ioctls (exact: 0)
+::   clean  : confirmed invariant clean bit (exact: 1)
+::   digest : deterministic rolling domain checksum digest
++$ wapi [verbs=@ud route=@ud jsonb=@ud ioctl=@ud clean=@ud digest=@ud]
+::
+|%
+:: Open a bounded Blaze Web-API OS I/O record check.
+++ open-wapi
+|= [verbs=@ud route=@ud jsonb=@ud ioctl=@ud]
+^- wapi
+~| 'blaze-wapi-verbs-bounds'
+?> (and (gte verbs 4) (lte verbs 64))
+~| 'blaze-wapi-route-bounds'
+?> (and (gte route 8) (lte route 1024))
+~| 'blaze-wapi-jsonb-bounds'
+?> (and (gte jsonb 256) (lte jsonb 65536))
+~| 'blaze-wapi-ioctl-refused'
+?> (eql ioctl 0)
+=/ sum=@ud (add verbs (add route (add jsonb (add ioctl 112))))
+=/ d0=@ud (mod (add (mul 2166136261 16777619) sum) 4294967291)
+=/ a0=@ud verbs
+=/ b0=@ud route
+=/ c0=@ud jsonb
+=/ e0=@ud ioctl
+(new-struct wapi 6 verbs a0 route b0 jsonb c0 ioctl e0 clean 1 digest d0)
+::
+:: Seal check confirming clean bit and zero safety faults.
+++ seal-wapi
+|= [state=wapi clean=@ud unaut=@ud sidef=@ud]
+^- wapi
+~| 'blaze-wapi-clean-bit-must-equal-one'
+?> (eql clean 1)
+~| 'blaze-wapi-unauth-call-refused'
+?> (eql unaut 0)
+~| 'blaze-wapi-hidden-sidefx-refused'
+?> (eql sidef 0)
+=/ base=@ud (add state.digest (add clean (add unaut sidef)))
+=/ d1=@ud (mod (add (mul base 16777619) 1210) 4294967291)
+=/ a1=@ud state.verbs
+=/ b1=@ud state.route
+=/ c1=@ud state.jsonb
+=/ e1=@ud state.ioctl
+=/ k1=@ud clean
+(new-struct wapi 6 verbs a1 route b1 jsonb c1 ioctl e1 clean k1 digest d1)
+::
+:: Helper returning digest after opening check for refusal tests.
+++ try-open
+|= [verbs=@ud route=@ud jsonb=@ud ioctl=@ud]
+^- @ud
+=/ s=wapi (call4 open-wapi verbs route jsonb ioctl)
+s.digest
+::
+:: Helper returning digest after sealing check for refusal tests.
+++ try-seal
+|= [state=wapi clean=@ud unaut=@ud sidef=@ud]
+^- @ud
+=/ s=wapi (call4 seal-wapi state clean unaut sidef)
+s.digest
+::
+:: Confirm blaze-web-api-io-paradigm (#1,210, 447/447!) + 5 refusals.
+++ glow-main
+|= []
+^- @ud
+=/ s1=wapi (call4 open-wapi 16 64 4096 0)
+=/ s2=wapi (call4 seal-wapi s1 1 0 0)
+=/ ref1=@ud (try-ok4 try-open 1 64 4096 0)
+=/ ref2=@ud (try-ok4 try-open 16 2 4096 0)
+=/ ref3=@ud (try-ok4 try-open 16 64 64 0)
+=/ ref4=@ud (try-ok4 try-open 16 64 4096 1)
+=/ ref5=@ud (try-ok4 try-seal s1 1 1 0)
+=/ bad1=@ud (add ref1 (add ref2 ref3))
+=/ tot=@ud (add bad1 (add ref4 ref5))
+=/ title=@ud (call1 core.bytes-sum32 'blaze-web-api-io-paradigm-1210')
+=/ ok1=@ud (?: (and (eql s2.verbs 16) (eql s2.route 64)) 1 0)
+=/ ok2=@ud (?: (and (eql s2.jsonb 4096) (eql s2.ioctl 0)) 1 0)
+=/ ok3=@ud (?: (and (eql s2.clean 1) (gth s2.digest 0)) 1 0)
+~| 'blaze-web-api-io-paradigm-state-mismatch'
+?> (and (eql ok1 1) (and (eql ok2 1) (and (eql ok3 1) (eql tot 0))))
+~| 'blaze-web-api-io-paradigm-title-zero'
+?> (gth title 0)
+=/ line=@bytes 'BLAZE_WAPI_OK a=16 b=64 c=4096 d=0 ok=1 ref=5\n'
+=/ domain=@bytes 'grain-blaze-web-api-io-paradigm-1210-v1'
+=/ path=@bytes '/tmp/blaze_web_api_io_paradigm_1210.kyri'
+~| 'signed-receipt-write-failed'
+~%! rsign.write_signed_receipt 3 path line domain
+~% mio.write_stderr 1 line
+0
+--

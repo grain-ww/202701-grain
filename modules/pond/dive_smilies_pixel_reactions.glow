@@ -1,0 +1,103 @@
+:: 20261230.160811-est -- Bion #1,178 (418/418):
+:: Clear-Written Dive Trademark-Free Unicode Smilies Pixel Reactions.
+::
+:: Welcome! Maps standard Unicode smileys to crisp 16x16 Brushstroke pixel
+:: glyphs with bounded reaction counts per channel message!
+::
+/! 65536
+/- mio=../../../modules/tally/metal_io.rye
+/- rsign=../../../modules/tally/receipt_sign.rye
+/- core=../../languages/glow/std/core.glow
+::
+:: Bounded Dive smilies pixel reactions record:
+::   glyphs : registered 16x16 smilies glyphs (16..1024)
+::   pixel  : square sprite dimension in px (exact: 16)
+::   reacts : bounded reactions per message (0..64)
+::   brand  : proprietary trademark assets allowed (exact: 0)
+::   clean  : confirmed invariant clean bit (exact: 1)
+::   digest : deterministic rolling domain checksum digest
++$ smil [glyphs=@ud pixel=@ud reacts=@ud brand=@ud clean=@ud digest=@ud]
+::
+|%
+:: Open a bounded Dive smilies pixel reactions record check.
+++ open-smil
+|= [glyphs=@ud pixel=@ud reacts=@ud brand=@ud]
+^- smil
+~| 'pond-smil-glyphs-bounds'
+?> (and (gte glyphs 16) (lte glyphs 1024))
+~| 'pond-smil-pixel-not-16'
+?> (eql pixel 16)
+~| 'pond-smil-reacts-above-64'
+?> (lte reacts 64)
+~| 'pond-smil-trademark-refused'
+?> (eql brand 0)
+=/ sum=@ud (add glyphs (add pixel (add reacts (add brand 65))))
+=/ d0=@ud (mod (add (mul 2166136261 16777619) sum) 4294967291)
+=/ a0=@ud glyphs
+=/ b0=@ud pixel
+=/ c0=@ud reacts
+=/ e0=@ud brand
+(new-struct smil 6 glyphs a0 pixel b0 reacts c0 brand e0 clean 1 digest d0)
+::
+:: Seal check confirming clean bit and zero safety faults.
+++ seal-smil
+|= [state=smil clean=@ud oobgl=@ud flood=@ud]
+^- smil
+~| 'pond-smil-clean-bit-must-equal-one'
+?> (eql clean 1)
+~| 'pond-smil-glyph-oob-refused'
+?> (eql oobgl 0)
+~| 'pond-smil-react-flood-refused'
+?> (eql flood 0)
+=/ base=@ud (add state.digest (add clean (add oobgl flood)))
+=/ d1=@ud (mod (add (mul base 16777619) 1178) 4294967291)
+=/ a1=@ud state.glyphs
+=/ b1=@ud state.pixel
+=/ c1=@ud state.reacts
+=/ e1=@ud state.brand
+=/ k1=@ud clean
+(new-struct smil 6 glyphs a1 pixel b1 reacts c1 brand e1 clean k1 digest d1)
+::
+:: Helper returning digest after opening check for refusal tests.
+++ try-open
+|= [glyphs=@ud pixel=@ud reacts=@ud brand=@ud]
+^- @ud
+=/ s=smil (call4 open-smil glyphs pixel reacts brand)
+s.digest
+::
+:: Helper returning digest after sealing check for refusal tests.
+++ try-seal
+|= [state=smil clean=@ud oobgl=@ud flood=@ud]
+^- @ud
+=/ s=smil (call4 seal-smil state clean oobgl flood)
+s.digest
+::
+:: Confirm dive-smilies-pixel-reactions (#1,178, 418/418!) + 5 refusals.
+++ glow-main
+|= []
+^- @ud
+=/ s1=smil (call4 open-smil 128 16 12 0)
+=/ s2=smil (call4 seal-smil s1 1 0 0)
+=/ ref1=@ud (try-ok4 try-open 4 16 12 0)
+=/ ref2=@ud (try-ok4 try-open 128 32 12 0)
+=/ ref3=@ud (try-ok4 try-open 128 16 80 0)
+=/ ref4=@ud (try-ok4 try-open 128 16 12 1)
+=/ ref5=@ud (try-ok4 try-seal s1 1 1 0)
+=/ bad1=@ud (add ref1 (add ref2 ref3))
+=/ tot=@ud (add bad1 (add ref4 ref5))
+=/ title=@ud (call1 core.bytes-sum32 'dive-smilies-pixel-reactions-1178')
+=/ ok1=@ud (?: (and (eql s2.glyphs 128) (eql s2.pixel 16)) 1 0)
+=/ ok2=@ud (?: (and (eql s2.reacts 12) (eql s2.brand 0)) 1 0)
+=/ ok3=@ud (?: (and (eql s2.clean 1) (gth s2.digest 0)) 1 0)
+~| 'dive-smilies-pixel-reactions-state-mismatch'
+?> (and (eql ok1 1) (and (eql ok2 1) (and (eql ok3 1) (eql tot 0))))
+~| 'dive-smilies-pixel-reactions-title-zero'
+?> (gth title 0)
+=/ line=@bytes 'DIVE_SMIL_OK a=128 b=16 c=12 d=0 ok=1 ref=5\n'
+=/ domain=@bytes 'grain-dive-smilies-pixel-reactions-1178-v1'
+=/ path=@bytes '/tmp/dive_smilies_pixel_reactions_1178.kyri'
+~| 'signed-receipt-write-failed'
+~%! rsign.write_signed_receipt 3 path line domain
+~% mio.write_stderr 1 line
+0
+--

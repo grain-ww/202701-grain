@@ -1,0 +1,103 @@
+:: 20261230.170604-est -- Bion #1,262 (494/494):
+:: Clear-Written Resonance 48 kHz Native Audio DAW Studio 9/9 Seal.
+::
+:: Welcome! Seals all nine Orbit 13 Resonance lock-free 48 kHz DAW & Carry
+:: RLCD studio pillars (494/494 Mirror-Rye, 218/218 doors)!
+::
+/! 65536
+/- mio=../../../modules/tally/metal_io.rye
+/- rsign=../../../modules/tally/receipt_sign.rye
+/- core=../../languages/glow/std/core.glow
+::
+:: Bounded Resonance 48 kHz studio seal record:
+::   twins  : Clear-Written Mirror-Rye twins in orbit (9)
+::   ratehz : verified studio clock rate Hz (exact: 48000)
+::   zones  : verified Resonance DAW zones (exact: 3)
+::   doors  : live zero-libc kernel doors floor (216)
+::   clean  : confirmed invariant clean bit (exact: 1)
+::   digest : deterministic rolling domain checksum digest
++$ rstud [twins=@ud ratehz=@ud zones=@ud doors=@ud clean=@ud digest=@ud]
+::
+|%
+:: Open a bounded Resonance 48 kHz studio seal record check.
+++ open-rstud
+|= [twins=@ud ratehz=@ud zones=@ud doors=@ud]
+^- rstud
+~| 'resonance-rstud-twins-not-9'
+?> (eql twins 9)
+~| 'resonance-rstud-ratehz-not-48000'
+?> (eql ratehz 48000)
+~| 'resonance-rstud-zones-not-3'
+?> (eql zones 3)
+~| 'resonance-rstud-doors-below-216'
+?> (gte doors 216)
+=/ sum=@ud (add twins (add ratehz (add zones (add doors 189))))
+=/ d0=@ud (mod (add (mul 2166136261 16777619) sum) 4294967291)
+=/ a0=@ud twins
+=/ b0=@ud ratehz
+=/ c0=@ud zones
+=/ e0=@ud doors
+(new-struct rstud 6 twins a0 ratehz b0 zones c0 doors e0 clean 1 digest d0)
+::
+:: Seal check confirming clean bit and zero safety faults.
+++ seal-rstud
+|= [state=rstud clean=@ud climb=@ud xrunf=@ud]
+^- rstud
+~| 'resonance-rstud-clean-bit-must-equal-one'
+?> (eql clean 1)
+~| 'resonance-rstud-ring-climb-refused'
+?> (eql climb 0)
+~| 'resonance-rstud-xrun-glitch-refused'
+?> (eql xrunf 0)
+=/ base=@ud (add state.digest (add clean (add climb xrunf)))
+=/ d1=@ud (mod (add (mul base 16777619) 1262) 4294967291)
+=/ a1=@ud state.twins
+=/ b1=@ud state.ratehz
+=/ c1=@ud state.zones
+=/ e1=@ud state.doors
+=/ k1=@ud clean
+(new-struct rstud 6 twins a1 ratehz b1 zones c1 doors e1 clean k1 digest d1)
+::
+:: Helper returning digest after opening check for refusal tests.
+++ try-open
+|= [twins=@ud ratehz=@ud zones=@ud doors=@ud]
+^- @ud
+=/ s=rstud (call4 open-rstud twins ratehz zones doors)
+s.digest
+::
+:: Helper returning digest after sealing check for refusal tests.
+++ try-seal
+|= [state=rstud clean=@ud climb=@ud xrunf=@ud]
+^- @ud
+=/ s=rstud (call4 seal-rstud state clean climb xrunf)
+s.digest
+::
+:: Confirm resonance-studio-orbit-seal (#1,262, 494/494!) + 5 refusals.
+++ glow-main
+|= []
+^- @ud
+=/ s1=rstud (call4 open-rstud 9 48000 3 216)
+=/ s2=rstud (call4 seal-rstud s1 1 0 0)
+=/ ref1=@ud (try-ok4 try-open 8 48000 3 216)
+=/ ref2=@ud (try-ok4 try-open 9 44100 3 216)
+=/ ref3=@ud (try-ok4 try-open 9 48000 1 216)
+=/ ref4=@ud (try-ok4 try-open 9 48000 3 210)
+=/ ref5=@ud (try-ok4 try-seal s1 1 1 0)
+=/ bad1=@ud (add ref1 (add ref2 ref3))
+=/ tot=@ud (add bad1 (add ref4 ref5))
+=/ title=@ud (call1 core.bytes-sum32 'resonance-studio-orbit-seal-1262')
+=/ ok1=@ud (?: (and (eql s2.twins 9) (eql s2.ratehz 48000)) 1 0)
+=/ ok2=@ud (?: (and (eql s2.zones 3) (eql s2.doors 216)) 1 0)
+=/ ok3=@ud (?: (and (eql s2.clean 1) (gth s2.digest 0)) 1 0)
+~| 'resonance-studio-orbit-seal-state-mismatch'
+?> (and (eql ok1 1) (and (eql ok2 1) (and (eql ok3 1) (eql tot 0))))
+~| 'resonance-studio-orbit-seal-title-zero'
+?> (gth title 0)
+=/ line=@bytes 'RESO_RSTUD_OK a=9 b=48000 c=3 d=216 ok=1 ref=5\n'
+=/ domain=@bytes 'grain-resonance-studio-orbit-seal-1262-v1'
+=/ path=@bytes '/tmp/resonance_studio_orbit_seal_1262.kyri'
+~| 'signed-receipt-write-failed'
+~%! rsign.write_signed_receipt 3 path line domain
+~% mio.write_stderr 1 line
+0
+--

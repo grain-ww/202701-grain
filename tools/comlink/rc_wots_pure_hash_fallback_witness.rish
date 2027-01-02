@@ -1,0 +1,27 @@
+# 20261230.162606-est -- Witness for Bion #1,196 (434/434):
+# Clear-Written Comlink RC Pure-Hash SHA3-WOTS+ Algebraic Fallback.
+
+let cli = "./tools/.build/grain-ww"
+let rye = "./languages/rye/bin/rye"
+let src = "modules/comlink/rc_wots_pure_hash_fallback.glow"
+let mir = "modules/comlink/rye/rc_wots_pure_hash_fallback.rye"
+let pen = "tools/.build/rc_wots_pure_hash_fallback_1196_pen"
+let bin = pen + "/rc_wots_pure_hash_fallback"
+let rcp = "/tmp/rc_wots_pure_hash_fallback_1196.kyri"
+
+assert (run [cli "tidyup" "check" src]).ok else "tidyup failed"
+assert (run [cli "glow" "lower" src "--check"]).ok else "mirror parity failed"
+let mk = "rm -rf " + pen + " " + rcp + " && mkdir -p " + pen
+assert (run ["sh" "-c" mk]).ok else "mk"
+let b = run [rye "build" mir ("-femit-bin=" + bin)]
+assert b.ok else ("build failed: " + b.err + b.out)
+let r = run [bin]
+assert r.ok else ("run failed: " + r.err + r.out)
+let out = r.out + r.err
+let want = "RC_WOTS_OK a=32 b=16 c=1024 d=0 ok=1 ref=5"
+assert (out contains want) else ("bad out: " + out)
+let chk = "test -s " + rcp + " && grep -q 'sig ' " + rcp
+assert (run ["sh" "-c" chk]).ok else "missing signed receipt"
+assert (run ["rm" "-f" rcp]).ok else "rm receipt"
+let msg = "GREEN: rc_wots_pure_hash_fallback -- #1,196 (434/434!) OK!"
+say msg

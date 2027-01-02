@@ -1,0 +1,103 @@
+:: 20261230.170548-est -- Bion #1,259 (491/491):
+:: Clear-Written Resonance Content-Addressed Blaze Project Stem Weave.
+::
+:: Welcome! Versions every audio take, MIDI pattern, and mix automation as
+:: immutable SHA3-256 Blaze DAG commits for lossless collaboration!
+::
+/! 65536
+/- mio=../../../modules/tally/metal_io.rye
+/- rsign=../../../modules/tally/receipt_sign.rye
+/- core=../../languages/glow/std/core.glow
+::
+:: Bounded Resonance Blaze stem weave record:
+::   stems  : versioned immutable audio stems (1..128)
+::   takes  : non-destructive recorded takes (1..1024)
+::   depth  : content-addressed mix history depth (1..4096)
+::   overw  : destructive in-place stem overwrites (exact: 0)
+::   clean  : confirmed invariant clean bit (exact: 1)
+::   digest : deterministic rolling domain checksum digest
++$ stem [stems=@ud takes=@ud depth=@ud overw=@ud clean=@ud digest=@ud]
+::
+|%
+:: Open a bounded Resonance Blaze stem weave record check.
+++ open-stem
+|= [stems=@ud takes=@ud depth=@ud overw=@ud]
+^- stem
+~| 'resonance-stem-stems-bounds'
+?> (and (gte stems 1) (lte stems 128))
+~| 'resonance-stem-takes-bounds'
+?> (and (gte takes 1) (lte takes 1024))
+~| 'resonance-stem-depth-bounds'
+?> (and (gte depth 1) (lte depth 4096))
+~| 'resonance-stem-overwrite-refused'
+?> (eql overw 0)
+=/ sum=@ud (add stems (add takes (add depth (add overw 186))))
+=/ d0=@ud (mod (add (mul 2166136261 16777619) sum) 4294967291)
+=/ a0=@ud stems
+=/ b0=@ud takes
+=/ c0=@ud depth
+=/ e0=@ud overw
+(new-struct stem 6 stems a0 takes b0 depth c0 overw e0 clean 1 digest d0)
+::
+:: Seal check confirming clean bit and zero safety faults.
+++ seal-stem
+|= [state=stem clean=@ud hashm=@ud cycle=@ud]
+^- stem
+~| 'resonance-stem-clean-bit-must-equal-one'
+?> (eql clean 1)
+~| 'resonance-stem-stem-hash-refused'
+?> (eql hashm 0)
+~| 'resonance-stem-dag-cycle-refused'
+?> (eql cycle 0)
+=/ base=@ud (add state.digest (add clean (add hashm cycle)))
+=/ d1=@ud (mod (add (mul base 16777619) 1259) 4294967291)
+=/ a1=@ud state.stems
+=/ b1=@ud state.takes
+=/ c1=@ud state.depth
+=/ e1=@ud state.overw
+=/ k1=@ud clean
+(new-struct stem 6 stems a1 takes b1 depth c1 overw e1 clean k1 digest d1)
+::
+:: Helper returning digest after opening check for refusal tests.
+++ try-open
+|= [stems=@ud takes=@ud depth=@ud overw=@ud]
+^- @ud
+=/ s=stem (call4 open-stem stems takes depth overw)
+s.digest
+::
+:: Helper returning digest after sealing check for refusal tests.
+++ try-seal
+|= [state=stem clean=@ud hashm=@ud cycle=@ud]
+^- @ud
+=/ s=stem (call4 seal-stem state clean hashm cycle)
+s.digest
+::
+:: Confirm resonance-blaze-stem-weave (#1,259, 491/491!) + 5 refusals.
+++ glow-main
+|= []
+^- @ud
+=/ s1=stem (call4 open-stem 24 64 128 0)
+=/ s2=stem (call4 seal-stem s1 1 0 0)
+=/ ref1=@ud (try-ok4 try-open 0 64 128 0)
+=/ ref2=@ud (try-ok4 try-open 24 0 128 0)
+=/ ref3=@ud (try-ok4 try-open 24 64 0 0)
+=/ ref4=@ud (try-ok4 try-open 24 64 128 1)
+=/ ref5=@ud (try-ok4 try-seal s1 1 1 0)
+=/ bad1=@ud (add ref1 (add ref2 ref3))
+=/ tot=@ud (add bad1 (add ref4 ref5))
+=/ title=@ud (call1 core.bytes-sum32 'resonance-blaze-stem-weave-1259')
+=/ ok1=@ud (?: (and (eql s2.stems 24) (eql s2.takes 64)) 1 0)
+=/ ok2=@ud (?: (and (eql s2.depth 128) (eql s2.overw 0)) 1 0)
+=/ ok3=@ud (?: (and (eql s2.clean 1) (gth s2.digest 0)) 1 0)
+~| 'resonance-blaze-stem-weave-state-mismatch'
+?> (and (eql ok1 1) (and (eql ok2 1) (and (eql ok3 1) (eql tot 0))))
+~| 'resonance-blaze-stem-weave-title-zero'
+?> (gth title 0)
+=/ line=@bytes 'RESO_STEM_OK a=24 b=64 c=128 d=0 ok=1 ref=5\n'
+=/ domain=@bytes 'grain-resonance-blaze-stem-weave-1259-v1'
+=/ path=@bytes '/tmp/resonance_blaze_stem_weave_1259.kyri'
+~| 'signed-receipt-write-failed'
+~%! rsign.write_signed_receipt 3 path line domain
+~% mio.write_stderr 1 line
+0
+--

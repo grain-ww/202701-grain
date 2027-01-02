@@ -1,0 +1,27 @@
+# 20261230.162622-est -- Witness for Bion #1,199 (437/437):
+# Clear-Written Comlink RC PQ `authorized_keys.brix` Verifier.
+
+let cli = "./tools/.build/grain-ww"
+let rye = "./languages/rye/bin/rye"
+let src = "modules/comlink/rc_authorized_keys_brix.glow"
+let mir = "modules/comlink/rye/rc_authorized_keys_brix.rye"
+let pen = "tools/.build/rc_authorized_keys_brix_1199_pen"
+let bin = pen + "/rc_authorized_keys_brix"
+let rcp = "/tmp/rc_authorized_keys_brix_1199.kyri"
+
+assert (run [cli "tidyup" "check" src]).ok else "tidyup failed"
+assert (run [cli "glow" "lower" src "--check"]).ok else "mirror parity failed"
+let mk = "rm -rf " + pen + " " + rcp + " && mkdir -p " + pen
+assert (run ["sh" "-c" mk]).ok else "mk"
+let b = run [rye "build" mir ("-femit-bin=" + bin)]
+assert b.ok else ("build failed: " + b.err + b.out)
+let r = run [bin]
+assert r.ok else ("run failed: " + r.err + r.out)
+let out = r.out + r.err
+let want = "RC_AKBX_OK a=6 b=3 c=0 d=0 ok=1 ref=5"
+assert (out contains want) else ("bad out: " + out)
+let chk = "test -s " + rcp + " && grep -q 'sig ' " + rcp
+assert (run ["sh" "-c" chk]).ok else "missing signed receipt"
+assert (run ["rm" "-f" rcp]).ok else "rm receipt"
+let msg = "GREEN: rc_authorized_keys_brix -- #1,199 (437/437!) OK!"
+say msg

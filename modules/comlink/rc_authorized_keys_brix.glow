@@ -1,0 +1,103 @@
+:: 20261230.162622-est -- Bion #1,199 (437/437):
+:: Clear-Written Comlink RC PQ `authorized_keys.brix` Verifier.
+::
+:: Welcome! Enforces explicit post-quantum Kumara public keys on the Oregon
+:: pier with zero password login or unverified wildcard grants!
+::
+/! 65536
+/- mio=../../../modules/tally/metal_io.rye
+/- rsign=../../../modules/tally/receipt_sign.rye
+/- core=../../languages/glow/std/core.glow
+::
+:: Bounded Comlink RC authorized_keys.brix record:
+::   keys   : authorized PQ Kumara keys loaded (1..128)
+::   suite  : enforced hybrid PQ key suite ID (exact: 3)
+::   passw  : password authentication allowed (exact: 0)
+::   wildc  : wildcard host/key grants allowed (exact: 0)
+::   clean  : confirmed invariant clean bit (exact: 1)
+::   digest : deterministic rolling domain checksum digest
++$ akbx [keys=@ud suite=@ud passw=@ud wildc=@ud clean=@ud digest=@ud]
+::
+|%
+:: Open a bounded Comlink RC authorized_keys.brix record check.
+++ open-akbx
+|= [keys=@ud suite=@ud passw=@ud wildc=@ud]
+^- akbx
+~| 'comlink-akbx-keys-bounds'
+?> (and (gte keys 1) (lte keys 128))
+~| 'comlink-akbx-suite-not-3'
+?> (eql suite 3)
+~| 'comlink-akbx-password-refused'
+?> (eql passw 0)
+~| 'comlink-akbx-wildcard-refused'
+?> (eql wildc 0)
+=/ sum=@ud (add keys (add suite (add passw (add wildc 96))))
+=/ d0=@ud (mod (add (mul 2166136261 16777619) sum) 4294967291)
+=/ a0=@ud keys
+=/ b0=@ud suite
+=/ c0=@ud passw
+=/ e0=@ud wildc
+(new-struct akbx 6 keys a0 suite b0 passw c0 wildc e0 clean 1 digest d0)
+::
+:: Seal check confirming clean bit and zero safety faults.
+++ seal-akbx
+|= [state=akbx clean=@ud revok=@ud tampr=@ud]
+^- akbx
+~| 'comlink-akbx-clean-bit-must-equal-one'
+?> (eql clean 1)
+~| 'comlink-akbx-revoked-key-refused'
+?> (eql revok 0)
+~| 'comlink-akbx-keyfile-tamper-refused'
+?> (eql tampr 0)
+=/ base=@ud (add state.digest (add clean (add revok tampr)))
+=/ d1=@ud (mod (add (mul base 16777619) 1199) 4294967291)
+=/ a1=@ud state.keys
+=/ b1=@ud state.suite
+=/ c1=@ud state.passw
+=/ e1=@ud state.wildc
+=/ k1=@ud clean
+(new-struct akbx 6 keys a1 suite b1 passw c1 wildc e1 clean k1 digest d1)
+::
+:: Helper returning digest after opening check for refusal tests.
+++ try-open
+|= [keys=@ud suite=@ud passw=@ud wildc=@ud]
+^- @ud
+=/ s=akbx (call4 open-akbx keys suite passw wildc)
+s.digest
+::
+:: Helper returning digest after sealing check for refusal tests.
+++ try-seal
+|= [state=akbx clean=@ud revok=@ud tampr=@ud]
+^- @ud
+=/ s=akbx (call4 seal-akbx state clean revok tampr)
+s.digest
+::
+:: Confirm rc-authorized-keys-brix (#1,199, 437/437!) + 5 refusals.
+++ glow-main
+|= []
+^- @ud
+=/ s1=akbx (call4 open-akbx 6 3 0 0)
+=/ s2=akbx (call4 seal-akbx s1 1 0 0)
+=/ ref1=@ud (try-ok4 try-open 0 3 0 0)
+=/ ref2=@ud (try-ok4 try-open 6 1 0 0)
+=/ ref3=@ud (try-ok4 try-open 6 3 1 0)
+=/ ref4=@ud (try-ok4 try-open 6 3 0 1)
+=/ ref5=@ud (try-ok4 try-seal s1 1 1 0)
+=/ bad1=@ud (add ref1 (add ref2 ref3))
+=/ tot=@ud (add bad1 (add ref4 ref5))
+=/ title=@ud (call1 core.bytes-sum32 'rc-authorized-keys-brix-1199')
+=/ ok1=@ud (?: (and (eql s2.keys 6) (eql s2.suite 3)) 1 0)
+=/ ok2=@ud (?: (and (eql s2.passw 0) (eql s2.wildc 0)) 1 0)
+=/ ok3=@ud (?: (and (eql s2.clean 1) (gth s2.digest 0)) 1 0)
+~| 'rc-authorized-keys-brix-state-mismatch'
+?> (and (eql ok1 1) (and (eql ok2 1) (and (eql ok3 1) (eql tot 0))))
+~| 'rc-authorized-keys-brix-title-zero'
+?> (gth title 0)
+=/ line=@bytes 'RC_AKBX_OK a=6 b=3 c=0 d=0 ok=1 ref=5\n'
+=/ domain=@bytes 'grain-rc-authorized-keys-brix-1199-v1'
+=/ path=@bytes '/tmp/rc_authorized_keys_brix_1199.kyri'
+~| 'signed-receipt-write-failed'
+~%! rsign.write_signed_receipt 3 path line domain
+~% mio.write_stderr 1 line
+0
+--

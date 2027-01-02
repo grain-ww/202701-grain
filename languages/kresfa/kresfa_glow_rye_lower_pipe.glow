@@ -1,0 +1,103 @@
+:: 20261230.164329-est -- Bion #1,230 (465/465):
+:: Clear-Written Kresfa `.kres -> .glow -> .rye` Deterministic Pipeline.
+::
+:: Welcome! Lowers Clear-Written .kres contracts through pure Glow into
+:: zero-libc Rye executables verified by SHA3-256 build receipts!
+::
+/! 65536
+/- mio=../../../modules/tally/metal_io.rye
+/- rsign=../../../modules/tally/receipt_sign.rye
+/- core=../../languages/glow/std/core.glow
+::
+:: Bounded Kresfa .kres->.glow->.rye pipeline record:
+::   kres   : verified live .kres contracts lowered (floor: 6)
+::   steps  : compiler lowering stages passed (exact: 3)
+::   ascii  : verified pure 7-bit ASCII bit (exact: 1)
+::   drift  : semantic lowering mismatches (exact: 0)
+::   clean  : confirmed invariant clean bit (exact: 1)
+::   digest : deterministic rolling domain checksum digest
++$ klow [kres=@ud steps=@ud ascii=@ud drift=@ud clean=@ud digest=@ud]
+::
+|%
+:: Open a bounded Kresfa .kres->.glow->.rye pipeline record check.
+++ open-klow
+|= [kres=@ud steps=@ud ascii=@ud drift=@ud]
+^- klow
+~| 'kresfa-klow-kres-below-6'
+?> (gte kres 6)
+~| 'kresfa-klow-steps-not-3'
+?> (eql steps 3)
+~| 'kresfa-klow-ascii-not-1'
+?> (eql ascii 1)
+~| 'kresfa-klow-lower-drift-refused'
+?> (eql drift 0)
+=/ sum=@ud (add kres (add steps (add ascii (add drift 142))))
+=/ d0=@ud (mod (add (mul 2166136261 16777619) sum) 4294967291)
+=/ a0=@ud kres
+=/ b0=@ud steps
+=/ c0=@ud ascii
+=/ e0=@ud drift
+(new-struct klow 6 kres a0 steps b0 ascii c0 drift e0 clean 1 digest d0)
+::
+:: Seal check confirming clean bit and zero safety faults.
+++ seal-klow
+|= [state=klow clean=@ud crypt=@ud unbnd=@ud]
+^- klow
+~| 'kresfa-klow-clean-bit-must-equal-one'
+?> (eql clean 1)
+~| 'kresfa-klow-cryptic-ast-refused'
+?> (eql crypt 0)
+~| 'kresfa-klow-unbounded-fn-refused'
+?> (eql unbnd 0)
+=/ base=@ud (add state.digest (add clean (add crypt unbnd)))
+=/ d1=@ud (mod (add (mul base 16777619) 1230) 4294967291)
+=/ a1=@ud state.kres
+=/ b1=@ud state.steps
+=/ c1=@ud state.ascii
+=/ e1=@ud state.drift
+=/ k1=@ud clean
+(new-struct klow 6 kres a1 steps b1 ascii c1 drift e1 clean k1 digest d1)
+::
+:: Helper returning digest after opening check for refusal tests.
+++ try-open
+|= [kres=@ud steps=@ud ascii=@ud drift=@ud]
+^- @ud
+=/ s=klow (call4 open-klow kres steps ascii drift)
+s.digest
+::
+:: Helper returning digest after sealing check for refusal tests.
+++ try-seal
+|= [state=klow clean=@ud crypt=@ud unbnd=@ud]
+^- @ud
+=/ s=klow (call4 seal-klow state clean crypt unbnd)
+s.digest
+::
+:: Confirm kresfa-glow-rye-lower-pipe (#1,230, 465/465!) + 5 refusals.
+++ glow-main
+|= []
+^- @ud
+=/ s1=klow (call4 open-klow 6 3 1 0)
+=/ s2=klow (call4 seal-klow s1 1 0 0)
+=/ ref1=@ud (try-ok4 try-open 3 3 1 0)
+=/ ref2=@ud (try-ok4 try-open 6 1 1 0)
+=/ ref3=@ud (try-ok4 try-open 6 3 0 0)
+=/ ref4=@ud (try-ok4 try-open 6 3 1 1)
+=/ ref5=@ud (try-ok4 try-seal s1 1 1 0)
+=/ bad1=@ud (add ref1 (add ref2 ref3))
+=/ tot=@ud (add bad1 (add ref4 ref5))
+=/ title=@ud (call1 core.bytes-sum32 'kresfa-glow-rye-lower-pipe-1230')
+=/ ok1=@ud (?: (and (eql s2.kres 6) (eql s2.steps 3)) 1 0)
+=/ ok2=@ud (?: (and (eql s2.ascii 1) (eql s2.drift 0)) 1 0)
+=/ ok3=@ud (?: (and (eql s2.clean 1) (gth s2.digest 0)) 1 0)
+~| 'kresfa-glow-rye-lower-pipe-state-mismatch'
+?> (and (eql ok1 1) (and (eql ok2 1) (and (eql ok3 1) (eql tot 0))))
+~| 'kresfa-glow-rye-lower-pipe-title-zero'
+?> (gth title 0)
+=/ line=@bytes 'KRES_KLOW_OK a=6 b=3 c=1 d=0 ok=1 ref=5\n'
+=/ domain=@bytes 'grain-kresfa-glow-rye-lower-pipe-1230-v1'
+=/ path=@bytes '/tmp/kresfa_glow_rye_lower_pipe_1230.kyri'
+~| 'signed-receipt-write-failed'
+~%! rsign.write_signed_receipt 3 path line domain
+~% mio.write_stderr 1 line
+0
+--

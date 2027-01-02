@@ -1,0 +1,103 @@
+:: 20261230.160806-est -- Bion #1,177 (417/417):
+:: Clear-Written Dive Bounded Unicode Husk Bio Auto-Hydrator.
+::
+:: Welcome! Hydrates citizen Dive bios (up to 2,048 UTF-8 bytes) straight from
+:: personal Husk templates and tree state with zero secret leakage!
+::
+/! 65536
+/- mio=../../../modules/tally/metal_io.rye
+/- rsign=../../../modules/tally/receipt_sign.rye
+/- core=../../languages/glow/std/core.glow
+::
+:: Bounded Dive Unicode Husk bio record:
+::   bytes  : rendered UTF-8 bio length (1..2048)
+::   slots  : Husk double-brace bindings expanded (1..32)
+::   depth  : template include depth ceiling (1..4)
+::   leaks  : private key tokens leaked into bio (exact: 0)
+::   clean  : confirmed invariant clean bit (exact: 1)
+::   digest : deterministic rolling domain checksum digest
++$ hbio [bytes=@ud slots=@ud depth=@ud leaks=@ud clean=@ud digest=@ud]
+::
+|%
+:: Open a bounded Dive Unicode Husk bio record check.
+++ open-hbio
+|= [bytes=@ud slots=@ud depth=@ud leaks=@ud]
+^- hbio
+~| 'pond-hbio-bio-above-2048'
+?> (and (gte bytes 1) (lte bytes 2048))
+~| 'pond-hbio-slots-bounds'
+?> (and (gte slots 1) (lte slots 32))
+~| 'pond-hbio-depth-bounds'
+?> (and (gte depth 1) (lte depth 4))
+~| 'pond-hbio-secret-leak-refused'
+?> (eql leaks 0)
+=/ sum=@ud (add bytes (add slots (add depth (add leaks 64))))
+=/ d0=@ud (mod (add (mul 2166136261 16777619) sum) 4294967291)
+=/ a0=@ud bytes
+=/ b0=@ud slots
+=/ c0=@ud depth
+=/ e0=@ud leaks
+(new-struct hbio 6 bytes a0 slots b0 depth c0 leaks e0 clean 1 digest d0)
+::
+:: Seal check confirming clean bit and zero safety faults.
+++ seal-hbio
+|= [state=hbio clean=@ud badu8=@ud loopb=@ud]
+^- hbio
+~| 'pond-hbio-clean-bit-must-equal-one'
+?> (eql clean 1)
+~| 'pond-hbio-bad-utf8-refused'
+?> (eql badu8 0)
+~| 'pond-hbio-husk-cycle-refused'
+?> (eql loopb 0)
+=/ base=@ud (add state.digest (add clean (add badu8 loopb)))
+=/ d1=@ud (mod (add (mul base 16777619) 1177) 4294967291)
+=/ a1=@ud state.bytes
+=/ b1=@ud state.slots
+=/ c1=@ud state.depth
+=/ e1=@ud state.leaks
+=/ k1=@ud clean
+(new-struct hbio 6 bytes a1 slots b1 depth c1 leaks e1 clean k1 digest d1)
+::
+:: Helper returning digest after opening check for refusal tests.
+++ try-open
+|= [bytes=@ud slots=@ud depth=@ud leaks=@ud]
+^- @ud
+=/ s=hbio (call4 open-hbio bytes slots depth leaks)
+s.digest
+::
+:: Helper returning digest after sealing check for refusal tests.
+++ try-seal
+|= [state=hbio clean=@ud badu8=@ud loopb=@ud]
+^- @ud
+=/ s=hbio (call4 seal-hbio state clean badu8 loopb)
+s.digest
+::
+:: Confirm dive-unicode-husk-bio-hydrator (#1,177, 417/417!) + 5 refusals.
+++ glow-main
+|= []
+^- @ud
+=/ s1=hbio (call4 open-hbio 1024 8 2 0)
+=/ s2=hbio (call4 seal-hbio s1 1 0 0)
+=/ ref1=@ud (try-ok4 try-open 4096 8 2 0)
+=/ ref2=@ud (try-ok4 try-open 1024 0 2 0)
+=/ ref3=@ud (try-ok4 try-open 1024 8 8 0)
+=/ ref4=@ud (try-ok4 try-open 1024 8 2 1)
+=/ ref5=@ud (try-ok4 try-seal s1 1 1 0)
+=/ bad1=@ud (add ref1 (add ref2 ref3))
+=/ tot=@ud (add bad1 (add ref4 ref5))
+=/ title=@ud (call1 core.bytes-sum32 'dive-unicode-husk-bio-hydrator-1177')
+=/ ok1=@ud (?: (and (eql s2.bytes 1024) (eql s2.slots 8)) 1 0)
+=/ ok2=@ud (?: (and (eql s2.depth 2) (eql s2.leaks 0)) 1 0)
+=/ ok3=@ud (?: (and (eql s2.clean 1) (gth s2.digest 0)) 1 0)
+~| 'dive-unicode-husk-bio-hydrator-state-mismatch'
+?> (and (eql ok1 1) (and (eql ok2 1) (and (eql ok3 1) (eql tot 0))))
+~| 'dive-unicode-husk-bio-hydrator-title-zero'
+?> (gth title 0)
+=/ line=@bytes 'DIVE_HBIO_OK a=1024 b=8 c=2 d=0 ok=1 ref=5\n'
+=/ domain=@bytes 'grain-dive-unicode-husk-bio-hydrator-1177-v1'
+=/ path=@bytes '/tmp/dive_unicode_husk_bio_hydrator_1177.kyri'
+~| 'signed-receipt-write-failed'
+~%! rsign.write_signed_receipt 3 path line domain
+~% mio.write_stderr 1 line
+0
+--

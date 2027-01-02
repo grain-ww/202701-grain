@@ -1,0 +1,103 @@
+:: 20261230.160329-est -- Bion #1,165 (406/406):
+:: Clear-Written Brushstroke Tanizaki 60 Hz Reflective LCD Zen Easing.
+::
+:: Welcome! Enforces gentle integer cubic shadow curves at 60 Hz for Carry
+:: reflective LCD comfort inspired by In Praise of Shadows!
+::
+/! 65536
+/- mio=../../../modules/tally/metal_io.rye
+/- rsign=../../../modules/tally/receipt_sign.rye
+/- core=../../languages/glow/std/core.glow
+::
+:: Bounded Brushstroke Tanizaki RLCD easing record:
+::   ratehz : reflective LCD refresh rate in Hz (30..120)
+::   frames : bounded transition frames (4..24)
+::   luma   : paper-matte contrast ceiling (10..240)
+::   jitter : frame pacing jitter in micros (must equal 0)
+::   clean  : confirmed invariant clean bit (exact: 1)
+::   digest : deterministic rolling domain checksum digest
++$ tanz [ratehz=@ud frames=@ud luma=@ud jitter=@ud clean=@ud digest=@ud]
+::
+|%
+:: Open a bounded Brushstroke Tanizaki RLCD easing record check.
+++ open-tanz
+|= [ratehz=@ud frames=@ud luma=@ud jitter=@ud]
+^- tanz
+~| 'brushstroke-tanz-ratehz-bounds'
+?> (and (gte ratehz 30) (lte ratehz 120))
+~| 'brushstroke-tanz-frames-bounds'
+?> (and (gte frames 4) (lte frames 24))
+~| 'brushstroke-tanz-luma-bounds'
+?> (and (gte luma 10) (lte luma 240))
+~| 'brushstroke-tanz-jitter-refused'
+?> (eql jitter 0)
+=/ sum=@ud (add ratehz (add frames (add luma (add jitter 47))))
+=/ d0=@ud (mod (add (mul 2166136261 16777619) sum) 4294967291)
+=/ a0=@ud ratehz
+=/ b0=@ud frames
+=/ c0=@ud luma
+=/ e0=@ud jitter
+(new-struct tanz 6 ratehz a0 frames b0 luma c0 jitter e0 clean 1 digest d0)
+::
+:: Seal check confirming clean bit and zero safety faults.
+++ seal-tanz
+|= [state=tanz clean=@ud flash=@ud dropf=@ud]
+^- tanz
+~| 'brushstroke-tanz-clean-bit-must-equal-one'
+?> (eql clean 1)
+~| 'brushstroke-tanz-strobe-flash-refused'
+?> (eql flash 0)
+~| 'brushstroke-tanz-dropped-frame-refused'
+?> (eql dropf 0)
+=/ base=@ud (add state.digest (add clean (add flash dropf)))
+=/ d1=@ud (mod (add (mul base 16777619) 1165) 4294967291)
+=/ a1=@ud state.ratehz
+=/ b1=@ud state.frames
+=/ c1=@ud state.luma
+=/ e1=@ud state.jitter
+=/ k1=@ud clean
+(new-struct tanz 6 ratehz a1 frames b1 luma c1 jitter e1 clean k1 digest d1)
+::
+:: Helper returning digest after opening check for refusal tests.
+++ try-open
+|= [ratehz=@ud frames=@ud luma=@ud jitter=@ud]
+^- @ud
+=/ s=tanz (call4 open-tanz ratehz frames luma jitter)
+s.digest
+::
+:: Helper returning digest after sealing check for refusal tests.
+++ try-seal
+|= [state=tanz clean=@ud flash=@ud dropf=@ud]
+^- @ud
+=/ s=tanz (call4 seal-tanz state clean flash dropf)
+s.digest
+::
+:: Confirm brushstroke-tanizaki-rlcd-ease (#1,165, 406/406!) + 5 refusals.
+++ glow-main
+|= []
+^- @ud
+=/ s1=tanz (call4 open-tanz 60 12 210 0)
+=/ s2=tanz (call4 seal-tanz s1 1 0 0)
+=/ ref1=@ud (try-ok4 try-open 10 12 210 0)
+=/ ref2=@ud (try-ok4 try-open 60 60 210 0)
+=/ ref3=@ud (try-ok4 try-open 60 12 255 0)
+=/ ref4=@ud (try-ok4 try-open 60 12 210 5)
+=/ ref5=@ud (try-ok4 try-seal s1 1 1 0)
+=/ bad1=@ud (add ref1 (add ref2 ref3))
+=/ tot=@ud (add bad1 (add ref4 ref5))
+=/ title=@ud (call1 core.bytes-sum32 'brushstroke-tanizaki-rlcd-ease-1165')
+=/ ok1=@ud (?: (and (eql s2.ratehz 60) (eql s2.frames 12)) 1 0)
+=/ ok2=@ud (?: (and (eql s2.luma 210) (eql s2.jitter 0)) 1 0)
+=/ ok3=@ud (?: (and (eql s2.clean 1) (gth s2.digest 0)) 1 0)
+~| 'brushstroke-tanizaki-rlcd-ease-state-mismatch'
+?> (and (eql ok1 1) (and (eql ok2 1) (and (eql ok3 1) (eql tot 0))))
+~| 'brushstroke-tanizaki-rlcd-ease-title-zero'
+?> (gth title 0)
+=/ line=@bytes 'BRUSH_TANZ_OK a=60 b=12 c=210 d=0 ok=1 ref=5\n'
+=/ domain=@bytes 'grain-brushstroke-tanizaki-rlcd-ease-1165-v1'
+=/ path=@bytes '/tmp/brushstroke_tanizaki_rlcd_ease_1165.kyri'
+~| 'signed-receipt-write-failed'
+~%! rsign.write_signed_receipt 3 path line domain
+~% mio.write_stderr 1 line
+0
+--

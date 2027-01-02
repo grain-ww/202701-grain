@@ -1,0 +1,103 @@
+:: 20261230.160756-est -- Bion #1,175 (415/415):
+:: Clear-Written Dive Blaze DAG Causal Channel Message Forwarder.
+::
+:: Welcome! Forwards signed channel messages as content-addressed Blaze facts
+:: inside a Mycelium Star host with strict parent causal ordering!
+::
+/! 65536
+/- mio=../../../modules/tally/metal_io.rye
+/- rsign=../../../modules/tally/receipt_sign.rye
+/- core=../../languages/glow/std/core.glow
+::
+:: Bounded Dive Blaze channel forwarder record:
+::   facts  : forwarded Blaze DAG channel facts (1..65536)
+::   parents : causal parent hashes per fact (1..4)
+::   bytes  : bounded UTF-8 message payload (1..4096)
+::   dupes  : duplicate replayed facts admitted (exact: 0)
+::   clean  : confirmed invariant clean bit (exact: 1)
+::   digest : deterministic rolling domain checksum digest
++$ dfor [facts=@ud parents=@ud bytes=@ud dupes=@ud clean=@ud digest=@ud]
+::
+|%
+:: Open a bounded Dive Blaze channel forwarder record check.
+++ open-dfor
+|= [facts=@ud parents=@ud bytes=@ud dupes=@ud]
+^- dfor
+~| 'pond-dfor-facts-bounds'
+?> (and (gte facts 1) (lte facts 65536))
+~| 'pond-dfor-parents-bounds'
+?> (and (gte parents 1) (lte parents 4))
+~| 'pond-dfor-bytes-bounds'
+?> (and (gte bytes 1) (lte bytes 4096))
+~| 'pond-dfor-replay-dupe-refused'
+?> (eql dupes 0)
+=/ sum=@ud (add facts (add parents (add bytes (add dupes 62))))
+=/ d0=@ud (mod (add (mul 2166136261 16777619) sum) 4294967291)
+=/ a0=@ud facts
+=/ b0=@ud parents
+=/ c0=@ud bytes
+=/ e0=@ud dupes
+(new-struct dfor 6 facts a0 parents b0 bytes c0 dupes e0 clean 1 digest d0)
+::
+:: Seal check confirming clean bit and zero safety faults.
+++ seal-dfor
+|= [state=dfor clean=@ud cycle=@ud unsig=@ud]
+^- dfor
+~| 'pond-dfor-clean-bit-must-equal-one'
+?> (eql clean 1)
+~| 'pond-dfor-dag-cycle-refused'
+?> (eql cycle 0)
+~| 'pond-dfor-unsigned-fact-refused'
+?> (eql unsig 0)
+=/ base=@ud (add state.digest (add clean (add cycle unsig)))
+=/ d1=@ud (mod (add (mul base 16777619) 1175) 4294967291)
+=/ a1=@ud state.facts
+=/ b1=@ud state.parents
+=/ c1=@ud state.bytes
+=/ e1=@ud state.dupes
+=/ k1=@ud clean
+(new-struct dfor 6 facts a1 parents b1 bytes c1 dupes e1 clean k1 digest d1)
+::
+:: Helper returning digest after opening check for refusal tests.
+++ try-open
+|= [facts=@ud parents=@ud bytes=@ud dupes=@ud]
+^- @ud
+=/ s=dfor (call4 open-dfor facts parents bytes dupes)
+s.digest
+::
+:: Helper returning digest after sealing check for refusal tests.
+++ try-seal
+|= [state=dfor clean=@ud cycle=@ud unsig=@ud]
+^- @ud
+=/ s=dfor (call4 seal-dfor state clean cycle unsig)
+s.digest
+::
+:: Confirm dive-blaze-channel-forwarder (#1,175, 415/415!) + 5 refusals.
+++ glow-main
+|= []
+^- @ud
+=/ s1=dfor (call4 open-dfor 2048 2 512 0)
+=/ s2=dfor (call4 seal-dfor s1 1 0 0)
+=/ ref1=@ud (try-ok4 try-open 0 2 512 0)
+=/ ref2=@ud (try-ok4 try-open 2048 0 512 0)
+=/ ref3=@ud (try-ok4 try-open 2048 2 8192 0)
+=/ ref4=@ud (try-ok4 try-open 2048 2 512 1)
+=/ ref5=@ud (try-ok4 try-seal s1 1 1 0)
+=/ bad1=@ud (add ref1 (add ref2 ref3))
+=/ tot=@ud (add bad1 (add ref4 ref5))
+=/ title=@ud (call1 core.bytes-sum32 'dive-blaze-channel-forwarder-1175')
+=/ ok1=@ud (?: (and (eql s2.facts 2048) (eql s2.parents 2)) 1 0)
+=/ ok2=@ud (?: (and (eql s2.bytes 512) (eql s2.dupes 0)) 1 0)
+=/ ok3=@ud (?: (and (eql s2.clean 1) (gth s2.digest 0)) 1 0)
+~| 'dive-blaze-channel-forwarder-state-mismatch'
+?> (and (eql ok1 1) (and (eql ok2 1) (and (eql ok3 1) (eql tot 0))))
+~| 'dive-blaze-channel-forwarder-title-zero'
+?> (gth title 0)
+=/ line=@bytes 'DIVE_DFOR_OK a=2048 b=2 c=512 d=0 ok=1 ref=5\n'
+=/ domain=@bytes 'grain-dive-blaze-channel-forwarder-1175-v1'
+=/ path=@bytes '/tmp/dive_blaze_channel_forwarder_1175.kyri'
+~| 'signed-receipt-write-failed'
+~%! rsign.write_signed_receipt 3 path line domain
+~% mio.write_stderr 1 line
+0
+--

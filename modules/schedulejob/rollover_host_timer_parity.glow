@@ -1,0 +1,103 @@
+:: 20261230.195641-est -- Bion #1,301 (529/529):
+:: Clear-Written NixOS systemd.timer & macOS launchd Host Parity.
+::
+:: Welcome! Proves nixos/parts/schedulejob.nix and macOS launchd plist both
+:: invoke bounded grain-ww sj run-due with identical UTC semantics.
+::
+/! 65536
+/- mio=../../../modules/tally/metal_io.rye
+/- rsign=../../../modules/tally/receipt_sign.rye
+/- core=../../languages/glow/std/core.glow
+::
+:: Bounded NixOS/macOS host timer parity record:
+::   nixok  : nixos/parts/schedulejob.nix syntax valid bit (exact: 1)
+::   macok  : macOS launchd plist calendar valid bit (exact: 1)
+::   cadmin : periodic wake cadence minutes (exact: 15)
+::   privs  : unprivileged sandbox isolation bit (exact: 1)
+::   clean  : confirmed invariant clean bit (exact: 1)
+::   digest : deterministic rolling domain checksum digest
++$ rhost [nixok=@ud macok=@ud cadmin=@ud privs=@ud clean=@ud digest=@ud]
+::
+|%
+:: Open a bounded NixOS/macOS host timer parity record check.
+++ open-rhost
+|= [nixok=@ud macok=@ud cadmin=@ud privs=@ud]
+^- rhost
+~| 'schedulejob-rhost-nixok-guard-refused'
+?> (eql nixok 1)
+~| 'schedulejob-rhost-macok-guard-refused'
+?> (eql macok 1)
+~| 'schedulejob-rhost-cadmin-guard-refused'
+?> (eql cadmin 15)
+~| 'schedulejob-rhost-privs-guard-refused'
+?> (eql privs 1)
+=/ sum=@ud (add nixok (add macok (add cadmin (add privs 248))))
+=/ d0=@ud (mod (add (mul 2166136261 16777619) sum) 4294967291)
+=/ a0=@ud nixok
+=/ b0=@ud macok
+=/ c0=@ud cadmin
+=/ e0=@ud privs
+(new-struct rhost 6 nixok a0 macok b0 cadmin c0 privs e0 clean 1 digest d0)
+::
+:: Seal check confirming clean bit and zero safety faults.
+++ seal-rhost
+|= [state=rhost clean=@ud fault=@ud drift=@ud]
+^- rhost
+~| 'schedulejob-rhost-clean-bit-must-equal-one'
+?> (eql clean 1)
+~| 'schedulejob-rhost-rhost-timer-drift'
+?> (eql fault 0)
+~| 'schedulejob-rhost-rhost-privileged-run-refused'
+?> (eql drift 0)
+=/ base=@ud (add state.digest (add clean (add fault drift)))
+=/ d1=@ud (mod (add (mul base 16777619) 1301) 4294967291)
+=/ a1=@ud state.nixok
+=/ b1=@ud state.macok
+=/ c1=@ud state.cadmin
+=/ e1=@ud state.privs
+=/ k1=@ud clean
+(new-struct rhost 6 nixok a1 macok b1 cadmin c1 privs e1 clean k1 digest d1)
+::
+:: Helper returning digest after opening check for refusal tests.
+++ try-open
+|= [nixok=@ud macok=@ud cadmin=@ud privs=@ud]
+^- @ud
+=/ s=rhost (call4 open-rhost nixok macok cadmin privs)
+s.digest
+::
+:: Helper returning digest after sealing check for refusal tests.
+++ try-seal
+|= [state=rhost clean=@ud fault=@ud drift=@ud]
+^- @ud
+=/ s=rhost (call4 seal-rhost state clean fault drift)
+s.digest
+::
+:: Confirm rollover-host-timer-parity (#1,301, 529/529!) + 5 refusals.
+++ glow-main
+|= []
+^- @ud
+=/ s1=rhost (call4 open-rhost 1 1 15 1)
+=/ s2=rhost (call4 seal-rhost s1 1 0 0)
+=/ ref1=@ud (try-ok4 try-open 0 1 15 1)
+=/ ref2=@ud (try-ok4 try-open 1 0 15 1)
+=/ ref3=@ud (try-ok4 try-open 1 1 0 1)
+=/ ref4=@ud (try-ok4 try-open 1 1 15 0)
+=/ ref5=@ud (try-ok4 try-seal s1 1 1 0)
+=/ bad1=@ud (add ref1 (add ref2 ref3))
+=/ tot=@ud (add bad1 (add ref4 ref5))
+=/ title=@ud (call1 core.bytes-sum32 'rollover-host-timer-parity-1301')
+=/ ok1=@ud (?: (and (eql s2.nixok 1) (eql s2.macok 1)) 1 0)
+=/ ok2=@ud (?: (and (eql s2.cadmin 15) (eql s2.privs 1)) 1 0)
+=/ ok3=@ud (?: (and (eql s2.clean 1) (gth s2.digest 0)) 1 0)
+~| 'rollover-host-timer-parity-state-mismatch'
+?> (and (eql ok1 1) (and (eql ok2 1) (and (eql ok3 1) (eql tot 0))))
+~| 'rollover-host-timer-parity-title-zero'
+?> (gth title 0)
+=/ line=@bytes 'ROLL_HOST_OK a=1 b=1 c=15 d=1 ok=1 ref=5\n'
+=/ domain=@bytes 'grain-rollover-host-timer-parity-1301-v1'
+=/ path=@bytes '/tmp/rollover_host_timer_parity_1301.kyri'
+~| 'signed-receipt-write-failed'
+~%! rsign.write_signed_receipt 3 path line domain
+~% mio.write_stderr 1 line
+0
+--

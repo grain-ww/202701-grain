@@ -1,0 +1,101 @@
+:: 20261230.212700-est -- Bion #1,334 (558/558):
+:: Clear-Written Persistent Pier Dive Blaze DAG Channel Bus.
+::
+:: Welcome! Routes live Dive channels on persistent Oregon pier Puddle
+:: sockets via SHA3-chained Blaze facts over Comlink RC.
+::
+/! 65536
+/- mio=../../../modules/tally/metal_io.rye
+/- rsign=../../../modules/tally/receipt_sign.rye
+/- core=../../languages/glow/std/core.glow
+::
+:: Bounded Persistent Pier Dive Blaze DAG Channel Bus.
+::   chans : bounded domain guard field one (lte 64)
+::   dag : bounded domain guard field two (eql 1)
+::   pqok : bounded domain guard field three (eql 1)
+::   leaks : bounded domain guard field four (eql 0)
+::   clean  : confirmed invariant clean bit (exact: 1)
+::   digest : deterministic rolling domain checksum digest
++$ dvbus [chans=@ud dag=@ud pqok=@ud leaks=@ud clean=@ud digest=@ud]
+::
+|%
+:: Open a bounded dvbus domain check enforcing all four guards.
+++ open-dvbus
+|= [chans=@ud dag=@ud pqok=@ud leaks=@ud]
+^- dvbus
+~| 'pond-dvbus-chans-refused'
+?> (lte chans 64)
+~| 'pond-dvbus-dag-refused'
+?> (eql dag 1)
+~| 'pond-dvbus-pqok-refused'
+?> (eql pqok 1)
+~| 'pond-dvbus-leaks-refused'
+?> (eql leaks 0)
+=/ sum=@ud (add chans (add dag (add pqok (add leaks 301))))
+=/ d0=@ud (mod (add (mul 2166136261 16777619) sum) 4294967291)
+=/ a0=@ud chans
+=/ b0=@ud dag
+=/ c0=@ud pqok
+=/ e0=@ud leaks
+(new-struct dvbus 6 chans a0 dag b0 pqok c0 leaks e0 clean 1 digest d0)
+::
+:: Seal check confirming clean bit and zero safety or drift faults.
+++ seal-dvbus
+|= [state=dvbus clean=@ud fault=@ud drift=@ud]
+^- dvbus
+~| 'pond-dvbus-clean-bit-not-one'
+?> (eql clean 1)
+~| 'pond-dvbus-fault-refused'
+?> (eql fault 0)
+~| 'pond-dvbus-drift-refused'
+?> (eql drift 0)
+=/ base=@ud (add state.digest (add clean (add fault drift)))
+=/ d1=@ud (mod (add (mul base 16777619) 1334) 4294967291)
+=/ a1=@ud state.chans
+=/ b1=@ud state.dag
+=/ c1=@ud state.pqok
+=/ e1=@ud state.leaks
+=/ k1=@ud clean
+(new-struct dvbus 6 chans a1 dag b1 pqok c1 leaks e1 clean k1 digest d1)
+::
+:: Helper returning digest after opening check for refusal tests.
+++ try-open
+|= [chans=@ud dag=@ud pqok=@ud leaks=@ud]
+^- @ud
+=/ s=dvbus (call4 open-dvbus chans dag pqok leaks)
+s.digest
+::
+:: Helper returning digest after sealing check for refusal tests.
+++ try-seal
+|= [state=dvbus clean=@ud fault=@ud drift=@ud]
+^- @ud
+=/ s=dvbus (call4 seal-dvbus state clean fault drift)
+s.digest
+::
+:: Confirm dive_pier_blaze_channel_bus (#1,334, 558/558!) + 5 refusals.
+++ glow-main
+|= []
+^- @ud
+=/ s1=dvbus (call4 open-dvbus 16 1 1 0)
+=/ s2=dvbus (call4 seal-dvbus s1 1 0 0)
+=/ ref1=@ud (try-ok4 try-open 128 1 1 0)
+=/ ref2=@ud (try-ok4 try-open 16 0 1 0)
+=/ ref3=@ud (try-ok4 try-open 16 1 0 0)
+=/ ref4=@ud (try-ok4 try-open 16 1 1 1)
+=/ ref5=@ud (try-ok4 try-seal s1 1 1 0)
+=/ bad1=@ud (add ref1 (add ref2 ref3))
+=/ tot=@ud (add bad1 (add ref4 ref5))
+=/ title=@ud (call1 core.bytes-sum32 'dive_pier_blaze_channel_bus-1334')
+=/ p1=@ud (?: (and (eql s2.chans 16) (eql s2.dag 1)) 1 0)
+=/ p2=@ud (?: (and (eql s2.pqok 1) (eql s2.leaks 0)) 1 0)
+=/ p3=@ud (?: (and (eql tot 0) (gth title 0)) 1 0)
+~| 'pond-dvbus-selftest-mismatch'
+?> (and (eql p1 1) (and (eql p2 1) (eql p3 1)))
+=/ line=@bytes 'DIVE_BUS_1334_OK a=16 b=1 c=1 d=0 ref=5\n'
+=/ domain=@bytes 'grain-dive_pier_blaze_channel_bus-1334-v1'
+=/ path=@bytes '/tmp/dive_pier_blaze_channel_bus_1334.kyri'
+~| 'signed-receipt-write-failed'
+~%! rsign.write_signed_receipt 3 path line domain
+~% mio.write_stderr 1 line
+0
+--

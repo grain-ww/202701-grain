@@ -1,0 +1,27 @@
+# 20261230.195026-est -- Witness for Bion #1,286 (515/515):
+# Clear-Written Behn-Inspired Fixed 64-Slot Single Next-Wake Timer Heap.
+
+let cli = "./tools/.build/grain-ww"
+let rye = "./languages/rye/bin/rye"
+let src = "modules/schedulejob/sj_behn_next_wake_heap.glow"
+let mir = "modules/schedulejob/rye/sj_behn_next_wake_heap.rye"
+let pen = "tools/.build/sj_behn_next_wake_heap_1286_pen"
+let bin = pen + "/sj_behn_next_wake_heap"
+let rcp = "/tmp/sj_behn_next_wake_heap_1286.kyri"
+
+assert (run [cli "tidyup" "check" src]).ok else "tidyup failed"
+assert (run [cli "glow" "lower" src "--check"]).ok else "mirror parity failed"
+let mk = "rm -rf " + pen + " " + rcp + " && mkdir -p " + pen
+assert (run ["sh" "-c" mk]).ok else "mk"
+let b = run [rye "build" mir ("-femit-bin=" + bin)]
+assert b.ok else ("build failed: " + b.err + b.out)
+let r = run [bin]
+assert r.ok else ("run failed: " + r.err + r.out)
+let out = r.out + r.err
+let want = "SJ_HEP_OK a=64 b=12 c=1000 d=0 ok=1 ref=5"
+assert (out contains want) else ("bad out: " + out)
+let chk = "test -s " + rcp + " && grep -q 'sig ' " + rcp
+assert (run ["sh" "-c" chk]).ok else "missing signed receipt"
+assert (run ["rm" "-f" rcp]).ok else "rm receipt"
+let msg = "GREEN: sj_behn_next_wake_heap -- #1,286 (515/515!) OK!"
+say msg

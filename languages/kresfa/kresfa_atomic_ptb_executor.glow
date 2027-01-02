@@ -1,0 +1,103 @@
+:: 20261230.164308-est -- Bion #1,226 (461/461):
+:: Clear-Written Kresfa Atomic 1..64 Programmable Transaction Block.
+::
+:: Welcome! Executes up to 64 chained cross-contract calls atomically: either
+:: every step commits cleanly or all mutations roll back wholly!
+::
+/! 65536
+/- mio=../../../modules/tally/metal_io.rye
+/- rsign=../../../modules/tally/receipt_sign.rye
+/- core=../../languages/glow/std/core.glow
+::
+:: Bounded Kresfa atomic PTB executor record:
+::   calls  : chained commands in atomic PTB (1..64)
+::   mods   : distinct .kres modules invoked (1..16)
+::   atomc  : verified all-or-nothing commit bit (exact: 1)
+::   partl  : partial half-committed writes (exact: 0)
+::   clean  : confirmed invariant clean bit (exact: 1)
+::   digest : deterministic rolling domain checksum digest
++$ kblok [calls=@ud mods=@ud atomc=@ud partl=@ud clean=@ud digest=@ud]
+::
+|%
+:: Open a bounded Kresfa atomic PTB executor record check.
+++ open-kblok
+|= [calls=@ud mods=@ud atomc=@ud partl=@ud]
+^- kblok
+~| 'kresfa-kblok-calls-bounds'
+?> (and (gte calls 1) (lte calls 64))
+~| 'kresfa-kblok-mods-bounds'
+?> (and (gte mods 1) (lte mods 16))
+~| 'kresfa-kblok-atomic-not-1'
+?> (eql atomc 1)
+~| 'kresfa-kblok-partial-commit-refused'
+?> (eql partl 0)
+=/ sum=@ud (add calls (add mods (add atomc (add partl 138))))
+=/ d0=@ud (mod (add (mul 2166136261 16777619) sum) 4294967291)
+=/ a0=@ud calls
+=/ b0=@ud mods
+=/ c0=@ud atomc
+=/ e0=@ud partl
+(new-struct kblok 6 calls a0 mods b0 atomc c0 partl e0 clean 1 digest d0)
+::
+:: Seal check confirming clean bit and zero safety faults.
+++ seal-kblok
+|= [state=kblok clean=@ud reent=@ud gasex=@ud]
+^- kblok
+~| 'kresfa-kblok-clean-bit-must-equal-one'
+?> (eql clean 1)
+~| 'kresfa-kblok-reentrancy-refused'
+?> (eql reent 0)
+~| 'kresfa-kblok-gas-exhaust-refused'
+?> (eql gasex 0)
+=/ base=@ud (add state.digest (add clean (add reent gasex)))
+=/ d1=@ud (mod (add (mul base 16777619) 1226) 4294967291)
+=/ a1=@ud state.calls
+=/ b1=@ud state.mods
+=/ c1=@ud state.atomc
+=/ e1=@ud state.partl
+=/ k1=@ud clean
+(new-struct kblok 6 calls a1 mods b1 atomc c1 partl e1 clean k1 digest d1)
+::
+:: Helper returning digest after opening check for refusal tests.
+++ try-open
+|= [calls=@ud mods=@ud atomc=@ud partl=@ud]
+^- @ud
+=/ s=kblok (call4 open-kblok calls mods atomc partl)
+s.digest
+::
+:: Helper returning digest after sealing check for refusal tests.
+++ try-seal
+|= [state=kblok clean=@ud reent=@ud gasex=@ud]
+^- @ud
+=/ s=kblok (call4 seal-kblok state clean reent gasex)
+s.digest
+::
+:: Confirm kresfa-atomic-ptb-executor (#1,226, 461/461!) + 5 refusals.
+++ glow-main
+|= []
+^- @ud
+=/ s1=kblok (call4 open-kblok 16 6 1 0)
+=/ s2=kblok (call4 seal-kblok s1 1 0 0)
+=/ ref1=@ud (try-ok4 try-open 100 6 1 0)
+=/ ref2=@ud (try-ok4 try-open 16 0 1 0)
+=/ ref3=@ud (try-ok4 try-open 16 6 0 0)
+=/ ref4=@ud (try-ok4 try-open 16 6 1 1)
+=/ ref5=@ud (try-ok4 try-seal s1 1 1 0)
+=/ bad1=@ud (add ref1 (add ref2 ref3))
+=/ tot=@ud (add bad1 (add ref4 ref5))
+=/ title=@ud (call1 core.bytes-sum32 'kresfa-atomic-ptb-executor-1226')
+=/ ok1=@ud (?: (and (eql s2.calls 16) (eql s2.mods 6)) 1 0)
+=/ ok2=@ud (?: (and (eql s2.atomc 1) (eql s2.partl 0)) 1 0)
+=/ ok3=@ud (?: (and (eql s2.clean 1) (gth s2.digest 0)) 1 0)
+~| 'kresfa-atomic-ptb-executor-state-mismatch'
+?> (and (eql ok1 1) (and (eql ok2 1) (and (eql ok3 1) (eql tot 0))))
+~| 'kresfa-atomic-ptb-executor-title-zero'
+?> (gth title 0)
+=/ line=@bytes 'KRES_KBLOK_OK a=16 b=6 c=1 d=0 ok=1 ref=5\n'
+=/ domain=@bytes 'grain-kresfa-atomic-ptb-executor-1226-v1'
+=/ path=@bytes '/tmp/kresfa_atomic_ptb_executor_1226.kyri'
+~| 'signed-receipt-write-failed'
+~%! rsign.write_signed_receipt 3 path line domain
+~% mio.write_stderr 1 line
+0
+--

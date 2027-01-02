@@ -1,0 +1,103 @@
+:: 20261230.161057-est -- Bion #1,185 (424/424):
+:: Clear-Written Skate Pond Zero-Copy SPSC Follower Fanout Engine.
+::
+:: Welcome! Fans out citizen posts across Pond shared-memory SPSC rings with
+:: explicit backpressure and bounded tail latency for skate-ww.com!
+::
+/! 65536
+/- mio=../../../modules/tally/metal_io.rye
+/- rsign=../../../modules/tally/receipt_sign.rye
+/- core=../../languages/glow/std/core.glow
+::
+:: Bounded Skate Pond SPSC fanout record:
+::   rings  : active Pond SPSC fanout rings (4..128)
+::   batch  : max events drained per tick (16..1024)
+::   peers  : subscribed follower feeds (1..375)
+::   drops  : silent dropped fanout events (must equal 0)
+::   clean  : confirmed invariant clean bit (exact: 1)
+::   digest : deterministic rolling domain checksum digest
++$ sfan [rings=@ud batch=@ud peers=@ud drops=@ud clean=@ud digest=@ud]
+::
+|%
+:: Open a bounded Skate Pond SPSC fanout record check.
+++ open-sfan
+|= [rings=@ud batch=@ud peers=@ud drops=@ud]
+^- sfan
+~| 'skate-sfan-rings-bounds'
+?> (and (gte rings 4) (lte rings 128))
+~| 'skate-sfan-batch-bounds'
+?> (and (gte batch 16) (lte batch 1024))
+~| 'skate-sfan-peers-bounds'
+?> (and (gte peers 1) (lte peers 375))
+~| 'skate-sfan-drop-event-refused'
+?> (eql drops 0)
+=/ sum=@ud (add rings (add batch (add peers (add drops 77))))
+=/ d0=@ud (mod (add (mul 2166136261 16777619) sum) 4294967291)
+=/ a0=@ud rings
+=/ b0=@ud batch
+=/ c0=@ud peers
+=/ e0=@ud drops
+(new-struct sfan 6 rings a0 batch b0 peers c0 drops e0 clean 1 digest d0)
+::
+:: Seal check confirming clean bit and zero safety faults.
+++ seal-sfan
+|= [state=sfan clean=@ud ovrun=@ud stall=@ud]
+^- sfan
+~| 'skate-sfan-clean-bit-must-equal-one'
+?> (eql clean 1)
+~| 'skate-sfan-ring-overrun-refused'
+?> (eql ovrun 0)
+~| 'skate-sfan-fanout-stall-refused'
+?> (eql stall 0)
+=/ base=@ud (add state.digest (add clean (add ovrun stall)))
+=/ d1=@ud (mod (add (mul base 16777619) 1185) 4294967291)
+=/ a1=@ud state.rings
+=/ b1=@ud state.batch
+=/ c1=@ud state.peers
+=/ e1=@ud state.drops
+=/ k1=@ud clean
+(new-struct sfan 6 rings a1 batch b1 peers c1 drops e1 clean k1 digest d1)
+::
+:: Helper returning digest after opening check for refusal tests.
+++ try-open
+|= [rings=@ud batch=@ud peers=@ud drops=@ud]
+^- @ud
+=/ s=sfan (call4 open-sfan rings batch peers drops)
+s.digest
+::
+:: Helper returning digest after sealing check for refusal tests.
+++ try-seal
+|= [state=sfan clean=@ud ovrun=@ud stall=@ud]
+^- @ud
+=/ s=sfan (call4 seal-sfan state clean ovrun stall)
+s.digest
+::
+:: Confirm skate-pond-spsc-fanout (#1,185, 424/424!) + 5 refusals.
+++ glow-main
+|= []
+^- @ud
+=/ s1=sfan (call4 open-sfan 32 256 375 0)
+=/ s2=sfan (call4 seal-sfan s1 1 0 0)
+=/ ref1=@ud (try-ok4 try-open 0 256 375 0)
+=/ ref2=@ud (try-ok4 try-open 32 4 375 0)
+=/ ref3=@ud (try-ok4 try-open 32 256 0 0)
+=/ ref4=@ud (try-ok4 try-open 32 256 375 1)
+=/ ref5=@ud (try-ok4 try-seal s1 1 1 0)
+=/ bad1=@ud (add ref1 (add ref2 ref3))
+=/ tot=@ud (add bad1 (add ref4 ref5))
+=/ title=@ud (call1 core.bytes-sum32 'skate-pond-spsc-fanout-1185')
+=/ ok1=@ud (?: (and (eql s2.rings 32) (eql s2.batch 256)) 1 0)
+=/ ok2=@ud (?: (and (eql s2.peers 375) (eql s2.drops 0)) 1 0)
+=/ ok3=@ud (?: (and (eql s2.clean 1) (gth s2.digest 0)) 1 0)
+~| 'skate-pond-spsc-fanout-state-mismatch'
+?> (and (eql ok1 1) (and (eql ok2 1) (and (eql ok3 1) (eql tot 0))))
+~| 'skate-pond-spsc-fanout-title-zero'
+?> (gth title 0)
+=/ line=@bytes 'SKATE_SFAN_OK a=32 b=256 c=375 d=0 ok=1 ref=5\n'
+=/ domain=@bytes 'grain-skate-pond-spsc-fanout-1185-v1'
+=/ path=@bytes '/tmp/skate_pond_spsc_fanout_1185.kyri'
+~| 'signed-receipt-write-failed'
+~%! rsign.write_signed_receipt 3 path line domain
+~% mio.write_stderr 1 line
+0
+--

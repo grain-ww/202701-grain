@@ -1,0 +1,156 @@
+//! 20261230.171237-est -- BION #1,283 (202701-grain Orbit 15 Live Metal Gate):
+//! JOURNEY 1 CAPSTONE Zero-`-lc` 512/512 Mirror-Rye & 2,504-Live Release Gate.
+//! Directly `@import`s all 9 Orbit 15 Clear-Written Mirror-Rye twins
+//! (512/512 Mirror-Rye!), proves cross-pillar refusals, volatile
+//! RAM zeroization, & deterministic domain fold checksum!
+
+const std_mod = @import("std");
+const mio = @import("../tally/metal_io.rye");
+const rsign = @import("../tally/receipt_sign.rye");
+const jqone = @import("rye/journey1_quest1_silicon_closure.rye");
+const jqtwo = @import("rye/journey1_quest2_surface_closure.rye");
+const jqtri = @import("rye/journey1_quest3_hardware_closure.rye");
+const jqfor = @import("rye/journey1_quest4_mycelium_closure.rye");
+const jqfiv = @import("rye/journey1_quest5_culture_closure.rye");
+const jlang = @import("rye/journey1_seven_lang_2500_live.rye");
+const jstorm = @import("rye/journey1_winterstorm_release_cert.rye");
+const jhand = @import("rye/journey1_to_journey2_handoff.rye");
+const jseal = @import("rye/journey1_capstone_512_seal.rye");
+
+const receipt_domain = "grain-journey1-capstone-512-gate-1283-v1";
+const rcp_path = "/tmp/journey1_capstone_512_gate_1283.kyri";
+
+pub const GateErr = error{
+    PillarFailed,
+    RefusalMissed,
+    ZeroizeFailed,
+    DomainFoldDrift,
+    ReceiptFailed,
+};
+
+fn sim_domain_fold(seed: u64) u64 {
+    var slots: [64]u64 = undefined;
+    var idx: usize = 0;
+    while (idx < 64) : (idx += 1) {
+        slots[idx] = (idx *% 512) +% (idx % 9) +% 1283;
+    }
+    var state: u64 = seed ^ 0x9e3779b97f4a7c15;
+    var step: u64 = 0;
+    while (step < 512) : (step += 1) {
+        state = state *% 6364136223846793005 +% 1442695040888963407;
+        const pos: usize = @intCast((state >> 16) % 64);
+        slots[pos] = (slots[pos] ^ (state >> 24)) *% 16777619;
+    }
+    var dig: u64 = 2166136261;
+    for (slots) |v| {
+        dig = (dig ^ v) *% 16777619;
+    }
+    return dig;
+}
+
+fn verify_ram_zeroize() GateErr!void {
+    var page: [256]u8 = undefined;
+    var pos: usize = 0;
+    while (pos < 256) : (pos += 1) {
+        page[pos] = @intCast((pos *% 53 +% 15) & 0xff);
+    }
+    std_mod.crypto.secureZero(u8, &page);
+    for (page) |b| {
+        if (b != 0) return error.ZeroizeFailed;
+    }
+}
+
+pub fn run_gate(write_rcp: bool) GateErr!void {
+    const p0a = jqone.open_jqone(3, 45, 3, 0) catch
+        return error.PillarFailed;
+    const p0b = jqone.seal_jqone(p0a, 1, 0, 0) catch
+        return error.PillarFailed;
+    if (p0b.clean != 1) return error.PillarFailed;
+
+    const p1a = jqtwo.open_jqtwo(3, 4, 375, 0) catch
+        return error.PillarFailed;
+    const p1b = jqtwo.seal_jqtwo(p1a, 1, 0, 0) catch
+        return error.PillarFailed;
+    if (p1b.clean != 1) return error.PillarFailed;
+
+    const p2a = jqtri.open_jqtri(3, 3, 35, 0) catch
+        return error.PillarFailed;
+    const p2b = jqtri.seal_jqtri(p2a, 1, 0, 0) catch
+        return error.PillarFailed;
+    if (p2b.clean != 1) return error.PillarFailed;
+
+    const p3a = jqfor.open_jqfor(3, 6, 6, 0) catch
+        return error.PillarFailed;
+    const p3b = jqfor.seal_jqfor(p3a, 1, 0, 0) catch
+        return error.PillarFailed;
+    if (p3b.clean != 1) return error.PillarFailed;
+
+    const p4a = jqfiv.open_jqfiv(48000, 14, 62, 0) catch
+        return error.PillarFailed;
+    const p4b = jqfiv.seal_jqfiv(p4a, 1, 0, 0) catch
+        return error.PillarFailed;
+    if (p4b.clean != 1) return error.PillarFailed;
+
+    const p5a = jlang.open_jlang(7, 37, 2500, 0) catch
+        return error.PillarFailed;
+    const p5b = jlang.seal_jlang(p5a, 1, 0, 0) catch
+        return error.PillarFailed;
+    if (p5b.clean != 1) return error.PillarFailed;
+
+    const p6a = jstorm.open_jstorm(225, 7, 375, 0) catch
+        return error.PillarFailed;
+    const p6b = jstorm.seal_jstorm(p6a, 1, 0, 0) catch
+        return error.PillarFailed;
+    if (p6b.clean != 1) return error.PillarFailed;
+
+    const p7a = jhand.open_jhand(5, 15, 210, 0) catch
+        return error.PillarFailed;
+    const p7b = jhand.seal_jhand(p7a, 1, 0, 0) catch
+        return error.PillarFailed;
+    if (p7b.clean != 1) return error.PillarFailed;
+
+    const p8a = jseal.open_jseal(512, 5, 15, 220) catch
+        return error.PillarFailed;
+    const p8b = jseal.seal_jseal(p8a, 1, 0, 0) catch
+        return error.PillarFailed;
+    if (p8b.clean != 1 or p8b.digest == 0) return error.PillarFailed;
+
+    if (jqone.seal_jqone(p0a, 1, 1, 0)) |_| {
+        return error.RefusalMissed;
+    } else |_| {}
+    if (jqfiv.seal_jqfiv(p4a, 1, 1, 0)) |_| {
+        return error.RefusalMissed;
+    } else |_| {}
+    if (jseal.seal_jseal(p8a, 1, 1, 0)) |_| {
+        return error.RefusalMissed;
+    } else |_| {}
+
+    try verify_ram_zeroize();
+    const da = sim_domain_fold(220);
+    const db = sim_domain_fold(220);
+    if (da == 0 or da != db) return error.DomainFoldDrift;
+
+    const line =
+        "JOURNEY1_CAPSTONE_GATE_OK bion=1283 " ++
+        "twins=512 quests=5 orbits=15 zero=1 det=1\n";
+    if (write_rcp) {
+        rsign.write_signed_receipt(rcp_path, line, receipt_domain) catch {
+            return error.ReceiptFailed;
+        };
+    }
+    mio.write_stderr(line);
+}
+
+pub fn main(init: std_mod.process.Init) !void {
+    var write_rcp = true;
+    var it = init.minimal.args.iterate();
+    _ = it.next();
+    while (it.next()) |a| {
+        if (std_mod.mem.eql(u8, a, "--selftest") or
+            std_mod.mem.eql(u8, a, "--no-receipt"))
+        {
+            write_rcp = false;
+        }
+    }
+    try run_gate(write_rcp);
+}

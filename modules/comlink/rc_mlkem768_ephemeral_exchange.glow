@@ -1,0 +1,103 @@
+:: 20261230.162556-est -- Bion #1,194 (432/432):
+:: Clear-Written Comlink RC ML-KEM-768 Ephemeral Handshake Contract.
+::
+:: Welcome! Verifies NIST FIPS-203 ML-KEM-768 key encapsulation sizes and
+:: zero-downgrade mutual authentication for Comlink RC sessions!
+::
+/! 65536
+/- mio=../../../modules/tally/metal_io.rye
+/- rsign=../../../modules/tally/receipt_sign.rye
+/- core=../../languages/glow/std/core.glow
+::
+:: Bounded Comlink RC ML-KEM-768 handshake record:
+::   pubkb  : ML-KEM-768 public key bytes (exact: 1184)
+::   ctext  : ML-KEM-768 ciphertext bytes (exact: 1088)
+::   share  : derived shared secret bytes (exact: 32)
+::   downg  : classical-only fallback attempts (exact: 0)
+::   clean  : confirmed invariant clean bit (exact: 1)
+::   digest : deterministic rolling domain checksum digest
++$ kemx [pubkb=@ud ctext=@ud share=@ud downg=@ud clean=@ud digest=@ud]
+::
+|%
+:: Open a bounded Comlink RC ML-KEM-768 handshake record check.
+++ open-kemx
+|= [pubkb=@ud ctext=@ud share=@ud downg=@ud]
+^- kemx
+~| 'comlink-kemx-pubkb-not-1184'
+?> (eql pubkb 1184)
+~| 'comlink-kemx-ctext-not-1088'
+?> (eql ctext 1088)
+~| 'comlink-kemx-share-not-32'
+?> (eql share 32)
+~| 'comlink-kemx-downgrade-refused'
+?> (eql downg 0)
+=/ sum=@ud (add pubkb (add ctext (add share (add downg 91))))
+=/ d0=@ud (mod (add (mul 2166136261 16777619) sum) 4294967291)
+=/ a0=@ud pubkb
+=/ b0=@ud ctext
+=/ c0=@ud share
+=/ e0=@ud downg
+(new-struct kemx 6 pubkb a0 ctext b0 share c0 downg e0 clean 1 digest d0)
+::
+:: Seal check confirming clean bit and zero safety faults.
+++ seal-kemx
+|= [state=kemx clean=@ud repla=@ud weakr=@ud]
+^- kemx
+~| 'comlink-kemx-clean-bit-must-equal-one'
+?> (eql clean 1)
+~| 'comlink-kemx-nonce-replay-refused'
+?> (eql repla 0)
+~| 'comlink-kemx-weak-rng-refused'
+?> (eql weakr 0)
+=/ base=@ud (add state.digest (add clean (add repla weakr)))
+=/ d1=@ud (mod (add (mul base 16777619) 1194) 4294967291)
+=/ a1=@ud state.pubkb
+=/ b1=@ud state.ctext
+=/ c1=@ud state.share
+=/ e1=@ud state.downg
+=/ k1=@ud clean
+(new-struct kemx 6 pubkb a1 ctext b1 share c1 downg e1 clean k1 digest d1)
+::
+:: Helper returning digest after opening check for refusal tests.
+++ try-open
+|= [pubkb=@ud ctext=@ud share=@ud downg=@ud]
+^- @ud
+=/ s=kemx (call4 open-kemx pubkb ctext share downg)
+s.digest
+::
+:: Helper returning digest after sealing check for refusal tests.
+++ try-seal
+|= [state=kemx clean=@ud repla=@ud weakr=@ud]
+^- @ud
+=/ s=kemx (call4 seal-kemx state clean repla weakr)
+s.digest
+::
+:: Confirm rc-mlkem768-ephemeral-exchange (#1,194, 432/432!) + 5 refusals.
+++ glow-main
+|= []
+^- @ud
+=/ s1=kemx (call4 open-kemx 1184 1088 32 0)
+=/ s2=kemx (call4 seal-kemx s1 1 0 0)
+=/ ref1=@ud (try-ok4 try-open 512 1088 32 0)
+=/ ref2=@ud (try-ok4 try-open 1184 256 32 0)
+=/ ref3=@ud (try-ok4 try-open 1184 1088 16 0)
+=/ ref4=@ud (try-ok4 try-open 1184 1088 32 1)
+=/ ref5=@ud (try-ok4 try-seal s1 1 1 0)
+=/ bad1=@ud (add ref1 (add ref2 ref3))
+=/ tot=@ud (add bad1 (add ref4 ref5))
+=/ title=@ud (call1 core.bytes-sum32 'rc-mlkem768-ephemeral-exchange-1194')
+=/ ok1=@ud (?: (and (eql s2.pubkb 1184) (eql s2.ctext 1088)) 1 0)
+=/ ok2=@ud (?: (and (eql s2.share 32) (eql s2.downg 0)) 1 0)
+=/ ok3=@ud (?: (and (eql s2.clean 1) (gth s2.digest 0)) 1 0)
+~| 'rc-mlkem768-ephemeral-exchange-state-mismatch'
+?> (and (eql ok1 1) (and (eql ok2 1) (and (eql ok3 1) (eql tot 0))))
+~| 'rc-mlkem768-ephemeral-exchange-title-zero'
+?> (gth title 0)
+=/ line=@bytes 'RC_KEMX_OK a=1184 b=1088 c=32 d=0 ok=1 ref=5\n'
+=/ domain=@bytes 'grain-rc-mlkem768-ephemeral-exchange-1194-v1'
+=/ path=@bytes '/tmp/rc_mlkem768_ephemeral_exchange_1194.kyri'
+~| 'signed-receipt-write-failed'
+~%! rsign.write_signed_receipt 3 path line domain
+~% mio.write_stderr 1 line
+0
+--

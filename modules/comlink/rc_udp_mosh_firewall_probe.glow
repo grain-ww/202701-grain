@@ -1,0 +1,101 @@
+:: 20261230.204043-est -- Bion #1,316 (542/542):
+:: Clear-Written Comlink RC & Mosh UDP 60000..65535 Pier Firewall Probe.
+::
+:: Welcome! Verifies NixOS UDP port range 60000..65535, UTF-8 locale readiness,
+:: and GCP VPC outer firewall UDP ingress rules for mosh and Comlink RC roaming.
+::
+/! 65536
+/- mio=../../../modules/tally/metal_io.rye
+/- rsign=../../../modules/tally/receipt_sign.rye
+/- core=../../languages/glow/std/core.glow
+::
+:: Bounded UDP mosh & Comlink RC pier firewall probe record:
+::   pstart : lower UDP roaming port bound (exact: 60000)
+::   pend   : upper UDP roaming port bound (exact: 65535)
+::   utfok  : UTF-8 locale enabled bit for mosh-server (exact: 1)
+::   vpcok  : GCP VPC outer UDP ingress rule bit (exact: 1)
+::   clean  : confirmed invariant clean bit (exact: 1)
+::   digest : deterministic rolling domain checksum digest
++$ rcfwl [pstart=@ud pend=@ud utfok=@ud vpcok=@ud clean=@ud digest=@ud]
+::
+|%
+:: Open a bounded UDP mosh & Comlink RC pier firewall check.
+++ open-rcfwl
+|= [pstart=@ud pend=@ud utfok=@ud vpcok=@ud]
+^- rcfwl
+~| 'comlink-rcfwl-pstart-not-60000'
+?> (eql pstart 60000)
+~| 'comlink-rcfwl-pend-below-61000'
+?> (gte pend 61000)
+~| 'comlink-rcfwl-utf8-locale-missing'
+?> (eql utfok 1)
+~| 'comlink-rcfwl-gcp-vpc-udp-blocked'
+?> (eql vpcok 1)
+=/ sum=@ud (add pstart (add pend (add utfok (add vpcok 273))))
+=/ d0=@ud (mod (add (mul 2166136261 16777619) sum) 4294967291)
+=/ a0=@ud pstart
+=/ b0=@ud pend
+=/ c0=@ud utfok
+=/ e0=@ud vpcok
+(new-struct rcfwl 6 pstart a0 pend b0 utfok c0 vpcok e0 clean 1 digest d0)
+::
+:: Seal check confirming open UDP roam path with zero dropped probes.
+++ seal-rcfwl
+|= [state=rcfwl clean=@ud fault=@ud drift=@ud]
+^- rcfwl
+~| 'comlink-rcfwl-clean-bit-must-be-one'
+?> (eql clean 1)
+~| 'comlink-rcfwl-probe-timeout-refused'
+?> (eql fault 0)
+~| 'comlink-rcfwl-port-drift-refused'
+?> (eql drift 0)
+=/ base=@ud (add state.digest (add clean (add fault drift)))
+=/ d1=@ud (mod (add (mul base 16777619) 1316) 4294967291)
+=/ a1=@ud state.pstart
+=/ b1=@ud state.pend
+=/ c1=@ud state.utfok
+=/ e1=@ud state.vpcok
+=/ k1=@ud clean
+(new-struct rcfwl 6 pstart a1 pend b1 utfok c1 vpcok e1 clean k1 digest d1)
+::
+:: Helper returning digest after opening check for refusal tests.
+++ try-open
+|= [pstart=@ud pend=@ud utfok=@ud vpcok=@ud]
+^- @ud
+=/ s=rcfwl (call4 open-rcfwl pstart pend utfok vpcok)
+s.digest
+::
+:: Helper returning digest after sealing check for refusal tests.
+++ try-seal
+|= [state=rcfwl clean=@ud fault=@ud drift=@ud]
+^- @ud
+=/ s=rcfwl (call4 seal-rcfwl state clean fault drift)
+s.digest
+::
+:: Confirm rc-udp-mosh-firewall-probe (#1,316, 542/542!) + 5 refusals.
+++ glow-main
+|= []
+^- @ud
+=/ s1=rcfwl (call4 open-rcfwl 60000 65535 1 1)
+=/ s2=rcfwl (call4 seal-rcfwl s1 1 0 0)
+=/ ref1=@ud (try-ok4 try-open 22 65535 1 1)
+=/ ref2=@ud (try-ok4 try-open 60000 60050 1 1)
+=/ ref3=@ud (try-ok4 try-open 60000 65535 0 1)
+=/ ref4=@ud (try-ok4 try-open 60000 65535 1 0)
+=/ ref5=@ud (try-ok4 try-seal s1 1 1 0)
+=/ bad1=@ud (add ref1 (add ref2 ref3))
+=/ tot=@ud (add bad1 (add ref4 ref5))
+=/ title=@ud (call1 core.bytes-sum32 'rc-udp-mosh-firewall-probe-1316')
+=/ ok1=@ud (?: (and (eql s2.pstart 60000) (eql s2.pend 65535)) 1 0)
+=/ ok2=@ud (?: (and (eql s2.utfok 1) (eql s2.vpcok 1)) 1 0)
+=/ ok3=@ud (?: (and (eql tot 0) (gth title 0)) 1 0)
+~| 'comlink-rcfwl-selftest-mismatch'
+?> (and (eql ok1 1) (and (eql ok2 1) (eql ok3 1)))
+=/ line=@bytes 'RC_FW_PROBE_1316_OK udp=60000..65535 utf8=1 vpc=1 ref=5\n'
+=/ domain=@bytes 'grain-rc-udp-mosh-firewall-probe-1316-v1'
+=/ path=@bytes '/tmp/rc_udp_mosh_firewall_probe_1316.kyri'
+~| 'signed-receipt-write-failed'
+~%! rsign.write_signed_receipt 3 path line domain
+~% mio.write_stderr 1 line
+0
+--

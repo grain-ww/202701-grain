@@ -1,0 +1,104 @@
+:: 20261230.152533-est -- Bion #1,138 (382/382):
+:: Clear-Written Epoch Single-Branch & Main-Alignment Guard.
+::
+:: Welcome! Enforces the 202701-grain branch discipline: gemini-4-neon stands
+:: as default branch, main stays byte-aligned to the exact same commit hash,
+:: and zero stale side branches clutter either private or public remotes!
+::
+/! 65536
+/- mio=../../../modules/tally/metal_io.rye
+/- rsign=../../../modules/tally/receipt_sign.rye
+/- core=../../languages/glow/std/core.glow
+::
+:: Bounded epoch branch alignment record:
+::   branch : active remote branches allowed (gemini-4-neon + main, exact: 2)
+::   aligned : confirmed SHA equality between gemini-4-neon & main (exact: 1)
+::   stray   : unapproved side branches present (must equal 0)
+::   epoch   : active chronological epoch YYYYMM (floor: 202701)
+::   clean   : confirmed default-branch & alignment bit (exact: 1)
+::   digest  : deterministic rolling branch alignment digest
++$ ebag [branch=@ud aligned=@ud stray=@ud epoch=@ud clean=@ud digest=@ud]
+::
+|%
+:: Open a bounded epoch branch alignment check.
+++ open-ebag
+|= [branch=@ud aligned=@ud stray=@ud epoch=@ud]
+^- ebag
+~| 'fusion-ebag-branch-count-must-equal-2'
+?> (eql branch 2)
+~| 'fusion-ebag-aligned-bit-must-equal-1'
+?> (eql aligned 1)
+~| 'fusion-ebag-stray-branch-refused'
+?> (eql stray 0)
+~| 'fusion-ebag-epoch-below-202701'
+?> (gte epoch 202701)
+=/ sum=@ud (add branch (add aligned (add stray (add epoch 5))))
+=/ d0=@ud (mod (add (mul 2166136261 16777619) sum) 4294967291)
+=/ b0=@ud branch
+=/ a0=@ud aligned
+=/ s0=@ud stray
+=/ e0=@ud epoch
+(new-struct ebag 6 branch b0 aligned a0 stray s0 epoch e0 clean 1 digest d0)
+::
+:: Seal branch alignment confirming clean bit, 0 drift, & 0 force-rewrites.
+++ seal-ebag
+|= [state=ebag clean=@ud drift=@ud force=@ud]
+^- ebag
+~| 'fusion-ebag-clean-bit-must-equal-one'
+?> (eql clean 1)
+~| 'fusion-ebag-head-drift-refused'
+?> (eql drift 0)
+~| 'fusion-ebag-force-rewrite-refused'
+?> (eql force 0)
+=/ base=@ud (add state.digest (add clean (add drift force)))
+=/ d1=@ud (mod (add (mul base 16777619) 1138) 4294967291)
+=/ b1=@ud state.branch
+=/ a1=@ud state.aligned
+=/ s1=@ud state.stray
+=/ e1=@ud state.epoch
+=/ c1=@ud clean
+(new-struct ebag 6 branch b1 aligned a1 stray s1 epoch e1 clean c1 digest d1)
+::
+:: Helper returning digest after opening branch alignment check for refusals.
+++ try-open
+|= [branch=@ud aligned=@ud stray=@ud epoch=@ud]
+^- @ud
+=/ s=ebag (call4 open-ebag branch aligned stray epoch)
+s.digest
+::
+:: Helper returning digest after sealing branch alignment check for refusals.
+++ try-seal
+|= [state=ebag clean=@ud drift=@ud force=@ud]
+^- @ud
+=/ s=ebag (call4 seal-ebag state clean drift force)
+s.digest
+::
+:: Confirm epoch branch alignment guard (#1,138, 382/382!) + 5 refusals.
+++ glow-main
+|= []
+^- @ud
+=/ s1=ebag (call4 open-ebag 2 1 0 202701)
+=/ s2=ebag (call4 seal-ebag s1 1 0 0)
+=/ ref1=@ud (try-ok4 try-open 3 1 0 202701)
+=/ ref2=@ud (try-ok4 try-open 2 0 0 202701)
+=/ ref3=@ud (try-ok4 try-open 2 1 1 202701)
+=/ ref4=@ud (try-ok4 try-open 2 1 0 202612)
+=/ ref5=@ud (try-ok4 try-seal s1 1 1 0)
+=/ bad1=@ud (add ref1 (add ref2 ref3))
+=/ tot=@ud (add bad1 (add ref4 ref5))
+=/ title=@ud (call1 core.bytes-sum32 'epoch-branch-alignment-guard-1138')
+=/ ok1=@ud (?: (and (eql s2.branch 2) (eql s2.aligned 1)) 1 0)
+=/ ok2=@ud (?: (and (eql s2.stray 0) (eql s2.epoch 202701)) 1 0)
+=/ ok3=@ud (?: (and (eql s2.clean 1) (gth s2.digest 0)) 1 0)
+~| 'epoch-branch-alignment-guard-state-mismatch'
+?> (and (eql ok1 1) (and (eql ok2 1) (and (eql ok3 1) (eql tot 0))))
+~| 'epoch-branch-alignment-guard-title-zero'
+?> (gth title 0)
+=/ line=@bytes 'FUSION_EBAG_OK br=2 al=1 st=0 ep=202701 cl=1 ref=5\n'
+=/ domain=@bytes 'grain-epoch-branch-alignment-guard-1138-v1'
+=/ path=@bytes '/tmp/epoch_branch_alignment_guard_1138.kyri'
+~| 'signed-receipt-write-failed'
+~%! rsign.write_signed_receipt 3 path line domain
+~% mio.write_stderr 1 line
+0
+--

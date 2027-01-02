@@ -1,0 +1,103 @@
+:: 20261230.195032-est -- Bion #1,287 (516/516):
+:: Clear-Written Declarative .brix Schedule Manifest Parser & Validator.
+::
+:: Welcome! Parses SCHEDULEJOB.ww_template.brix job cards (every, oneshot, and
+:: monthly_lint_lead_38h) enforcing explicit timeouts and retry caps.
+::
+/! 65536
+/- mio=../../../modules/tally/metal_io.rye
+/- rsign=../../../modules/tally/receipt_sign.rye
+/- core=../../languages/glow/std/core.glow
+::
+:: Bounded declarative .brix job manifest state:
+::   jobs   : parsed job cards within 64-slot ceiling (<= 64)
+::   limit  : bounded job timeout seconds (<= 3600)
+::   retry  : bounded retry ceiling (<= 5)
+::   ver    : schedulejob-brix schema version (exact: 1)
+::   clean  : confirmed invariant clean bit (exact: 1)
+::   digest : deterministic rolling domain checksum digest
++$ sjbri [jobs=@ud limit=@ud retry=@ud ver=@ud clean=@ud digest=@ud]
+::
+|%
+:: Open a bounded declarative .brix job manifest state check.
+++ open-sjbri
+|= [jobs=@ud limit=@ud retry=@ud ver=@ud]
+^- sjbri
+~| 'schedulejob-sjbri-jobs-guard-refused'
+?> (lte jobs 64)
+~| 'schedulejob-sjbri-limit-guard-refused'
+?> (lte limit 3600)
+~| 'schedulejob-sjbri-retry-guard-refused'
+?> (lte retry 5)
+~| 'schedulejob-sjbri-ver-guard-refused'
+?> (eql ver 1)
+=/ sum=@ud (add jobs (add limit (add retry (add ver 229))))
+=/ d0=@ud (mod (add (mul 2166136261 16777619) sum) 4294967291)
+=/ a0=@ud jobs
+=/ b0=@ud limit
+=/ c0=@ud retry
+=/ e0=@ud ver
+(new-struct sjbri 6 jobs a0 limit b0 retry c0 ver e0 clean 1 digest d0)
+::
+:: Seal check confirming clean bit and zero safety faults.
+++ seal-sjbri
+|= [state=sjbri clean=@ud fault=@ud drift=@ud]
+^- sjbri
+~| 'schedulejob-sjbri-clean-bit-must-equal-one'
+?> (eql clean 1)
+~| 'schedulejob-sjbri-sjbri-unknown-verb'
+?> (eql fault 0)
+~| 'schedulejob-sjbri-sjbri-unbounded-timeout'
+?> (eql drift 0)
+=/ base=@ud (add state.digest (add clean (add fault drift)))
+=/ d1=@ud (mod (add (mul base 16777619) 1287) 4294967291)
+=/ a1=@ud state.jobs
+=/ b1=@ud state.limit
+=/ c1=@ud state.retry
+=/ e1=@ud state.ver
+=/ k1=@ud clean
+(new-struct sjbri 6 jobs a1 limit b1 retry c1 ver e1 clean k1 digest d1)
+::
+:: Helper returning digest after opening check for refusal tests.
+++ try-open
+|= [jobs=@ud limit=@ud retry=@ud ver=@ud]
+^- @ud
+=/ s=sjbri (call4 open-sjbri jobs limit retry ver)
+s.digest
+::
+:: Helper returning digest after sealing check for refusal tests.
+++ try-seal
+|= [state=sjbri clean=@ud fault=@ud drift=@ud]
+^- @ud
+=/ s=sjbri (call4 seal-sjbri state clean fault drift)
+s.digest
+::
+:: Confirm sj-brix-schedule-parser (#1,287, 516/516!) + 5 refusals.
+++ glow-main
+|= []
+^- @ud
+=/ s1=sjbri (call4 open-sjbri 3 600 2 1)
+=/ s2=sjbri (call4 seal-sjbri s1 1 0 0)
+=/ ref1=@ud (try-ok4 try-open 65 600 2 1)
+=/ ref2=@ud (try-ok4 try-open 3 4000 2 1)
+=/ ref3=@ud (try-ok4 try-open 3 600 6 1)
+=/ ref4=@ud (try-ok4 try-open 3 600 2 2)
+=/ ref5=@ud (try-ok4 try-seal s1 1 1 0)
+=/ bad1=@ud (add ref1 (add ref2 ref3))
+=/ tot=@ud (add bad1 (add ref4 ref5))
+=/ title=@ud (call1 core.bytes-sum32 'sj-brix-schedule-parser-1287')
+=/ ok1=@ud (?: (and (eql s2.jobs 3) (eql s2.limit 600)) 1 0)
+=/ ok2=@ud (?: (and (eql s2.retry 2) (eql s2.ver 1)) 1 0)
+=/ ok3=@ud (?: (and (eql s2.clean 1) (gth s2.digest 0)) 1 0)
+~| 'sj-brix-schedule-parser-state-mismatch'
+?> (and (eql ok1 1) (and (eql ok2 1) (and (eql ok3 1) (eql tot 0))))
+~| 'sj-brix-schedule-parser-title-zero'
+?> (gth title 0)
+=/ line=@bytes 'SJ_BRIX_OK a=3 b=600 c=2 d=1 ok=1 ref=5\n'
+=/ domain=@bytes 'grain-sj-brix-schedule-parser-1287-v1'
+=/ path=@bytes '/tmp/sj_brix_schedule_parser_1287.kyri'
+~| 'signed-receipt-write-failed'
+~%! rsign.write_signed_receipt 3 path line domain
+~% mio.write_stderr 1 line
+0
+--

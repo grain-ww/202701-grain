@@ -1,0 +1,103 @@
+:: 20261230.160826-est -- Bion #1,181 (421/421):
+:: Clear-Written Dive Mycelium Star-Hosted Puddle Relay & Backpressure.
+::
+:: Welcome! Routes Planet, Moon, and Satellite Dive clients through a Star
+:: Puddle relay with bounded SPSC queues and zero silent drops!
+::
+/! 65536
+/- mio=../../../modules/tally/metal_io.rye
+/- rsign=../../../modules/tally/receipt_sign.rye
+/- core=../../languages/glow/std/core.glow
+::
+:: Bounded Dive Star Puddle relay record:
+::   stars  : active Mycelium Star relays (1..25)
+::   queue  : bounded SPSC ring slots per peer (64..4096)
+::   peers  : connected Planet/Moon/Satellite peers (1..375)
+::   drops  : unacknowledged silent packet drops (exact: 0)
+::   clean  : confirmed invariant clean bit (exact: 1)
+::   digest : deterministic rolling domain checksum digest
++$ drel [stars=@ud queue=@ud peers=@ud drops=@ud clean=@ud digest=@ud]
+::
+|%
+:: Open a bounded Dive Star Puddle relay record check.
+++ open-drel
+|= [stars=@ud queue=@ud peers=@ud drops=@ud]
+^- drel
+~| 'pond-drel-stars-bounds'
+?> (and (gte stars 1) (lte stars 25))
+~| 'pond-drel-queue-bounds'
+?> (and (gte queue 64) (lte queue 4096))
+~| 'pond-drel-peers-bounds'
+?> (and (gte peers 1) (lte peers 375))
+~| 'pond-drel-silent-drop-refused'
+?> (eql drops 0)
+=/ sum=@ud (add stars (add queue (add peers (add drops 68))))
+=/ d0=@ud (mod (add (mul 2166136261 16777619) sum) 4294967291)
+=/ a0=@ud stars
+=/ b0=@ud queue
+=/ c0=@ud peers
+=/ e0=@ud drops
+(new-struct drel 6 stars a0 queue b0 peers c0 drops e0 clean 1 digest d0)
+::
+:: Seal check confirming clean bit and zero safety faults.
+++ seal-drel
+|= [state=drel clean=@ud starm=@ud backp=@ud]
+^- drel
+~| 'pond-drel-clean-bit-must-equal-one'
+?> (eql clean 1)
+~| 'pond-drel-star-offline-refused'
+?> (eql starm 0)
+~| 'pond-drel-backpress-fail-refused'
+?> (eql backp 0)
+=/ base=@ud (add state.digest (add clean (add starm backp)))
+=/ d1=@ud (mod (add (mul base 16777619) 1181) 4294967291)
+=/ a1=@ud state.stars
+=/ b1=@ud state.queue
+=/ c1=@ud state.peers
+=/ e1=@ud state.drops
+=/ k1=@ud clean
+(new-struct drel 6 stars a1 queue b1 peers c1 drops e1 clean k1 digest d1)
+::
+:: Helper returning digest after opening check for refusal tests.
+++ try-open
+|= [stars=@ud queue=@ud peers=@ud drops=@ud]
+^- @ud
+=/ s=drel (call4 open-drel stars queue peers drops)
+s.digest
+::
+:: Helper returning digest after sealing check for refusal tests.
+++ try-seal
+|= [state=drel clean=@ud starm=@ud backp=@ud]
+^- @ud
+=/ s=drel (call4 seal-drel state clean starm backp)
+s.digest
+::
+:: Confirm dive-star-puddle-relay (#1,181, 421/421!) + 5 refusals.
+++ glow-main
+|= []
+^- @ud
+=/ s1=drel (call4 open-drel 5 512 375 0)
+=/ s2=drel (call4 seal-drel s1 1 0 0)
+=/ ref1=@ud (try-ok4 try-open 0 512 375 0)
+=/ ref2=@ud (try-ok4 try-open 5 16 375 0)
+=/ ref3=@ud (try-ok4 try-open 5 512 0 0)
+=/ ref4=@ud (try-ok4 try-open 5 512 375 1)
+=/ ref5=@ud (try-ok4 try-seal s1 1 1 0)
+=/ bad1=@ud (add ref1 (add ref2 ref3))
+=/ tot=@ud (add bad1 (add ref4 ref5))
+=/ title=@ud (call1 core.bytes-sum32 'dive-star-puddle-relay-1181')
+=/ ok1=@ud (?: (and (eql s2.stars 5) (eql s2.queue 512)) 1 0)
+=/ ok2=@ud (?: (and (eql s2.peers 375) (eql s2.drops 0)) 1 0)
+=/ ok3=@ud (?: (and (eql s2.clean 1) (gth s2.digest 0)) 1 0)
+~| 'dive-star-puddle-relay-state-mismatch'
+?> (and (eql ok1 1) (and (eql ok2 1) (and (eql ok3 1) (eql tot 0))))
+~| 'dive-star-puddle-relay-title-zero'
+?> (gth title 0)
+=/ line=@bytes 'DIVE_DREL_OK a=5 b=512 c=375 d=0 ok=1 ref=5\n'
+=/ domain=@bytes 'grain-dive-star-puddle-relay-1181-v1'
+=/ path=@bytes '/tmp/dive_star_puddle_relay_1181.kyri'
+~| 'signed-receipt-write-failed'
+~%! rsign.write_signed_receipt 3 path line domain
+~% mio.write_stderr 1 line
+0
+--

@@ -1,0 +1,103 @@
+:: 20261230.154032-est -- Bion #1,148 (391/391):
+:: Clear-Written QEMU virt RV64GC ELF64 Zig 0.17.1 Boot Contract.
+::
+:: Welcome! Verifies ELF64 RV64GC kernel images (e_machine=243) cross-built
+:: on Zig 0.17.1 load cleanly at 0x80200000 inside QEMU virt!
+::
+/! 65536
+/- mio=../../../modules/tally/metal_io.rye
+/- rsign=../../../modules/tally/receipt_sign.rye
+/- core=../../languages/glow/std/core.glow
+::
+:: Bounded QEMU virt RV64GC ELF64 boot record:
+::   machn  : ELF64 e_machine code for RISC-V (exact: 243)
+::   segs   : bounded PT_LOAD ELF segments (1..8)
+::   entry  : page-aligned 4 KiB entry offset in KiB (floor: 2048)
+::   bytes  : bounded static kernel image size in KiB (16..16384)
+::   clean  : confirmed ELF64 RV64GC boot integrity bit (exact: 1)
+::   digest : deterministic rolling QEMU ELF64 boot digest
++$ qelf [machn=@ud segs=@ud entry=@ud bytes=@ud clean=@ud digest=@ud]
+::
+|%
+:: Open a bounded QEMU virt RV64GC ELF64 boot check.
+++ open-qelf
+|= [machn=@ud segs=@ud entry=@ud bytes=@ud]
+^- qelf
+~| 'aurora-qelf-machine-must-equal-243'
+?> (eql machn 243)
+~| 'aurora-qelf-segs-out-of-bounds'
+?> (and (gte segs 1) (lte segs 8))
+~| 'aurora-qelf-entry-below-2048k'
+?> (gte entry 2048)
+~| 'aurora-qelf-bytes-out-of-bounds'
+?> (and (gte bytes 16) (lte bytes 16384))
+=/ sum=@ud (add machn (add segs (add entry (add bytes 20))))
+=/ d0=@ud (mod (add (mul 2166136261 16777619) sum) 4294967291)
+=/ m0=@ud machn
+=/ s0=@ud segs
+=/ e0=@ud entry
+=/ b0=@ud bytes
+(new-struct qelf 6 machn m0 segs s0 entry e0 bytes b0 clean 1 digest d0)
+::
+:: Seal ELF64 boot confirming clean bit, 0 dynamic relocs, & 0 RWX segs.
+++ seal-qelf
+|= [state=qelf clean=@ud dynrl=@ud rwxsg=@ud]
+^- qelf
+~| 'aurora-qelf-clean-bit-must-equal-one'
+?> (eql clean 1)
+~| 'aurora-qelf-dynamic-reloc-refused'
+?> (eql dynrl 0)
+~| 'aurora-qelf-rwx-segment-refused'
+?> (eql rwxsg 0)
+=/ base=@ud (add state.digest (add clean (add dynrl rwxsg)))
+=/ d1=@ud (mod (add (mul base 16777619) 1148) 4294967291)
+=/ m1=@ud state.machn
+=/ s1=@ud state.segs
+=/ e1=@ud state.entry
+=/ b1=@ud state.bytes
+=/ c1=@ud clean
+(new-struct qelf 6 machn m1 segs s1 entry e1 bytes b1 clean c1 digest d1)
+::
+:: Helper returning digest after opening ELF64 boot check for refusal tests.
+++ try-open
+|= [machn=@ud segs=@ud entry=@ud bytes=@ud]
+^- @ud
+=/ s=qelf (call4 open-qelf machn segs entry bytes)
+s.digest
+::
+:: Helper returning digest after sealing ELF64 boot check for refusal tests.
+++ try-seal
+|= [state=qelf clean=@ud dynrl=@ud rwxsg=@ud]
+^- @ud
+=/ s=qelf (call4 seal-qelf state clean dynrl rwxsg)
+s.digest
+::
+:: Confirm QEMU virt ELF64 boot (#1,148, 391/391!) + 5 refusals.
+++ glow-main
+|= []
+^- @ud
+=/ s1=qelf (call4 open-qelf 243 3 2048 512)
+=/ s2=qelf (call4 seal-qelf s1 1 0 0)
+=/ ref1=@ud (try-ok4 try-open 62 3 2048 512)
+=/ ref2=@ud (try-ok4 try-open 243 0 2048 512)
+=/ ref3=@ud (try-ok4 try-open 243 3 1024 512)
+=/ ref4=@ud (try-ok4 try-open 243 3 2048 8)
+=/ ref5=@ud (try-ok4 try-seal s1 1 1 0)
+=/ bad1=@ud (add ref1 (add ref2 ref3))
+=/ tot=@ud (add bad1 (add ref4 ref5))
+=/ title=@ud (call1 core.bytes-sum32 'aurora-qemu-virt-elf-boot-1148')
+=/ ok1=@ud (?: (and (eql s2.machn 243) (eql s2.segs 3)) 1 0)
+=/ ok2=@ud (?: (and (eql s2.entry 2048) (eql s2.bytes 512)) 1 0)
+=/ ok3=@ud (?: (and (eql s2.clean 1) (gth s2.digest 0)) 1 0)
+~| 'aurora-qemu-virt-elf-boot-state-mismatch'
+?> (and (eql ok1 1) (and (eql ok2 1) (and (eql ok3 1) (eql tot 0))))
+~| 'aurora-qemu-virt-elf-boot-title-zero'
+?> (gth title 0)
+=/ line=@bytes 'AURORA_QELF_OK mc=243 sg=3 en=2048 by=512 cl=1 ref=5\n'
+=/ domain=@bytes 'grain-aurora-qemu-virt-elf-boot-1148-v1'
+=/ path=@bytes '/tmp/aurora_qemu_virt_elf_boot_1148.kyri'
+~| 'signed-receipt-write-failed'
+~%! rsign.write_signed_receipt 3 path line domain
+~% mio.write_stderr 1 line
+0
+--

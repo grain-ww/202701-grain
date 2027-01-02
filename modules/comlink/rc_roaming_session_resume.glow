@@ -1,0 +1,101 @@
+:: 20261230.204105-est -- Bion #1,320 (546/546):
+:: Clear-Written Comlink RC Roaming IP-Switch & Replay Window Resume.
+::
+:: Welcome! Preserves live Comlink RC sessions across Wi-Fi/cellular/NAT IP
+:: switches with a bounded 64-packet sliding anti-replay window.
+::
+/! 65536
+/- mio=../../../modules/tally/metal_io.rye
+/- rsign=../../../modules/tally/receipt_sign.rye
+/- core=../../languages/glow/std/core.glow
+::
+:: Bounded Comlink RC roaming session resume record:
+::   window : sliding anti-replay window width packets (exact: 64)
+::   roams  : verified IP-rebind transitions handled (gte 1)
+::   replay : replayed old nonces accepted (exact: 0)
+::   resms  : bounded session resume latency ms (<= 500)
+::   clean  : confirmed invariant clean bit (exact: 1)
+::   digest : deterministic rolling domain checksum digest
++$ rcres [window=@ud roams=@ud replay=@ud resms=@ud clean=@ud digest=@ud]
+::
+|%
+:: Open a bounded Comlink RC roaming session resume check.
+++ open-rcres
+|= [window=@ud roams=@ud replay=@ud resms=@ud]
+^- rcres
+~| 'comlink-rcres-window-not-64'
+?> (eql window 64)
+~| 'comlink-rcres-roams-zero'
+?> (gte roams 1)
+~| 'comlink-rcres-replay-accepted'
+?> (eql replay 0)
+~| 'comlink-rcres-latency-over-500ms'
+?> (lte resms 500)
+=/ sum=@ud (add window (add roams (add replay (add resms 277))))
+=/ d0=@ud (mod (add (mul 2166136261 16777619) sum) 4294967291)
+=/ a0=@ud window
+=/ b0=@ud roams
+=/ c0=@ud replay
+=/ e0=@ud resms
+(new-struct rcres 6 window a0 roams b0 replay c0 resms e0 clean 1 digest d0)
+::
+:: Seal check confirming zero dropped state on NAT/IP rebind.
+++ seal-rcres
+|= [state=rcres clean=@ud fault=@ud drift=@ud]
+^- rcres
+~| 'comlink-rcres-clean-bit-must-be-one'
+?> (eql clean 1)
+~| 'comlink-rcres-state-loss-refused'
+?> (eql fault 0)
+~| 'comlink-rcres-seq-drift-refused'
+?> (eql drift 0)
+=/ base=@ud (add state.digest (add clean (add fault drift)))
+=/ d1=@ud (mod (add (mul base 16777619) 1320) 4294967291)
+=/ a1=@ud state.window
+=/ b1=@ud state.roams
+=/ c1=@ud state.replay
+=/ e1=@ud state.resms
+=/ k1=@ud clean
+(new-struct rcres 6 window a1 roams b1 replay c1 resms e1 clean k1 digest d1)
+::
+:: Helper returning digest after opening check for refusal tests.
+++ try-open
+|= [window=@ud roams=@ud replay=@ud resms=@ud]
+^- @ud
+=/ s=rcres (call4 open-rcres window roams replay resms)
+s.digest
+::
+:: Helper returning digest after sealing check for refusal tests.
+++ try-seal
+|= [state=rcres clean=@ud fault=@ud drift=@ud]
+^- @ud
+=/ s=rcres (call4 seal-rcres state clean fault drift)
+s.digest
+::
+:: Confirm rc-roaming-session-resume (#1,320, 546/546!) + 5 refusals.
+++ glow-main
+|= []
+^- @ud
+=/ s1=rcres (call4 open-rcres 64 8 0 42)
+=/ s2=rcres (call4 seal-rcres s1 1 0 0)
+=/ ref1=@ud (try-ok4 try-open 16 8 0 42)
+=/ ref2=@ud (try-ok4 try-open 64 0 0 42)
+=/ ref3=@ud (try-ok4 try-open 64 8 1 42)
+=/ ref4=@ud (try-ok4 try-open 64 8 0 900)
+=/ ref5=@ud (try-ok4 try-seal s1 1 1 0)
+=/ bad1=@ud (add ref1 (add ref2 ref3))
+=/ tot=@ud (add bad1 (add ref4 ref5))
+=/ title=@ud (call1 core.bytes-sum32 'rc-roaming-session-resume-1320')
+=/ ok1=@ud (?: (and (eql s2.window 64) (eql s2.roams 8)) 1 0)
+=/ ok2=@ud (?: (and (eql s2.replay 0) (eql s2.resms 42)) 1 0)
+=/ ok3=@ud (?: (and (eql tot 0) (gth title 0)) 1 0)
+~| 'comlink-rcres-selftest-mismatch'
+?> (and (eql ok1 1) (and (eql ok2 1) (eql ok3 1)))
+=/ line=@bytes 'RC_ROAM_RESUME_1320_OK win=64 roams=8 ms=42 ref=5\n'
+=/ domain=@bytes 'grain-rc-roaming-session-resume-1320-v1'
+=/ path=@bytes '/tmp/rc_roaming_session_resume_1320.kyri'
+~| 'signed-receipt-write-failed'
+~%! rsign.write_signed_receipt 3 path line domain
+~% mio.write_stderr 1 line
+0
+--

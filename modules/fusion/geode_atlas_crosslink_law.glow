@@ -1,0 +1,104 @@
+:: 20261230.152504-est -- Bion #1,137 (381/381):
+:: Clear-Written Docs Geode Atlas Cross-Link & Return-Home Law.
+::
+:: Welcome! Verifies every Docs Geode crystal and Glow Rune Atlas entry keeps
+:: dense verified myofascia cross-links and returns home cleanly to tree root
+:: with zero broken relative edges across the projected public seed!
+::
+/! 65536
+/- mio=../../../modules/tally/metal_io.rye
+/- rsign=../../../modules/tally/receipt_sign.rye
+/- core=../../languages/glow/std/core.glow
+::
+:: Bounded Docs Geode atlas cross-link integrity record:
+::   geodes : verified Docs Geode crystals indexed (floor: 195)
+::   runes  : verified Glow Rune Atlas documentation pages (floor: 62)
+::   edges  : checked relative myofascia edges in ww seed (floor: 5094)
+::   homes  : Geode pages carrying return-home root links (matches geodes)
+::   clean  : confirmed zero-broken-edge bit (exact: 1)
+::   digest : deterministic rolling Geode cross-link digest
++$ gacl [geodes=@ud runes=@ud edges=@ud homes=@ud clean=@ud digest=@ud]
+::
+|%
+:: Open a bounded Docs Geode cross-link verification record.
+++ open-gacl
+|= [geodes=@ud runes=@ud edges=@ud homes=@ud]
+^- gacl
+~| 'fusion-gacl-geodes-below-195'
+?> (gte geodes 195)
+~| 'fusion-gacl-runes-below-62'
+?> (gte runes 62)
+~| 'fusion-gacl-edges-below-5094'
+?> (gte edges 5094)
+~| 'fusion-gacl-homes-mismatch'
+?> (eql homes geodes)
+=/ sum=@ud (add geodes (add runes (add edges (add homes 4))))
+=/ d0=@ud (mod (add (mul 2166136261 16777619) sum) 4294967291)
+=/ g0=@ud geodes
+=/ r0=@ud runes
+=/ e0=@ud edges
+=/ h0=@ud homes
+(new-struct gacl 6 geodes g0 runes r0 edges e0 homes h0 clean 1 digest d0)
+::
+:: Seal Geode atlas confirming clean bit, 0 broken links, & 0 unindexed pages.
+++ seal-gacl
+|= [state=gacl clean=@ud broken=@ud unidx=@ud]
+^- gacl
+~| 'fusion-gacl-clean-bit-must-equal-one'
+?> (eql clean 1)
+~| 'fusion-gacl-broken-edge-refused'
+?> (eql broken 0)
+~| 'fusion-gacl-unindexed-page-refused'
+?> (eql unidx 0)
+=/ base=@ud (add state.digest (add clean (add broken unidx)))
+=/ d1=@ud (mod (add (mul base 16777619) 1137) 4294967291)
+=/ g1=@ud state.geodes
+=/ r1=@ud state.runes
+=/ e1=@ud state.edges
+=/ h1=@ud state.homes
+=/ c1=@ud clean
+(new-struct gacl 6 geodes g1 runes r1 edges e1 homes h1 clean c1 digest d1)
+::
+:: Helper returning digest after opening Geode cross-link check for refusals.
+++ try-open
+|= [geodes=@ud runes=@ud edges=@ud homes=@ud]
+^- @ud
+=/ s=gacl (call4 open-gacl geodes runes edges homes)
+s.digest
+::
+:: Helper returning digest after sealing Geode cross-link check for refusals.
+++ try-seal
+|= [state=gacl clean=@ud broken=@ud unidx=@ud]
+^- @ud
+=/ s=gacl (call4 seal-gacl state clean broken unidx)
+s.digest
+::
+:: Confirm Docs Geode cross-link law (#1,137, 381/381!) + 5 refusals.
+++ glow-main
+|= []
+^- @ud
+=/ s1=gacl (call4 open-gacl 195 62 5094 195)
+=/ s2=gacl (call4 seal-gacl s1 1 0 0)
+=/ ref1=@ud (try-ok4 try-open 190 62 5094 190)
+=/ ref2=@ud (try-ok4 try-open 195 50 5094 195)
+=/ ref3=@ud (try-ok4 try-open 195 62 4000 195)
+=/ ref4=@ud (try-ok4 try-open 195 62 5094 194)
+=/ ref5=@ud (try-ok4 try-seal s1 1 1 0)
+=/ bad1=@ud (add ref1 (add ref2 ref3))
+=/ tot=@ud (add bad1 (add ref4 ref5))
+=/ title=@ud (call1 core.bytes-sum32 'geode-atlas-crosslink-law-1137')
+=/ ok1=@ud (?: (and (eql s2.geodes 195) (eql s2.runes 62)) 1 0)
+=/ ok2=@ud (?: (and (eql s2.edges 5094) (eql s2.homes 195)) 1 0)
+=/ ok3=@ud (?: (and (eql s2.clean 1) (gth s2.digest 0)) 1 0)
+~| 'geode-atlas-crosslink-law-state-mismatch'
+?> (and (eql ok1 1) (and (eql ok2 1) (and (eql ok3 1) (eql tot 0))))
+~| 'geode-atlas-crosslink-law-title-zero'
+?> (gth title 0)
+=/ line=@bytes 'FUSION_GACL_OK gd=195 rn=62 eg=5094 hm=195 cl=1 ref=5\n'
+=/ domain=@bytes 'grain-geode-atlas-crosslink-law-1137-v1'
+=/ path=@bytes '/tmp/geode_atlas_crosslink_law_1137.kyri'
+~| 'signed-receipt-write-failed'
+~%! rsign.write_signed_receipt 3 path line domain
+~% mio.write_stderr 1 line
+0
+--

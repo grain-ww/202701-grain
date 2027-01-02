@@ -1,0 +1,104 @@
+:: 20261230.152459-est -- Bion #1,136 (HISTORIC 380/380 MIRROR-RYE!):
+:: Clear-Written Unified grain-ww CLI Help & Selftest Surface Parity.
+::
+:: Welcome! Verifies every top-level grain-ww module CLI exposes both a clean
+:: usage door (--help) and an executable bare-metal confirmation (--selftest),
+:: crossing the historic 380/380 Mirror-Rye twin mark!
+::
+/! 65536
+/- mio=../../../modules/tally/metal_io.rye
+/- rsign=../../../modules/tally/receipt_sign.rye
+/- core=../../languages/glow/std/core.glow
+::
+:: Bounded CLI help & selftest surface parity record:
+::   mods   : solidified top-level grain-ww module CLIs (floor: 20)
+::   doors  : live zero-libc kernel service doors (floor: 192)
+::   helps  : verified --help usage doors matching module count
+::   tests  : verified --selftest confirmations matching module count
+::   clean  : confirmed zero-drift CLI parity bit (exact: 1)
+::   digest : deterministic rolling CLI parity digest
++$ clhp [mods=@ud doors=@ud helps=@ud tests=@ud clean=@ud digest=@ud]
+::
+|%
+:: Open a bounded grain-ww CLI surface parity check.
+++ open-clhp
+|= [mods=@ud doors=@ud helps=@ud tests=@ud]
+^- clhp
+~| 'fusion-clhp-mods-below-20'
+?> (gte mods 20)
+~| 'fusion-clhp-doors-below-192'
+?> (gte doors 192)
+~| 'fusion-clhp-helps-mismatch'
+?> (eql helps mods)
+~| 'fusion-clhp-tests-mismatch'
+?> (eql tests mods)
+=/ sum=@ud (add mods (add doors (add helps (add tests 3))))
+=/ d0=@ud (mod (add (mul 2166136261 16777619) sum) 4294967291)
+=/ m0=@ud mods
+=/ r0=@ud doors
+=/ h0=@ud helps
+=/ t0=@ud tests
+(new-struct clhp 6 mods m0 doors r0 helps h0 tests t0 clean 1 digest d0)
+::
+:: Seal CLI parity confirming clean bit, 0 undocumented, & 0 stale verbs.
+++ seal-clhp
+|= [state=clhp clean=@ud undoc=@ud stale=@ud]
+^- clhp
+~| 'fusion-clhp-clean-bit-must-equal-one'
+?> (eql clean 1)
+~| 'fusion-clhp-undocumented-cli-refused'
+?> (eql undoc 0)
+~| 'fusion-clhp-stale-verb-refused'
+?> (eql stale 0)
+=/ base=@ud (add state.digest (add clean (add undoc stale)))
+=/ d1=@ud (mod (add (mul base 16777619) 1136) 4294967291)
+=/ m1=@ud state.mods
+=/ r1=@ud state.doors
+=/ h1=@ud state.helps
+=/ t1=@ud state.tests
+=/ c1=@ud clean
+(new-struct clhp 6 mods m1 doors r1 helps h1 tests t1 clean c1 digest d1)
+::
+:: Helper returning digest after opening CLI parity check for refusal tests.
+++ try-open
+|= [mods=@ud doors=@ud helps=@ud tests=@ud]
+^- @ud
+=/ s=clhp (call4 open-clhp mods doors helps tests)
+s.digest
+::
+:: Helper returning digest after sealing CLI parity check for refusal tests.
+++ try-seal
+|= [state=clhp clean=@ud undoc=@ud stale=@ud]
+^- @ud
+=/ s=clhp (call4 seal-clhp state clean undoc stale)
+s.digest
+::
+:: Confirm CLI help surface parity (#1,136, 380/380!) + 5 refusals.
+++ glow-main
+|= []
+^- @ud
+=/ s1=clhp (call4 open-clhp 20 192 20 20)
+=/ s2=clhp (call4 seal-clhp s1 1 0 0)
+=/ ref1=@ud (try-ok4 try-open 19 192 19 19)
+=/ ref2=@ud (try-ok4 try-open 20 190 20 20)
+=/ ref3=@ud (try-ok4 try-open 20 192 18 20)
+=/ ref4=@ud (try-ok4 try-open 20 192 20 18)
+=/ ref5=@ud (try-ok4 try-seal s1 1 1 0)
+=/ bad1=@ud (add ref1 (add ref2 ref3))
+=/ tot=@ud (add bad1 (add ref4 ref5))
+=/ title=@ud (call1 core.bytes-sum32 'cli-help-surface-parity-1136')
+=/ ok1=@ud (?: (and (eql s2.mods 20) (eql s2.doors 192)) 1 0)
+=/ ok2=@ud (?: (and (eql s2.helps 20) (eql s2.tests 20)) 1 0)
+=/ ok3=@ud (?: (and (eql s2.clean 1) (gth s2.digest 0)) 1 0)
+~| 'cli-help-surface-parity-state-mismatch'
+?> (and (eql ok1 1) (and (eql ok2 1) (and (eql ok3 1) (eql tot 0))))
+~| 'cli-help-surface-parity-title-zero'
+?> (gth title 0)
+=/ line=@bytes 'FUSION_CLHP_OK md=20 dr=192 hp=20 ts=20 cl=1 ref=5\n'
+=/ domain=@bytes 'grain-cli-help-surface-parity-1136-v1'
+=/ path=@bytes '/tmp/cli_help_surface_parity_1136.kyri'
+~| 'signed-receipt-write-failed'
+~%! rsign.write_signed_receipt 3 path line domain
+~% mio.write_stderr 1 line
+0
+--

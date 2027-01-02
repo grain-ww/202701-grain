@@ -1,0 +1,27 @@
+# 20261230.212218-est -- Witness for Bion #1,330 (555/555):
+# Native Zero-Python verification of modules/apps/experiment_5ch_tutorial_law.glow.
+
+let cli = "./tools/.build/grain-ww"
+let rye = "./languages/rye/bin/rye"
+let src = "modules/apps/experiment_5ch_tutorial_law.glow"
+let mir = "modules/apps/rye/experiment_5ch_tutorial_law.rye"
+let pen = "tools/.build/experiment_5ch_tutorial_law_1330_pen"
+let bin = pen + "/experiment_5ch_tutorial_law"
+let rcp = "/tmp/experiment_5ch_tutorial_law_1330.kyri"
+
+assert (run [cli "tidyup" "check" src]).ok else "tidyup failed"
+assert (run [cli "glow" "lower" src "--check"]).ok else "mirror parity failed"
+let mk = "rm -rf " + pen + " " + rcp + " && mkdir -p " + pen
+assert (run ["sh" "-c" mk]).ok else "mk"
+let b = run [rye "build" mir ("-femit-bin=" + bin)]
+assert b.ok else ("build failed: " + b.err + b.out)
+let r = run [bin]
+assert r.ok else ("run failed: " + r.err + r.out)
+let out = r.out + r.err
+let want = "FN_EXP_1330_OK"
+assert (out contains want) else ("bad out: " + out)
+let chk = "test -s " + rcp + " && grep -q 'sig ' " + rcp
+assert (run ["sh" "-c" chk]).ok else "missing signed receipt"
+assert (run ["rm" "-f" rcp]).ok else "rm receipt"
+let msg = "GREEN: experiment_5ch_tutorial_law -- #1,330 (555/555!) OK!"
+say msg

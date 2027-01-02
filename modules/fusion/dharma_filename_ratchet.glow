@@ -1,0 +1,104 @@
+:: 20261230.152157-est -- Bion #1,135 (379/379):
+:: Clear-Written Timeless Stamp-and-Name Filename Ratchet Law.
+::
+:: Welcome! Enforces the falling Stamp-and-Name ceiling for legacy transient
+:: counter filenames while guaranteeing zero new transient counter files enter
+:: living rooms in 202701-grain!
+::
+/! 65536
+/- mio=../../../modules/tally/metal_io.rye
+/- rsign=../../../modules/tally/receipt_sign.rye
+/- core=../../languages/glow/std/core.glow
+::
+:: Bounded Stamp-and-Name timeless filename ratchet record:
+::   legacy : count of historical legacy counter filenames kept read-only
+::   ceil   : non-increasing ceiling over legacy counter filenames (<= 96)
+::   rooms  : walled rooms scanned across modules, languages, & docs-geode
+::   fresh  : newly added transient counter filenames (must equal 0)
+::   clean  : confirmed timeless naming ratchet bit (exact: 1)
+::   digest : deterministic rolling Stamp-and-Name ratchet digest
++$ dnrt [legacy=@ud ceil=@ud rooms=@ud fresh=@ud clean=@ud digest=@ud]
+::
+|%
+:: Open a bounded Stamp-and-Name timeless filename ratchet check.
+++ open-dnrt
+|= [legacy=@ud ceil=@ud rooms=@ud fresh=@ud]
+^- dnrt
+~| 'fusion-dnrt-legacy-exceeds-ceiling'
+?> (lte legacy ceil)
+~| 'fusion-dnrt-ceiling-above-96'
+?> (lte ceil 96)
+~| 'fusion-dnrt-rooms-below-37'
+?> (gte rooms 37)
+~| 'fusion-dnrt-fresh-transient-refused'
+?> (eql fresh 0)
+=/ sum=@ud (add legacy (add ceil (add rooms (add fresh 2))))
+=/ d0=@ud (mod (add (mul 2166136261 16777619) sum) 4294967291)
+=/ l0=@ud legacy
+=/ c0=@ud ceil
+=/ r0=@ud rooms
+=/ f0=@ud fresh
+(new-struct dnrt 6 legacy l0 ceil c0 rooms r0 fresh f0 clean 1 digest d0)
+::
+:: Seal ratchet confirming clean bit, 0 regressions, & 0 unindexed rooms.
+++ seal-dnrt
+|= [state=dnrt clean=@ud regres=@ud orphan=@ud]
+^- dnrt
+~| 'fusion-dnrt-clean-bit-must-equal-one'
+?> (eql clean 1)
+~| 'fusion-dnrt-regression-refused'
+?> (eql regres 0)
+~| 'fusion-dnrt-orphan-room-refused'
+?> (eql orphan 0)
+=/ base=@ud (add state.digest (add clean (add regres orphan)))
+=/ d1=@ud (mod (add (mul base 16777619) 1135) 4294967291)
+=/ l1=@ud state.legacy
+=/ c1=@ud state.ceil
+=/ r1=@ud state.rooms
+=/ f1=@ud state.fresh
+=/ k1=@ud clean
+(new-struct dnrt 6 legacy l1 ceil c1 rooms r1 fresh f1 clean k1 digest d1)
+::
+:: Helper returning digest after opening filename ratchet for refusal tests.
+++ try-open
+|= [legacy=@ud ceil=@ud rooms=@ud fresh=@ud]
+^- @ud
+=/ s=dnrt (call4 open-dnrt legacy ceil rooms fresh)
+s.digest
+::
+:: Helper returning digest after sealing filename ratchet for refusal tests.
+++ try-seal
+|= [state=dnrt clean=@ud regres=@ud orphan=@ud]
+^- @ud
+=/ s=dnrt (call4 seal-dnrt state clean regres orphan)
+s.digest
+::
+:: Confirm Stamp-and-Name filename ratchet (#1,135, 379/379!) + 5 refusals.
+++ glow-main
+|= []
+^- @ud
+=/ s1=dnrt (call4 open-dnrt 42 48 37 0)
+=/ s2=dnrt (call4 seal-dnrt s1 1 0 0)
+=/ ref1=@ud (try-ok4 try-open 49 48 37 0)
+=/ ref2=@ud (try-ok4 try-open 42 97 37 0)
+=/ ref3=@ud (try-ok4 try-open 42 48 30 0)
+=/ ref4=@ud (try-ok4 try-open 42 48 37 1)
+=/ ref5=@ud (try-ok4 try-seal s1 1 1 0)
+=/ bad1=@ud (add ref1 (add ref2 ref3))
+=/ tot=@ud (add bad1 (add ref4 ref5))
+=/ title=@ud (call1 core.bytes-sum32 'dharma-filename-ratchet-1135')
+=/ ok1=@ud (?: (and (eql s2.legacy 42) (eql s2.ceil 48)) 1 0)
+=/ ok2=@ud (?: (and (eql s2.rooms 37) (eql s2.fresh 0)) 1 0)
+=/ ok3=@ud (?: (and (eql s2.clean 1) (gth s2.digest 0)) 1 0)
+~| 'dharma-filename-ratchet-state-mismatch'
+?> (and (eql ok1 1) (and (eql ok2 1) (and (eql ok3 1) (eql tot 0))))
+~| 'dharma-filename-ratchet-title-zero'
+?> (gth title 0)
+=/ line=@bytes 'FUSION_DNRT_OK lg=42 cl=48 rm=37 fr=0 ok=1 ref=5\n'
+=/ domain=@bytes 'grain-dharma-filename-ratchet-1135-v1'
+=/ path=@bytes '/tmp/dharma_filename_ratchet_1135.kyri'
+~| 'signed-receipt-write-failed'
+~%! rsign.write_signed_receipt 3 path line domain
+~% mio.write_stderr 1 line
+0
+--

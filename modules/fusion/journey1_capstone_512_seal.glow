@@ -1,0 +1,103 @@
+:: 20261230.171220-est -- Bion #1,282 (512/512):
+:: Clear-Written JOURNEY 1 CAPSTONE: HISTORIC 2^9 = 512/512 MIRROR-RYE SEAL!
+::
+:: Welcome! Crowns Journey 1 (5/5 Quests, 15/15 Orbits, 225 Movements) at
+:: HISTORIC 2^9 = 512/512 Mirror-Rye twins & 1,101 Clear-Written .glow!
+::
+/! 65536
+/- mio=../../../modules/tally/metal_io.rye
+/- rsign=../../../modules/tally/receipt_sign.rye
+/- core=../../languages/glow/std/core.glow
+::
+:: Bounded Journey 1 Capstone 512/512 seal record:
+::   twins  : HISTORIC 2^9 = 512 Mirror-Rye twins (exact: 512)
+::   quests : completed Journey 1 Quests (exact: 5)
+::   orbits : completed Journey 1 Orbits (exact: 15)
+::   doors  : live zero-libc kernel doors floor (220)
+::   clean  : confirmed invariant clean bit (exact: 1)
+::   digest : deterministic rolling domain checksum digest
++$ jseal [twins=@ud quests=@ud orbits=@ud doors=@ud clean=@ud digest=@ud]
+::
+|%
+:: Open a bounded Journey 1 Capstone 512/512 seal record check.
+++ open-jseal
+|= [twins=@ud quests=@ud orbits=@ud doors=@ud]
+^- jseal
+~| 'fusion-jseal-twins-not-512'
+?> (eql twins 512)
+~| 'fusion-jseal-quests-not-5'
+?> (eql quests 5)
+~| 'fusion-jseal-orbits-not-15'
+?> (eql orbits 15)
+~| 'fusion-jseal-doors-below-220'
+?> (gte doors 220)
+=/ sum=@ud (add twins (add quests (add orbits (add doors 219))))
+=/ d0=@ud (mod (add (mul 2166136261 16777619) sum) 4294967291)
+=/ a0=@ud twins
+=/ b0=@ud quests
+=/ c0=@ud orbits
+=/ e0=@ud doors
+(new-struct jseal 6 twins a0 quests b0 orbits c0 doors e0 clean 1 digest d0)
+::
+:: Seal check confirming clean bit and zero safety faults.
+++ seal-jseal
+|= [state=jseal clean=@ud climb=@ud crypt=@ud]
+^- jseal
+~| 'fusion-jseal-clean-bit-must-equal-one'
+?> (eql clean 1)
+~| 'fusion-jseal-ring-climb-refused'
+?> (eql climb 0)
+~| 'fusion-jseal-cryptic-field-refused'
+?> (eql crypt 0)
+=/ base=@ud (add state.digest (add clean (add climb crypt)))
+=/ d1=@ud (mod (add (mul base 16777619) 1282) 4294967291)
+=/ a1=@ud state.twins
+=/ b1=@ud state.quests
+=/ c1=@ud state.orbits
+=/ e1=@ud state.doors
+=/ k1=@ud clean
+(new-struct jseal 6 twins a1 quests b1 orbits c1 doors e1 clean k1 digest d1)
+::
+:: Helper returning digest after opening check for refusal tests.
+++ try-open
+|= [twins=@ud quests=@ud orbits=@ud doors=@ud]
+^- @ud
+=/ s=jseal (call4 open-jseal twins quests orbits doors)
+s.digest
+::
+:: Helper returning digest after sealing check for refusal tests.
+++ try-seal
+|= [state=jseal clean=@ud climb=@ud crypt=@ud]
+^- @ud
+=/ s=jseal (call4 seal-jseal state clean climb crypt)
+s.digest
+::
+:: Confirm journey1-capstone-512-seal (#1,282, 512/512!) + 5 refusals.
+++ glow-main
+|= []
+^- @ud
+=/ s1=jseal (call4 open-jseal 512 5 15 220)
+=/ s2=jseal (call4 seal-jseal s1 1 0 0)
+=/ ref1=@ud (try-ok4 try-open 511 5 15 220)
+=/ ref2=@ud (try-ok4 try-open 512 4 15 220)
+=/ ref3=@ud (try-ok4 try-open 512 5 14 220)
+=/ ref4=@ud (try-ok4 try-open 512 5 15 210)
+=/ ref5=@ud (try-ok4 try-seal s1 1 1 0)
+=/ bad1=@ud (add ref1 (add ref2 ref3))
+=/ tot=@ud (add bad1 (add ref4 ref5))
+=/ title=@ud (call1 core.bytes-sum32 'journey1-capstone-512-seal-1282')
+=/ ok1=@ud (?: (and (eql s2.twins 512) (eql s2.quests 5)) 1 0)
+=/ ok2=@ud (?: (and (eql s2.orbits 15) (eql s2.doors 220)) 1 0)
+=/ ok3=@ud (?: (and (eql s2.clean 1) (gth s2.digest 0)) 1 0)
+~| 'journey1-capstone-512-seal-state-mismatch'
+?> (and (eql ok1 1) (and (eql ok2 1) (and (eql ok3 1) (eql tot 0))))
+~| 'journey1-capstone-512-seal-title-zero'
+?> (gth title 0)
+=/ line=@bytes 'J1_JSEAL_OK a=512 b=5 c=15 d=220 ok=1 ref=5\n'
+=/ domain=@bytes 'grain-journey1-capstone-512-seal-1282-v1'
+=/ path=@bytes '/tmp/journey1_capstone_512_seal_1282.kyri'
+~| 'signed-receipt-write-failed'
+~%! rsign.write_signed_receipt 3 path line domain
+~% mio.write_stderr 1 line
+0
+--

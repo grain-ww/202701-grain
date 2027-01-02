@@ -1,0 +1,103 @@
+:: 20261230.170521-est -- Bion #1,254 (486/486):
+:: Clear-Written Resonance Three-Zone Lock-Free 48 kHz DSP Graph.
+::
+:: Welcome! Routes deterministic fixed-point audio nodes across Resonance's
+:: three-zone DAW graph with zero mutex locks or heap allocs!
+::
+/! 65536
+/- mio=../../../modules/tally/metal_io.rye
+/- rsign=../../../modules/tally/receipt_sign.rye
+/- core=../../languages/glow/std/core.glow
+::
+:: Bounded Resonance lock-free DSP graph record:
+::   ratehz : studio sample rate in Hz (exact: 48000)
+::   nodes  : bounded active DSP graph nodes (1..256)
+::   zones  : Resonance creative studio zones (exact: 3)
+::   locks  : blocking mutexes inside audio callback (exact: 0)
+::   clean  : confirmed invariant clean bit (exact: 1)
+::   digest : deterministic rolling domain checksum digest
++$ dspag [ratehz=@ud nodes=@ud zones=@ud locks=@ud clean=@ud digest=@ud]
+::
+|%
+:: Open a bounded Resonance lock-free DSP graph record check.
+++ open-dspag
+|= [ratehz=@ud nodes=@ud zones=@ud locks=@ud]
+^- dspag
+~| 'resonance-dspag-ratehz-not-48000'
+?> (eql ratehz 48000)
+~| 'resonance-dspag-nodes-bounds'
+?> (and (gte nodes 1) (lte nodes 256))
+~| 'resonance-dspag-zones-not-3'
+?> (eql zones 3)
+~| 'resonance-dspag-mutex-in-audio-refused'
+?> (eql locks 0)
+=/ sum=@ud (add ratehz (add nodes (add zones (add locks 181))))
+=/ d0=@ud (mod (add (mul 2166136261 16777619) sum) 4294967291)
+=/ a0=@ud ratehz
+=/ b0=@ud nodes
+=/ c0=@ud zones
+=/ e0=@ud locks
+(new-struct dspag 6 ratehz a0 nodes b0 zones c0 locks e0 clean 1 digest d0)
+::
+:: Seal check confirming clean bit and zero safety faults.
+++ seal-dspag
+|= [state=dspag clean=@ud xrunf=@ud heapl=@ud]
+^- dspag
+~| 'resonance-dspag-clean-bit-must-equal-one'
+?> (eql clean 1)
+~| 'resonance-dspag-audio-xrun-refused'
+?> (eql xrunf 0)
+~| 'resonance-dspag-audio-heap-refused'
+?> (eql heapl 0)
+=/ base=@ud (add state.digest (add clean (add xrunf heapl)))
+=/ d1=@ud (mod (add (mul base 16777619) 1254) 4294967291)
+=/ a1=@ud state.ratehz
+=/ b1=@ud state.nodes
+=/ c1=@ud state.zones
+=/ e1=@ud state.locks
+=/ k1=@ud clean
+(new-struct dspag 6 ratehz a1 nodes b1 zones c1 locks e1 clean k1 digest d1)
+::
+:: Helper returning digest after opening check for refusal tests.
+++ try-open
+|= [ratehz=@ud nodes=@ud zones=@ud locks=@ud]
+^- @ud
+=/ s=dspag (call4 open-dspag ratehz nodes zones locks)
+s.digest
+::
+:: Helper returning digest after sealing check for refusal tests.
+++ try-seal
+|= [state=dspag clean=@ud xrunf=@ud heapl=@ud]
+^- @ud
+=/ s=dspag (call4 seal-dspag state clean xrunf heapl)
+s.digest
+::
+:: Confirm resonance-lockfree-dsp-graph (#1,254, 486/486!) + 5 refusals.
+++ glow-main
+|= []
+^- @ud
+=/ s1=dspag (call4 open-dspag 48000 32 3 0)
+=/ s2=dspag (call4 seal-dspag s1 1 0 0)
+=/ ref1=@ud (try-ok4 try-open 44100 32 3 0)
+=/ ref2=@ud (try-ok4 try-open 48000 0 3 0)
+=/ ref3=@ud (try-ok4 try-open 48000 32 1 0)
+=/ ref4=@ud (try-ok4 try-open 48000 32 3 1)
+=/ ref5=@ud (try-ok4 try-seal s1 1 1 0)
+=/ bad1=@ud (add ref1 (add ref2 ref3))
+=/ tot=@ud (add bad1 (add ref4 ref5))
+=/ title=@ud (call1 core.bytes-sum32 'resonance-lockfree-dsp-graph-1254')
+=/ ok1=@ud (?: (and (eql s2.ratehz 48000) (eql s2.nodes 32)) 1 0)
+=/ ok2=@ud (?: (and (eql s2.zones 3) (eql s2.locks 0)) 1 0)
+=/ ok3=@ud (?: (and (eql s2.clean 1) (gth s2.digest 0)) 1 0)
+~| 'resonance-lockfree-dsp-graph-state-mismatch'
+?> (and (eql ok1 1) (and (eql ok2 1) (and (eql ok3 1) (eql tot 0))))
+~| 'resonance-lockfree-dsp-graph-title-zero'
+?> (gth title 0)
+=/ line=@bytes 'RESO_DSPAG_OK a=48000 b=32 c=3 d=0 ok=1 ref=5\n'
+=/ domain=@bytes 'grain-resonance-lockfree-dsp-graph-1254-v1'
+=/ path=@bytes '/tmp/resonance_lockfree_dsp_graph_1254.kyri'
+~| 'signed-receipt-write-failed'
+~%! rsign.write_signed_receipt 3 path line domain
+~% mio.write_stderr 1 line
+0
+--

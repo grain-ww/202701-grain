@@ -1,0 +1,103 @@
+:: 20261230.164618-est -- Bion #1,237 (471/471):
+:: Clear-Written Linengrow Biocyclic Vegan Closed-Loop Commons Ledger.
+::
+:: Welcome! Models closed-loop veganic soil fertility and public-benefit
+:: surplus reinvestment (Aparigraha & Seva) across 375 stewards!
+::
+/! 65536
+/- mio=../../../modules/tally/metal_io.rye
+/- rsign=../../../modules/tally/receipt_sign.rye
+/- core=../../languages/glow/std/core.glow
+::
+:: Bounded Linengrow biocyclic commons record:
+::   acres  : stewarded biocyclic commons plots (1..375)
+::   retur  : closed-loop fertility return pct (100..200)
+::   share  : public-benefit surplus pct (10..100)
+::   extra  : extractive rent-seeking fees allowed (exact: 0)
+::   clean  : confirmed invariant clean bit (exact: 1)
+::   digest : deterministic rolling domain checksum digest
++$ line [acres=@ud retur=@ud share=@ud extra=@ud clean=@ud digest=@ud]
+::
+|%
+:: Open a bounded Linengrow biocyclic commons record check.
+++ open-line
+|= [acres=@ud retur=@ud share=@ud extra=@ud]
+^- line
+~| 'market-line-acres-bounds'
+?> (and (gte acres 1) (lte acres 375))
+~| 'market-line-return-below-100'
+?> (and (gte retur 100) (lte retur 200))
+~| 'market-line-share-bounds'
+?> (and (gte share 10) (lte share 100))
+~| 'market-line-rent-extract-refused'
+?> (eql extra 0)
+=/ sum=@ud (add acres (add retur (add share (add extra 154))))
+=/ d0=@ud (mod (add (mul 2166136261 16777619) sum) 4294967291)
+=/ a0=@ud acres
+=/ b0=@ud retur
+=/ c0=@ud share
+=/ e0=@ud extra
+(new-struct line 6 acres a0 retur b0 share c0 extra e0 clean 1 digest d0)
+::
+:: Seal check confirming clean bit and zero safety faults.
+++ seal-line
+|= [state=line clean=@ud depl=@ud priva=@ud]
+^- line
+~| 'market-line-clean-bit-must-equal-one'
+?> (eql clean 1)
+~| 'market-line-soil-deplete-refused'
+?> (eql depl 0)
+~| 'market-line-commons-encl-refused'
+?> (eql priva 0)
+=/ base=@ud (add state.digest (add clean (add depl priva)))
+=/ d1=@ud (mod (add (mul base 16777619) 1237) 4294967291)
+=/ a1=@ud state.acres
+=/ b1=@ud state.retur
+=/ c1=@ud state.share
+=/ e1=@ud state.extra
+=/ k1=@ud clean
+(new-struct line 6 acres a1 retur b1 share c1 extra e1 clean k1 digest d1)
+::
+:: Helper returning digest after opening check for refusal tests.
+++ try-open
+|= [acres=@ud retur=@ud share=@ud extra=@ud]
+^- @ud
+=/ s=line (call4 open-line acres retur share extra)
+s.digest
+::
+:: Helper returning digest after sealing check for refusal tests.
+++ try-seal
+|= [state=line clean=@ud depl=@ud priva=@ud]
+^- @ud
+=/ s=line (call4 seal-line state clean depl priva)
+s.digest
+::
+:: Confirm linengrow-biocyclic-commons (#1,237, 471/471!) + 5 refusals.
+++ glow-main
+|= []
+^- @ud
+=/ s1=line (call4 open-line 75 120 50 0)
+=/ s2=line (call4 seal-line s1 1 0 0)
+=/ ref1=@ud (try-ok4 try-open 0 120 50 0)
+=/ ref2=@ud (try-ok4 try-open 75 80 50 0)
+=/ ref3=@ud (try-ok4 try-open 75 120 0 0)
+=/ ref4=@ud (try-ok4 try-open 75 120 50 1)
+=/ ref5=@ud (try-ok4 try-seal s1 1 1 0)
+=/ bad1=@ud (add ref1 (add ref2 ref3))
+=/ tot=@ud (add bad1 (add ref4 ref5))
+=/ title=@ud (call1 core.bytes-sum32 'linengrow-biocyclic-commons-1237')
+=/ ok1=@ud (?: (and (eql s2.acres 75) (eql s2.retur 120)) 1 0)
+=/ ok2=@ud (?: (and (eql s2.share 50) (eql s2.extra 0)) 1 0)
+=/ ok3=@ud (?: (and (eql s2.clean 1) (gth s2.digest 0)) 1 0)
+~| 'linengrow-biocyclic-commons-state-mismatch'
+?> (and (eql ok1 1) (and (eql ok2 1) (and (eql ok3 1) (eql tot 0))))
+~| 'linengrow-biocyclic-commons-title-zero'
+?> (gth title 0)
+=/ line=@bytes 'MKT_LINE_OK a=75 b=120 c=50 d=0 ok=1 ref=5\n'
+=/ domain=@bytes 'grain-linengrow-biocyclic-commons-1237-v1'
+=/ path=@bytes '/tmp/linengrow_biocyclic_commons_1237.kyri'
+~| 'signed-receipt-write-failed'
+~%! rsign.write_signed_receipt 3 path line domain
+~% mio.write_stderr 1 line
+0
+--

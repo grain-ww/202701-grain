@@ -1,0 +1,27 @@
+# 20261230.204054-est -- Witness for Bion #1,318 (544/544):
+# Native Zero-Python verification of modules/comlink/rc_loopback_port_forward.glow.
+
+let cli = "./tools/.build/grain-ww"
+let rye = "./languages/rye/bin/rye"
+let src = "modules/comlink/rc_loopback_port_forward.glow"
+let mir = "modules/comlink/rye/rc_loopback_port_forward.rye"
+let pen = "tools/.build/rc_loopback_port_forward_1318_pen"
+let bin = pen + "/rc_loopback_port_forward"
+let rcp = "/tmp/rc_loopback_port_forward_1318.kyri"
+
+assert (run [cli "tidyup" "check" src]).ok else "tidyup failed"
+assert (run [cli "glow" "lower" src "--check"]).ok else "mirror parity failed"
+let mk = "rm -rf " + pen + " " + rcp + " && mkdir -p " + pen
+assert (run ["sh" "-c" mk]).ok else "mk"
+let b = run [rye "build" mir ("-femit-bin=" + bin)]
+assert b.ok else ("build failed: " + b.err + b.out)
+let r = run [bin]
+assert r.ok else ("run failed: " + r.err + r.out)
+let out = r.out + r.err
+let want = "RC_LOOPBACK_FWD_1318_OK"
+assert (out contains want) else ("bad out: " + out)
+let chk = "test -s " + rcp + " && grep -q 'sig ' " + rcp
+assert (run ["sh" "-c" chk]).ok else "missing signed receipt"
+assert (run ["rm" "-f" rcp]).ok else "rm receipt"
+let msg = "GREEN: rc_loopback_port_forward -- #1,318 (544/544!) OK!"
+say msg

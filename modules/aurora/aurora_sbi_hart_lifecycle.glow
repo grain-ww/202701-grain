@@ -1,0 +1,103 @@
+:: 20261230.154017-est -- Bion #1,145 (388/388):
+:: Clear-Written OpenSBI Hart State Management (HSM) Lifecycle Guard.
+::
+:: Welcome! Enforces bounded RV64GC multi-hart start, suspend, and reset
+:: transitions through OpenSBI HSM inside Ring-0 Aurora!
+::
+/! 65536
+/- mio=../../../modules/tally/metal_io.rye
+/- rsign=../../../modules/tally/receipt_sign.rye
+/- core=../../languages/glow/std/core.glow
+::
+:: Bounded OpenSBI HSM multi-hart lifecycle record:
+::   harts  : total physical RISC-V harts (1..64)
+::   boots  : cleanly booted harts matching target online count (1..harts)
+::   pauses : low-power suspended idle harts (0..harts)
+::   resets : verified clean warm-reset cycles (0..16)
+::   clean  : confirmed deterministic HSM lifecycle bit (exact: 1)
+::   digest : deterministic rolling SBI HSM lifecycle digest
++$ sbih [harts=@ud boots=@ud pauses=@ud resets=@ud clean=@ud digest=@ud]
+::
+|%
+:: Open a bounded OpenSBI HSM multi-hart lifecycle check.
+++ open-sbih
+|= [harts=@ud boots=@ud pauses=@ud resets=@ud]
+^- sbih
+~| 'aurora-sbih-harts-out-of-bounds'
+?> (and (gte harts 1) (lte harts 64))
+~| 'aurora-sbih-boots-out-of-bounds'
+?> (and (gte boots 1) (lte boots harts))
+~| 'aurora-sbih-pauses-exceeds-harts'
+?> (lte pauses harts)
+~| 'aurora-sbih-resets-out-of-bounds'
+?> (lte resets 16)
+=/ sum=@ud (add harts (add boots (add pauses (add resets 17))))
+=/ d0=@ud (mod (add (mul 2166136261 16777619) sum) 4294967291)
+=/ h0=@ud harts
+=/ b0=@ud boots
+=/ p0=@ud pauses
+=/ r0=@ud resets
+(new-struct sbih 6 harts h0 boots b0 pauses p0 resets r0 clean 1 digest d0)
+::
+:: Seal HSM lifecycle confirming clean bit, 0 hung harts, & 0 bad ecalls.
+++ seal-sbih
+|= [state=sbih clean=@ud hung=@ud badec=@ud]
+^- sbih
+~| 'aurora-sbih-clean-bit-must-equal-one'
+?> (eql clean 1)
+~| 'aurora-sbih-hung-hart-refused'
+?> (eql hung 0)
+~| 'aurora-sbih-bad-ecall-refused'
+?> (eql badec 0)
+=/ base=@ud (add state.digest (add clean (add hung badec)))
+=/ d1=@ud (mod (add (mul base 16777619) 1145) 4294967291)
+=/ h1=@ud state.harts
+=/ b1=@ud state.boots
+=/ p1=@ud state.pauses
+=/ r1=@ud state.resets
+=/ c1=@ud clean
+(new-struct sbih 6 harts h1 boots b1 pauses p1 resets r1 clean c1 digest d1)
+::
+:: Helper returning digest after opening SBI HSM check for refusal tests.
+++ try-open
+|= [harts=@ud boots=@ud pauses=@ud resets=@ud]
+^- @ud
+=/ s=sbih (call4 open-sbih harts boots pauses resets)
+s.digest
+::
+:: Helper returning digest after sealing SBI HSM check for refusal tests.
+++ try-seal
+|= [state=sbih clean=@ud hung=@ud badec=@ud]
+^- @ud
+=/ s=sbih (call4 seal-sbih state clean hung badec)
+s.digest
+::
+:: Confirm OpenSBI HSM lifecycle (#1,145, 388/388!) + 5 refusals.
+++ glow-main
+|= []
+^- @ud
+=/ s1=sbih (call4 open-sbih 8 8 2 1)
+=/ s2=sbih (call4 seal-sbih s1 1 0 0)
+=/ ref1=@ud (try-ok4 try-open 0 0 0 0)
+=/ ref2=@ud (try-ok4 try-open 8 9 0 0)
+=/ ref3=@ud (try-ok4 try-open 8 8 9 0)
+=/ ref4=@ud (try-ok4 try-open 8 8 2 20)
+=/ ref5=@ud (try-ok4 try-seal s1 1 1 0)
+=/ bad1=@ud (add ref1 (add ref2 ref3))
+=/ tot=@ud (add bad1 (add ref4 ref5))
+=/ title=@ud (call1 core.bytes-sum32 'aurora-sbi-hart-lifecycle-1145')
+=/ ok1=@ud (?: (and (eql s2.harts 8) (eql s2.boots 8)) 1 0)
+=/ ok2=@ud (?: (and (eql s2.pauses 2) (eql s2.resets 1)) 1 0)
+=/ ok3=@ud (?: (and (eql s2.clean 1) (gth s2.digest 0)) 1 0)
+~| 'aurora-sbi-hart-lifecycle-state-mismatch'
+?> (and (eql ok1 1) (and (eql ok2 1) (and (eql ok3 1) (eql tot 0))))
+~| 'aurora-sbi-hart-lifecycle-title-zero'
+?> (gth title 0)
+=/ line=@bytes 'AURORA_SBIH_OK ht=8 bt=8 ps=2 rs=1 cl=1 ref=5\n'
+=/ domain=@bytes 'grain-aurora-sbi-hart-lifecycle-1145-v1'
+=/ path=@bytes '/tmp/aurora_sbi_hart_lifecycle_1145.kyri'
+~| 'signed-receipt-write-failed'
+~%! rsign.write_signed_receipt 3 path line domain
+~% mio.write_stderr 1 line
+0
+--

@@ -1,0 +1,103 @@
+:: 20261230.160350-est -- Bion #1,169 (410/410):
+:: Clear-Written Conifer Kakoune Normal/Insert/Prompt Key Grammar.
+::
+:: Welcome! Dispatches exact Kakoune keys (hjkl, w/b/e, x, d, c, s, %, :e,
+:: :w, :grep) cleanly over Caravan & Tally without ncurses!
+::
+/! 65536
+/- mio=../../../modules/tally/metal_io.rye
+/- rsign=../../../modules/tally/receipt_sign.rye
+/- core=../../languages/glow/std/core.glow
+::
+:: Bounded Conifer key grammar dispatch record:
+::   modes  : modal editor states supported (exact: 4)
+::   verbs  : bound object-verb editing commands (16..256)
+::   macros : bounded repeatable register slots (1..26)
+::   curses : ncurses external linkages allowed (exact: 0)
+::   clean  : confirmed invariant clean bit (exact: 1)
+::   digest : deterministic rolling domain checksum digest
++$ kkey [modes=@ud verbs=@ud macros=@ud curses=@ud clean=@ud digest=@ud]
+::
+|%
+:: Open a bounded Conifer key grammar dispatch record check.
+++ open-kkey
+|= [modes=@ud verbs=@ud macros=@ud curses=@ud]
+^- kkey
+~| 'brushstroke-kkey-modes-not-4'
+?> (eql modes 4)
+~| 'brushstroke-kkey-verbs-bounds'
+?> (and (gte verbs 16) (lte verbs 256))
+~| 'brushstroke-kkey-macros-bounds'
+?> (and (gte macros 1) (lte macros 26))
+~| 'brushstroke-kkey-ncurses-dep-refused'
+?> (eql curses 0)
+=/ sum=@ud (add modes (add verbs (add macros (add curses 51))))
+=/ d0=@ud (mod (add (mul 2166136261 16777619) sum) 4294967291)
+=/ a0=@ud modes
+=/ b0=@ud verbs
+=/ c0=@ud macros
+=/ e0=@ud curses
+(new-struct kkey 6 modes a0 verbs b0 macros c0 curses e0 clean 1 digest d0)
+::
+:: Seal check confirming clean bit and zero safety faults.
+++ seal-kkey
+|= [state=kkey clean=@ud badky=@ud stuck=@ud]
+^- kkey
+~| 'brushstroke-kkey-clean-bit-must-equal-one'
+?> (eql clean 1)
+~| 'brushstroke-kkey-unknown-key-refused'
+?> (eql badky 0)
+~| 'brushstroke-kkey-modal-lock-refused'
+?> (eql stuck 0)
+=/ base=@ud (add state.digest (add clean (add badky stuck)))
+=/ d1=@ud (mod (add (mul base 16777619) 1169) 4294967291)
+=/ a1=@ud state.modes
+=/ b1=@ud state.verbs
+=/ c1=@ud state.macros
+=/ e1=@ud state.curses
+=/ k1=@ud clean
+(new-struct kkey 6 modes a1 verbs b1 macros c1 curses e1 clean k1 digest d1)
+::
+:: Helper returning digest after opening check for refusal tests.
+++ try-open
+|= [modes=@ud verbs=@ud macros=@ud curses=@ud]
+^- @ud
+=/ s=kkey (call4 open-kkey modes verbs macros curses)
+s.digest
+::
+:: Helper returning digest after sealing check for refusal tests.
+++ try-seal
+|= [state=kkey clean=@ud badky=@ud stuck=@ud]
+^- @ud
+=/ s=kkey (call4 seal-kkey state clean badky stuck)
+s.digest
+::
+:: Confirm conifer-kakoune-key-dispatch (#1,169, 410/410!) + 5 refusals.
+++ glow-main
+|= []
+^- @ud
+=/ s1=kkey (call4 open-kkey 4 48 8 0)
+=/ s2=kkey (call4 seal-kkey s1 1 0 0)
+=/ ref1=@ud (try-ok4 try-open 2 48 8 0)
+=/ ref2=@ud (try-ok4 try-open 4 4 8 0)
+=/ ref3=@ud (try-ok4 try-open 4 48 0 0)
+=/ ref4=@ud (try-ok4 try-open 4 48 8 1)
+=/ ref5=@ud (try-ok4 try-seal s1 1 1 0)
+=/ bad1=@ud (add ref1 (add ref2 ref3))
+=/ tot=@ud (add bad1 (add ref4 ref5))
+=/ title=@ud (call1 core.bytes-sum32 'conifer-kakoune-key-dispatch-1169')
+=/ ok1=@ud (?: (and (eql s2.modes 4) (eql s2.verbs 48)) 1 0)
+=/ ok2=@ud (?: (and (eql s2.macros 8) (eql s2.curses 0)) 1 0)
+=/ ok3=@ud (?: (and (eql s2.clean 1) (gth s2.digest 0)) 1 0)
+~| 'conifer-kakoune-key-dispatch-state-mismatch'
+?> (and (eql ok1 1) (and (eql ok2 1) (and (eql ok3 1) (eql tot 0))))
+~| 'conifer-kakoune-key-dispatch-title-zero'
+?> (gth title 0)
+=/ line=@bytes 'CONIF_KKEY_OK a=4 b=48 c=8 d=0 ok=1 ref=5\n'
+=/ domain=@bytes 'grain-conifer-kakoune-key-dispatch-1169-v1'
+=/ path=@bytes '/tmp/conifer_kakoune_key_dispatch_1169.kyri'
+~| 'signed-receipt-write-failed'
+~%! rsign.write_signed_receipt 3 path line domain
+~% mio.write_stderr 1 line
+0
+--

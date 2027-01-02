@@ -1,0 +1,27 @@
+{# context/templates/DOCS_GEODE_EXPERIMENT_README.ww_template.husk | public starter for private docs-geode-experiment/ #}# `docs-geode-experiment/` -- Private Field Lab & Experimental Tutorials
+
+**Language:** EN
+**Voice:** Teacher Reya / Kyri (Gauge + Radiant)
+**Status:** Personal / Withheld from `ww` (`template-manifest.kyri`)
+**Myofascia Home:** [Tree Root](../README.md) ->
+[Public Operator Geode](../docs-geode/README.md) ->
+[MAP](../MAP.md)
+
+---
+
+## 1. Purpose of This Private Room
+
+`docs-geode-experiment/` is your personal field notebook for hands-on hardware,
+emulator, and remote-pier tutorials that reference real local hostnames,
+`.grain-ww/comlink/rc/config.brix` snippets, Android Studio Carry Tablet
+Emulator sessions, and live debugging traces kept strictly out of the public
+`ww` seed.
+
+Once an experimental tutorial runs cleanly end to end on real hardware,
+distill a depersonalized, public-safe edition into [`../docs-geode/tutorials/`](../docs-geode/tutorials/000-index.md)
+following the [Silo Technique](../context/SILO_TECHNIQUE.md).
+
+---
+
+*May every experiment stay grounded on metal, keep personal coordinates safely
+home, and ripen into clear public guides for every newcomer.*

@@ -1,0 +1,27 @@
+# 20261230.154635-est -- Witness for Bion #1,160 (402/402):
+# Clear-Written Glow Native RV64GC ELF64 Static Linker & 1,160 Bions!
+
+let cli = "./tools/.build/grain-ww"
+let rye = "./languages/rye/bin/rye"
+let src = "modules/fusion/glow_rv64_elf_linker.glow"
+let mir = "modules/fusion/rye/glow_rv64_elf_linker.rye"
+let pen = "tools/.build/glow_rv64_elf_linker_1160_pen"
+let bin = pen + "/glow_rv64_elf_linker"
+let rcp = "/tmp/glow_rv64_elf_linker_1160.kyri"
+
+assert (run [cli "tidyup" "check" src]).ok else "tidyup failed"
+assert (run [cli "glow" "lower" src "--check"]).ok else "mirror parity failed"
+let mk = "rm -rf " + pen + " " + rcp + " && mkdir -p " + pen
+assert (run ["sh" "-c" mk]).ok else "mk"
+let b = run [rye "build" mir ("-femit-bin=" + bin)]
+assert b.ok else ("build failed: " + b.err + b.out)
+let r = run [bin]
+assert r.ok else ("run failed: " + r.err + r.out)
+let out = r.out + r.err
+let want = "GLOW_ELFK_OK a=243 b=2 c=64 d=0 ok=1 ref=5"
+assert (out contains want) else ("bad out: " + out)
+let chk = "test -s " + rcp + " && grep -q 'sig ' " + rcp
+assert (run ["sh" "-c" chk]).ok else "missing signed receipt"
+assert (run ["rm" "-f" rcp]).ok else "rm receipt"
+let msg = "GREEN: glow_rv64_elf_linker -- #1,160 (402/402!) OK!"
+say msg

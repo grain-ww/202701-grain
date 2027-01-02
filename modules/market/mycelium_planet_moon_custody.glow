@@ -1,0 +1,103 @@
+:: 20261230.164607-est -- Bion #1,235 (469/469):
+:: Clear-Written Mycelium Planet -> Moon -> Satellite Device Custody.
+::
+:: Welcome! Delegates bounded session keys from citizen Planets to Carry
+:: Moons and Flare Satellites with instant revocable rotation!
+::
+/! 65536
+/- mio=../../../modules/tally/metal_io.rye
+/- rsign=../../../modules/tally/receipt_sign.rye
+/- core=../../languages/glow/std/core.glow
+::
+:: Bounded Mycelium Planet->Moon custody record:
+::   plans  : citizen sovereign Planets (1..125)
+::   moons  : delegated Carry/Mobile Moons per Planet (1..8)
+::   sats   : ephemeral Flare Satellite agents (1..16)
+::   escal  : Moon->Planet key escalations allowed (exact: 0)
+::   clean  : confirmed invariant clean bit (exact: 1)
+::   digest : deterministic rolling domain checksum digest
++$ pmon [plans=@ud moons=@ud sats=@ud escal=@ud clean=@ud digest=@ud]
+::
+|%
+:: Open a bounded Mycelium Planet->Moon custody record check.
+++ open-pmon
+|= [plans=@ud moons=@ud sats=@ud escal=@ud]
+^- pmon
+~| 'market-pmon-plans-bounds'
+?> (and (gte plans 1) (lte plans 125))
+~| 'market-pmon-moons-bounds'
+?> (and (gte moons 1) (lte moons 8))
+~| 'market-pmon-sats-bounds'
+?> (and (gte sats 1) (lte sats 16))
+~| 'market-pmon-key-escal-refused'
+?> (eql escal 0)
+=/ sum=@ud (add plans (add moons (add sats (add escal 152))))
+=/ d0=@ud (mod (add (mul 2166136261 16777619) sum) 4294967291)
+=/ a0=@ud plans
+=/ b0=@ud moons
+=/ c0=@ud sats
+=/ e0=@ud escal
+(new-struct pmon 6 plans a0 moons b0 sats c0 escal e0 clean 1 digest d0)
+::
+:: Seal check confirming clean bit and zero safety faults.
+++ seal-pmon
+|= [state=pmon clean=@ud revok=@ud leaks=@ud]
+^- pmon
+~| 'market-pmon-clean-bit-must-equal-one'
+?> (eql clean 1)
+~| 'market-pmon-revoked-moon-refused'
+?> (eql revok 0)
+~| 'market-pmon-root-key-leak-refused'
+?> (eql leaks 0)
+=/ base=@ud (add state.digest (add clean (add revok leaks)))
+=/ d1=@ud (mod (add (mul base 16777619) 1235) 4294967291)
+=/ a1=@ud state.plans
+=/ b1=@ud state.moons
+=/ c1=@ud state.sats
+=/ e1=@ud state.escal
+=/ k1=@ud clean
+(new-struct pmon 6 plans a1 moons b1 sats c1 escal e1 clean k1 digest d1)
+::
+:: Helper returning digest after opening check for refusal tests.
+++ try-open
+|= [plans=@ud moons=@ud sats=@ud escal=@ud]
+^- @ud
+=/ s=pmon (call4 open-pmon plans moons sats escal)
+s.digest
+::
+:: Helper returning digest after sealing check for refusal tests.
+++ try-seal
+|= [state=pmon clean=@ud revok=@ud leaks=@ud]
+^- @ud
+=/ s=pmon (call4 seal-pmon state clean revok leaks)
+s.digest
+::
+:: Confirm mycelium-planet-moon-custody (#1,235, 469/469!) + 5 refusals.
+++ glow-main
+|= []
+^- @ud
+=/ s1=pmon (call4 open-pmon 125 4 4 0)
+=/ s2=pmon (call4 seal-pmon s1 1 0 0)
+=/ ref1=@ud (try-ok4 try-open 0 4 4 0)
+=/ ref2=@ud (try-ok4 try-open 125 0 4 0)
+=/ ref3=@ud (try-ok4 try-open 125 4 0 0)
+=/ ref4=@ud (try-ok4 try-open 125 4 4 1)
+=/ ref5=@ud (try-ok4 try-seal s1 1 1 0)
+=/ bad1=@ud (add ref1 (add ref2 ref3))
+=/ tot=@ud (add bad1 (add ref4 ref5))
+=/ title=@ud (call1 core.bytes-sum32 'mycelium-planet-moon-custody-1235')
+=/ ok1=@ud (?: (and (eql s2.plans 125) (eql s2.moons 4)) 1 0)
+=/ ok2=@ud (?: (and (eql s2.sats 4) (eql s2.escal 0)) 1 0)
+=/ ok3=@ud (?: (and (eql s2.clean 1) (gth s2.digest 0)) 1 0)
+~| 'mycelium-planet-moon-custody-state-mismatch'
+?> (and (eql ok1 1) (and (eql ok2 1) (and (eql ok3 1) (eql tot 0))))
+~| 'mycelium-planet-moon-custody-title-zero'
+?> (gth title 0)
+=/ line=@bytes 'MYC_PMON_OK a=125 b=4 c=4 d=0 ok=1 ref=5\n'
+=/ domain=@bytes 'grain-mycelium-planet-moon-custody-1235-v1'
+=/ path=@bytes '/tmp/mycelium_planet_moon_custody_1235.kyri'
+~| 'signed-receipt-write-failed'
+~%! rsign.write_signed_receipt 3 path line domain
+~% mio.write_stderr 1 line
+0
+--

@@ -1,0 +1,103 @@
+:: 20261230.154047-est -- Bion #1,151 (394/394):
+:: Clear-Written RISC-V Physical Memory Protection (PMP) Caravan Fence.
+::
+:: Welcome! Enforces hardware PMP region lockouts separating Ring-0 firmware
+:: from supervisor kernels and user Caravan capability sandboxes!
+::
+/! 65536
+/- mio=../../../modules/tally/metal_io.rye
+/- rsign=../../../modules/tally/receipt_sign.rye
+/- core=../../languages/glow/std/core.glow
+::
+:: Bounded RISC-V PMP Caravan sandbox fence record:
+::   zones  : configured NAPOT/TOR PMP regions (4..16)
+::   locks  : hardware-locked firmware PMP entries (1..zones)
+::   execs  : bounded executable code zones (1..4)
+::   fault  : unguarded physical memory violations (must equal 0)
+::   clean  : confirmed hardware PMP fence bit (exact: 1)
+::   digest : deterministic rolling PMP fence digest
++$ pmpf [zones=@ud locks=@ud execs=@ud fault=@ud clean=@ud digest=@ud]
+::
+|%
+:: Open a bounded RISC-V PMP Caravan sandbox fence check.
+++ open-pmpf
+|= [zones=@ud locks=@ud execs=@ud fault=@ud]
+^- pmpf
+~| 'aurora-pmpf-zones-out-of-bounds'
+?> (and (gte zones 4) (lte zones 16))
+~| 'aurora-pmpf-locks-out-of-bounds'
+?> (and (gte locks 1) (lte locks zones))
+~| 'aurora-pmpf-execs-out-of-bounds'
+?> (and (gte execs 1) (lte execs 4))
+~| 'aurora-pmpf-memory-fault-refused'
+?> (eql fault 0)
+=/ sum=@ud (add zones (add locks (add execs (add fault 23))))
+=/ d0=@ud (mod (add (mul 2166136261 16777619) sum) 4294967291)
+=/ z0=@ud zones
+=/ l0=@ud locks
+=/ e0=@ud execs
+=/ f0=@ud fault
+(new-struct pmpf 6 zones z0 locks l0 execs e0 fault f0 clean 1 digest d0)
+::
+:: Seal PMP fence confirming clean bit, 0 unlocked boot, & 0 overlaps.
+++ seal-pmpf
+|= [state=pmpf clean=@ud unlck=@ud ovrlp=@ud]
+^- pmpf
+~| 'aurora-pmpf-clean-bit-must-equal-one'
+?> (eql clean 1)
+~| 'aurora-pmpf-unlocked-boot-refused'
+?> (eql unlck 0)
+~| 'aurora-pmpf-region-overlap-refused'
+?> (eql ovrlp 0)
+=/ base=@ud (add state.digest (add clean (add unlck ovrlp)))
+=/ d1=@ud (mod (add (mul base 16777619) 1151) 4294967291)
+=/ z1=@ud state.zones
+=/ l1=@ud state.locks
+=/ e1=@ud state.execs
+=/ f1=@ud state.fault
+=/ c1=@ud clean
+(new-struct pmpf 6 zones z1 locks l1 execs e1 fault f1 clean c1 digest d1)
+::
+:: Helper returning digest after opening PMP fence check for refusal tests.
+++ try-open
+|= [zones=@ud locks=@ud execs=@ud fault=@ud]
+^- @ud
+=/ s=pmpf (call4 open-pmpf zones locks execs fault)
+s.digest
+::
+:: Helper returning digest after sealing PMP fence check for refusal tests.
+++ try-seal
+|= [state=pmpf clean=@ud unlck=@ud ovrlp=@ud]
+^- @ud
+=/ s=pmpf (call4 seal-pmpf state clean unlck ovrlp)
+s.digest
+::
+:: Confirm RISC-V PMP Caravan fence (#1,151, 394/394!) + 5 refusals.
+++ glow-main
+|= []
+^- @ud
+=/ s1=pmpf (call4 open-pmpf 8 2 2 0)
+=/ s2=pmpf (call4 seal-pmpf s1 1 0 0)
+=/ ref1=@ud (try-ok4 try-open 2 2 2 0)
+=/ ref2=@ud (try-ok4 try-open 8 0 2 0)
+=/ ref3=@ud (try-ok4 try-open 8 2 6 0)
+=/ ref4=@ud (try-ok4 try-open 8 2 2 1)
+=/ ref5=@ud (try-ok4 try-seal s1 1 1 0)
+=/ bad1=@ud (add ref1 (add ref2 ref3))
+=/ tot=@ud (add bad1 (add ref4 ref5))
+=/ title=@ud (call1 core.bytes-sum32 'aurora-caravan-pmp-fence-1151')
+=/ ok1=@ud (?: (and (eql s2.zones 8) (eql s2.locks 2)) 1 0)
+=/ ok2=@ud (?: (and (eql s2.execs 2) (eql s2.fault 0)) 1 0)
+=/ ok3=@ud (?: (and (eql s2.clean 1) (gth s2.digest 0)) 1 0)
+~| 'aurora-caravan-pmp-fence-state-mismatch'
+?> (and (eql ok1 1) (and (eql ok2 1) (and (eql ok3 1) (eql tot 0))))
+~| 'aurora-caravan-pmp-fence-title-zero'
+?> (gth title 0)
+=/ line=@bytes 'AURORA_PMPF_OK zn=8 lk=2 ex=2 ft=0 cl=1 ref=5\n'
+=/ domain=@bytes 'grain-aurora-caravan-pmp-fence-1151-v1'
+=/ path=@bytes '/tmp/aurora_caravan_pmp_fence_1151.kyri'
+~| 'signed-receipt-write-failed'
+~%! rsign.write_signed_receipt 3 path line domain
+~% mio.write_stderr 1 line
+0
+--

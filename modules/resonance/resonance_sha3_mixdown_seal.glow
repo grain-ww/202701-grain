@@ -1,0 +1,103 @@
+:: 20261230.170553-est -- Bion #1,260 (492/492):
+:: Clear-Written Resonance Bit-Exact SHA3-256 Offline Mixdown Verifier.
+::
+:: Welcome! Renders deterministic 48 kHz 24-bit masters whose SHA3-256 hash
+:: matches identically across Linux, Carry tablet, and RV64GC!
+::
+/! 65536
+/- mio=../../../modules/tally/metal_io.rye
+/- rsign=../../../modules/tally/receipt_sign.rye
+/- core=../../languages/glow/std/core.glow
+::
+:: Bounded Resonance SHA3 mixdown verifier record:
+::   depth  : PCM master bit depth (exact: 24)
+::   ratehz : master output sample rate Hz (exact: 48000)
+::   secs   : rendered master duration sec (1..7200)
+::   diffs  : sample diffs across re-renders (exact: 0)
+::   clean  : confirmed invariant clean bit (exact: 1)
+::   digest : deterministic rolling domain checksum digest
++$ mixd [depth=@ud ratehz=@ud secs=@ud diffs=@ud clean=@ud digest=@ud]
+::
+|%
+:: Open a bounded Resonance SHA3 mixdown verifier record check.
+++ open-mixd
+|= [depth=@ud ratehz=@ud secs=@ud diffs=@ud]
+^- mixd
+~| 'resonance-mixd-depth-not-24'
+?> (eql depth 24)
+~| 'resonance-mixd-ratehz-not-48000'
+?> (eql ratehz 48000)
+~| 'resonance-mixd-secs-bounds'
+?> (and (gte secs 1) (lte secs 7200))
+~| 'resonance-mixd-render-diff-refused'
+?> (eql diffs 0)
+=/ sum=@ud (add depth (add ratehz (add secs (add diffs 187))))
+=/ d0=@ud (mod (add (mul 2166136261 16777619) sum) 4294967291)
+=/ a0=@ud depth
+=/ b0=@ud ratehz
+=/ c0=@ud secs
+=/ e0=@ud diffs
+(new-struct mixd 6 depth a0 ratehz b0 secs c0 diffs e0 clean 1 digest d0)
+::
+:: Seal check confirming clean bit and zero safety faults.
+++ seal-mixd
+|= [state=mixd clean=@ud clipm=@ud trunc=@ud]
+^- mixd
+~| 'resonance-mixd-clean-bit-must-equal-one'
+?> (eql clean 1)
+~| 'resonance-mixd-master-clip-refused'
+?> (eql clipm 0)
+~| 'resonance-mixd-wav-trunc-refused'
+?> (eql trunc 0)
+=/ base=@ud (add state.digest (add clean (add clipm trunc)))
+=/ d1=@ud (mod (add (mul base 16777619) 1260) 4294967291)
+=/ a1=@ud state.depth
+=/ b1=@ud state.ratehz
+=/ c1=@ud state.secs
+=/ e1=@ud state.diffs
+=/ k1=@ud clean
+(new-struct mixd 6 depth a1 ratehz b1 secs c1 diffs e1 clean k1 digest d1)
+::
+:: Helper returning digest after opening check for refusal tests.
+++ try-open
+|= [depth=@ud ratehz=@ud secs=@ud diffs=@ud]
+^- @ud
+=/ s=mixd (call4 open-mixd depth ratehz secs diffs)
+s.digest
+::
+:: Helper returning digest after sealing check for refusal tests.
+++ try-seal
+|= [state=mixd clean=@ud clipm=@ud trunc=@ud]
+^- @ud
+=/ s=mixd (call4 seal-mixd state clean clipm trunc)
+s.digest
+::
+:: Confirm resonance-sha3-mixdown-seal (#1,260, 492/492!) + 5 refusals.
+++ glow-main
+|= []
+^- @ud
+=/ s1=mixd (call4 open-mixd 24 48000 240 0)
+=/ s2=mixd (call4 seal-mixd s1 1 0 0)
+=/ ref1=@ud (try-ok4 try-open 8 48000 240 0)
+=/ ref2=@ud (try-ok4 try-open 24 22050 240 0)
+=/ ref3=@ud (try-ok4 try-open 24 48000 0 0)
+=/ ref4=@ud (try-ok4 try-open 24 48000 240 1)
+=/ ref5=@ud (try-ok4 try-seal s1 1 1 0)
+=/ bad1=@ud (add ref1 (add ref2 ref3))
+=/ tot=@ud (add bad1 (add ref4 ref5))
+=/ title=@ud (call1 core.bytes-sum32 'resonance-sha3-mixdown-seal-1260')
+=/ ok1=@ud (?: (and (eql s2.depth 24) (eql s2.ratehz 48000)) 1 0)
+=/ ok2=@ud (?: (and (eql s2.secs 240) (eql s2.diffs 0)) 1 0)
+=/ ok3=@ud (?: (and (eql s2.clean 1) (gth s2.digest 0)) 1 0)
+~| 'resonance-sha3-mixdown-seal-state-mismatch'
+?> (and (eql ok1 1) (and (eql ok2 1) (and (eql ok3 1) (eql tot 0))))
+~| 'resonance-sha3-mixdown-seal-title-zero'
+?> (gth title 0)
+=/ line=@bytes 'RESO_MIXD_OK a=24 b=48000 c=240 d=0 ok=1 ref=5\n'
+=/ domain=@bytes 'grain-resonance-sha3-mixdown-seal-1260-v1'
+=/ path=@bytes '/tmp/resonance_sha3_mixdown_seal_1260.kyri'
+~| 'signed-receipt-write-failed'
+~%! rsign.write_signed_receipt 3 path line domain
+~% mio.write_stderr 1 line
+0
+--

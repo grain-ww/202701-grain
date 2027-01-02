@@ -1,0 +1,27 @@
+# 20261230.170906-est -- Witness for Bion #1,271 (502/502):
+# Clear-Written First-Hour Stranger Onboarding & `grain-ww first-hour`.
+
+let cli = "./tools/.build/grain-ww"
+let rye = "./languages/rye/bin/rye"
+let src = "modules/tidyup/first_hour_stranger_truth.glow"
+let mir = "modules/tidyup/rye/first_hour_stranger_truth.rye"
+let pen = "tools/.build/first_hour_stranger_truth_1271_pen"
+let bin = pen + "/first_hour_stranger_truth"
+let rcp = "/tmp/first_hour_stranger_truth_1271.kyri"
+
+assert (run [cli "tidyup" "check" src]).ok else "tidyup failed"
+assert (run [cli "glow" "lower" src "--check"]).ok else "mirror parity failed"
+let mk = "rm -rf " + pen + " " + rcp + " && mkdir -p " + pen
+assert (run ["sh" "-c" mk]).ok else "mk"
+let b = run [rye "build" mir ("-femit-bin=" + bin)]
+assert b.ok else ("build failed: " + b.err + b.out)
+let r = run [bin]
+assert r.ok else ("run failed: " + r.err + r.out)
+let out = r.out + r.err
+let want = "TIDY_HOUR_OK a=6 b=25 c=6 d=0 ok=1 ref=5"
+assert (out contains want) else ("bad out: " + out)
+let chk = "test -s " + rcp + " && grep -q 'sig ' " + rcp
+assert (run ["sh" "-c" chk]).ok else "missing signed receipt"
+assert (run ["rm" "-f" rcp]).ok else "rm receipt"
+let msg = "GREEN: first_hour_stranger_truth -- #1,271 (502/502!) OK!"
+say msg

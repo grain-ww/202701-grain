@@ -1,0 +1,24 @@
+# 20261230.171237-est -- Witness for BION #1,283 (Orbit 15 Live Metal Gate):
+# JOURNEY 1 CAPSTONE Zero-`-lc` 512/512 Mirror-Rye & 2,504-Live Release Gate.
+
+let rye = "./languages/rye/bin/rye"
+let src = "modules/fusion/journey1_capstone_512_gate.rye"
+let pen = "tools/.build/journey1_capstone_512_gate_1283_pen"
+let bin = pen + "/journey1_capstone_512_gate"
+let rcp = "/tmp/journey1_capstone_512_gate_1283.kyri"
+
+let mk = "rm -rf " + pen + " " + rcp + " && mkdir -p " + pen
+assert (run ["sh" "-c" mk]).ok else "mk"
+let b = run [rye "build" src ("-femit-bin=" + bin)]
+assert b.ok else ("build failed: " + b.err + b.out)
+let r = run [bin]
+assert r.ok else ("run failed: " + r.err + r.out)
+let out = r.out + r.err
+let want = "JOURNEY1_CAPSTONE_GATE_OK bion=1283 twins=512 quests=5 orbits=15 zero=1 det=1"
+assert (out contains want) else ("bad out: " + out)
+
+let chk = "test -s " + rcp + " && grep -q 'sig ' " + rcp
+assert (run ["sh" "-c" chk]).ok else "missing signed receipt"
+assert (run ["rm" "-f" rcp]).ok else "rm receipt"
+let msg = "GREEN: journey1_capstone_512_gate -- #1,283 (1,459 Conf!) OK!"
+say msg

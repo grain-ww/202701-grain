@@ -1,0 +1,103 @@
+:: 20261230.164634-est -- Bion #1,240 (474/474):
+:: Clear-Written Constellation Star-Hosted Dive & Skate Guild Mesh.
+::
+:: Welcome! Unites Star-hosted Dive guilds and Skate timelines inside one
+:: 375-node Mycelium constellation with Kresfa treasury settlement!
+::
+/! 65536
+/- mio=../../../modules/tally/metal_io.rye
+/- rsign=../../../modules/tally/receipt_sign.rye
+/- core=../../languages/glow/std/core.glow
+::
+:: Bounded Constellation Dive & Skate hosting record:
+::   stars  : active hosting Star beacons (1..25)
+::   guild  : hosted sovereign Dive guilds (1..375)
+::   feeds  : federated Skate citizen feeds (1..375)
+::   outag  : unhealed guild host outages (exact: 0)
+::   clean  : confirmed invariant clean bit (exact: 1)
+::   digest : deterministic rolling domain checksum digest
++$ chost [stars=@ud guild=@ud feeds=@ud outag=@ud clean=@ud digest=@ud]
+::
+|%
+:: Open a bounded Constellation Dive & Skate hosting record check.
+++ open-chost
+|= [stars=@ud guild=@ud feeds=@ud outag=@ud]
+^- chost
+~| 'market-chost-stars-bounds'
+?> (and (gte stars 1) (lte stars 25))
+~| 'market-chost-guild-bounds'
+?> (and (gte guild 1) (lte guild 375))
+~| 'market-chost-feeds-bounds'
+?> (and (gte feeds 1) (lte feeds 375))
+~| 'market-chost-host-outage-refused'
+?> (eql outag 0)
+=/ sum=@ud (add stars (add guild (add feeds (add outag 157))))
+=/ d0=@ud (mod (add (mul 2166136261 16777619) sum) 4294967291)
+=/ a0=@ud stars
+=/ b0=@ud guild
+=/ c0=@ud feeds
+=/ e0=@ud outag
+(new-struct chost 6 stars a0 guild b0 feeds c0 outag e0 clean 1 digest d0)
+::
+:: Seal check confirming clean bit and zero safety faults.
+++ seal-chost
+|= [state=chost clean=@ud censr=@ud split=@ud]
+^- chost
+~| 'market-chost-clean-bit-must-equal-one'
+?> (eql clean 1)
+~| 'market-chost-censorship-refused'
+?> (eql censr 0)
+~| 'market-chost-mesh-split-refused'
+?> (eql split 0)
+=/ base=@ud (add state.digest (add clean (add censr split)))
+=/ d1=@ud (mod (add (mul base 16777619) 1240) 4294967291)
+=/ a1=@ud state.stars
+=/ b1=@ud state.guild
+=/ c1=@ud state.feeds
+=/ e1=@ud state.outag
+=/ k1=@ud clean
+(new-struct chost 6 stars a1 guild b1 feeds c1 outag e1 clean k1 digest d1)
+::
+:: Helper returning digest after opening check for refusal tests.
+++ try-open
+|= [stars=@ud guild=@ud feeds=@ud outag=@ud]
+^- @ud
+=/ s=chost (call4 open-chost stars guild feeds outag)
+s.digest
+::
+:: Helper returning digest after sealing check for refusal tests.
+++ try-seal
+|= [state=chost clean=@ud censr=@ud split=@ud]
+^- @ud
+=/ s=chost (call4 seal-chost state clean censr split)
+s.digest
+::
+:: Confirm constel-dive-skate-hosting (#1,240, 474/474!) + 5 refusals.
+++ glow-main
+|= []
+^- @ud
+=/ s1=chost (call4 open-chost 25 75 375 0)
+=/ s2=chost (call4 seal-chost s1 1 0 0)
+=/ ref1=@ud (try-ok4 try-open 0 75 375 0)
+=/ ref2=@ud (try-ok4 try-open 25 0 375 0)
+=/ ref3=@ud (try-ok4 try-open 25 75 0 0)
+=/ ref4=@ud (try-ok4 try-open 25 75 375 1)
+=/ ref5=@ud (try-ok4 try-seal s1 1 1 0)
+=/ bad1=@ud (add ref1 (add ref2 ref3))
+=/ tot=@ud (add bad1 (add ref4 ref5))
+=/ title=@ud (call1 core.bytes-sum32 'constel-dive-skate-hosting-1240')
+=/ ok1=@ud (?: (and (eql s2.stars 25) (eql s2.guild 75)) 1 0)
+=/ ok2=@ud (?: (and (eql s2.feeds 375) (eql s2.outag 0)) 1 0)
+=/ ok3=@ud (?: (and (eql s2.clean 1) (gth s2.digest 0)) 1 0)
+~| 'constel-dive-skate-hosting-state-mismatch'
+?> (and (eql ok1 1) (and (eql ok2 1) (and (eql ok3 1) (eql tot 0))))
+~| 'constel-dive-skate-hosting-title-zero'
+?> (gth title 0)
+=/ line=@bytes 'MYC_CHOST_OK a=25 b=75 c=375 d=0 ok=1 ref=5\n'
+=/ domain=@bytes 'grain-constel-dive-skate-hosting-1240-v1'
+=/ path=@bytes '/tmp/constel_dive_skate_hosting_1240.kyri'
+~| 'signed-receipt-write-failed'
+~%! rsign.write_signed_receipt 3 path line domain
+~% mio.write_stderr 1 line
+0
+--

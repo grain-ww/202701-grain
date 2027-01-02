@@ -1,0 +1,103 @@
+:: 20261230.200018-est -- Bion #1,312 (539/539):
+:: Clear-Written Quest 6 Capstone Seal (539/539 Mirror-Rye & 38 Rooms).
+::
+:: Welcome! Crowns Quest 6 (Orbits 16..18, 270 Movements) uniting schedulejob,
+:: tree_sprig Husk, LINT 38h rollover, Blazepod/Carry, & 375 fleet.
+::
+/! 65536
+/- mio=../../../modules/tally/metal_io.rye
+/- rsign=../../../modules/tally/receipt_sign.rye
+/- core=../../languages/glow/std/core.glow
+::
+:: Bounded Quest 6 Capstone seal record:
+::   twins  : Clear-Written Mirror-Rye twins at Quest 6 seal (539)
+::   rooms  : walled rooms at 100% live coverage (exact: 38)
+::   doors  : live kernel doors floor (gte 226)
+::   cold   : isolated cold-seed target flagships (exact: 835)
+::   clean  : confirmed invariant clean bit (exact: 1)
+::   digest : deterministic rolling domain checksum digest
++$ sjcap [twins=@ud rooms=@ud doors=@ud cold=@ud clean=@ud digest=@ud]
+::
+|%
+:: Open a bounded Quest 6 Capstone seal record check.
+++ open-sjcap
+|= [twins=@ud rooms=@ud doors=@ud cold=@ud]
+^- sjcap
+~| 'schedulejob-sjcap-twins-guard-refused'
+?> (eql twins 539)
+~| 'schedulejob-sjcap-rooms-guard-refused'
+?> (eql rooms 38)
+~| 'schedulejob-sjcap-doors-guard-refused'
+?> (gte doors 226)
+~| 'schedulejob-sjcap-cold-guard-refused'
+?> (eql cold 835)
+=/ sum=@ud (add twins (add rooms (add doors (add cold 264))))
+=/ d0=@ud (mod (add (mul 2166136261 16777619) sum) 4294967291)
+=/ a0=@ud twins
+=/ b0=@ud rooms
+=/ c0=@ud doors
+=/ e0=@ud cold
+(new-struct sjcap 6 twins a0 rooms b0 doors c0 cold e0 clean 1 digest d0)
+::
+:: Seal check confirming clean bit and zero safety faults.
+++ seal-sjcap
+|= [state=sjcap clean=@ud fault=@ud drift=@ud]
+^- sjcap
+~| 'schedulejob-sjcap-clean-bit-must-equal-one'
+?> (eql clean 1)
+~| 'schedulejob-sjcap-sjcap-twin-count-miss'
+?> (eql fault 0)
+~| 'schedulejob-sjcap-sjcap-cold-target-miss'
+?> (eql drift 0)
+=/ base=@ud (add state.digest (add clean (add fault drift)))
+=/ d1=@ud (mod (add (mul base 16777619) 1312) 4294967291)
+=/ a1=@ud state.twins
+=/ b1=@ud state.rooms
+=/ c1=@ud state.doors
+=/ e1=@ud state.cold
+=/ k1=@ud clean
+(new-struct sjcap 6 twins a1 rooms b1 doors c1 cold e1 clean k1 digest d1)
+::
+:: Helper returning digest after opening check for refusal tests.
+++ try-open
+|= [twins=@ud rooms=@ud doors=@ud cold=@ud]
+^- @ud
+=/ s=sjcap (call4 open-sjcap twins rooms doors cold)
+s.digest
+::
+:: Helper returning digest after sealing check for refusal tests.
+++ try-seal
+|= [state=sjcap clean=@ud fault=@ud drift=@ud]
+^- @ud
+=/ s=sjcap (call4 seal-sjcap state clean fault drift)
+s.digest
+::
+:: Confirm sj-quest6-capstone-seal (#1,312, 539/539!) + 5 refusals.
+++ glow-main
+|= []
+^- @ud
+=/ s1=sjcap (call4 open-sjcap 539 38 226 835)
+=/ s2=sjcap (call4 seal-sjcap s1 1 0 0)
+=/ ref1=@ud (try-ok4 try-open 538 38 226 835)
+=/ ref2=@ud (try-ok4 try-open 539 37 226 835)
+=/ ref3=@ud (try-ok4 try-open 539 38 220 835)
+=/ ref4=@ud (try-ok4 try-open 539 38 226 800)
+=/ ref5=@ud (try-ok4 try-seal s1 1 1 0)
+=/ bad1=@ud (add ref1 (add ref2 ref3))
+=/ tot=@ud (add bad1 (add ref4 ref5))
+=/ title=@ud (call1 core.bytes-sum32 'sj-quest6-capstone-seal-1312')
+=/ ok1=@ud (?: (and (eql s2.twins 539) (eql s2.rooms 38)) 1 0)
+=/ ok2=@ud (?: (and (eql s2.doors 226) (eql s2.cold 835)) 1 0)
+=/ ok3=@ud (?: (and (eql s2.clean 1) (gth s2.digest 0)) 1 0)
+~| 'sj-quest6-capstone-seal-state-mismatch'
+?> (and (eql ok1 1) (and (eql ok2 1) (and (eql ok3 1) (eql tot 0))))
+~| 'sj-quest6-capstone-seal-title-zero'
+?> (gth title 0)
+=/ line=@bytes 'SJ_CAP_OK a=539 b=38 c=226 d=835 ok=1 ref=5\n'
+=/ domain=@bytes 'grain-sj-quest6-capstone-seal-1312-v1'
+=/ path=@bytes '/tmp/sj_quest6_capstone_seal_1312.kyri'
+~| 'signed-receipt-write-failed'
+~%! rsign.write_signed_receipt 3 path line domain
+~% mio.write_stderr 1 line
+0
+--

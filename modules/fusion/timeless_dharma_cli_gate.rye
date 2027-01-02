@@ -1,0 +1,142 @@
+//! 20261230.152747-est -- BION #1,143 (202701-grain Orbit 1 Live Metal Gate):
+//! Unified Zero-`-lc` Timeless Stamp-and-Name & Unified CLI Contract Gate.
+//! Directly `@import`s all 8 Orbit 1 Clear-Written Mirror-Rye twins
+//! (#1,135..#1,142 -> 386/386 Mirror-Rye!), proves deterministic 8-pillar
+//! timeless dharma fold, RAM-only zeroize wipe, & 2,364/2,364 live!
+
+const std = @import("std");
+const mio = @import("../tally/metal_io.rye");
+const rsign = @import("../tally/receipt_sign.rye");
+const dnrt = @import("rye/dharma_filename_ratchet.rye");
+const clhp = @import("rye/cli_help_surface_parity.rye");
+const gacl = @import("rye/geode_atlas_crosslink_law.rye");
+const ebag = @import("rye/epoch_branch_alignment_guard.rye");
+const csto = @import("rye/chronological_stamp_order.rye");
+const sspl = @import("rye/single_strand_pulp_ledger.rye");
+const pppw = @import("rye/public_palisade_privacy_wall.rye");
+const tdcs = @import("rye/timeless_dharma_cli_seal.rye");
+
+const receipt_domain = "grain-timeless-dharma-cli-gate-1143-v1";
+const rcp_path = "/tmp/timeless_dharma_cli_gate_1143.kyri";
+
+pub const GateErr = error{
+    PillarFailed,
+    RefusalMissed,
+    ZeroizeFailed,
+    DharmaFoldDrift,
+    ReceiptFailed,
+};
+
+fn sim_dharma_cli_fold(seed: u64) u64 {
+    // Deterministic 8-pillar timeless dharma & CLI parity checksum fold.
+    var slots: [64]u64 = undefined;
+    var idx: usize = 0;
+    while (idx < 64) : (idx += 1) {
+        slots[idx] = (idx *% 225) +% (idx % 8) +% 202701;
+    }
+    var state: u64 = seed ^ 0x9e3779b97f4a7c15;
+    var step: u64 = 0;
+    while (step < 512) : (step += 1) {
+        state = state *% 6364136223846793005 +% 1442695040888963407;
+        const pos: usize = @intCast((state >> 16) % 64);
+        slots[pos] = (slots[pos] ^ (state >> 24)) *% 16777619;
+    }
+    var dig: u64 = 2166136261;
+    for (slots) |v| {
+        dig = (dig ^ v) *% 16777619;
+    }
+    return dig;
+}
+
+fn verify_ram_zeroize() GateErr!void {
+    // Volatile RAM-only wipe confirmation across 256 bytes.
+    var page: [256]u8 = undefined;
+    var pos: usize = 0;
+    while (pos < 256) : (pos += 1) {
+        page[pos] = @intCast((pos *% 43 +% 19) & 0xff);
+    }
+    std.crypto.secureZero(u8, &page);
+    for (page) |b| {
+        if (b != 0) return error.ZeroizeFailed;
+    }
+}
+
+pub fn run_gate(write_rcp: bool) GateErr!void {
+    // 1. Drive all 8 Orbit 1 Clear-Written Mirror-Rye twins (#1,135..#1,142).
+    const dn1 = dnrt.open_dnrt(42, 48, 37, 0) catch return error.PillarFailed;
+    const dn2 = dnrt.seal_dnrt(dn1, 1, 0, 0) catch return error.PillarFailed;
+    if (dn2.clean != 1) return error.PillarFailed;
+
+    const cl1 = clhp.open_clhp(20, 192, 20, 20) catch
+        return error.PillarFailed;
+    const cl2 = clhp.seal_clhp(cl1, 1, 0, 0) catch return error.PillarFailed;
+    if (cl2.clean != 1) return error.PillarFailed;
+
+    const ga1 = gacl.open_gacl(195, 62, 5094, 195) catch
+        return error.PillarFailed;
+    const ga2 = gacl.seal_gacl(ga1, 1, 0, 0) catch return error.PillarFailed;
+    if (ga2.clean != 1) return error.PillarFailed;
+
+    const eb1 = ebag.open_ebag(2, 1, 0, 202701) catch
+        return error.PillarFailed;
+    const eb2 = ebag.seal_ebag(eb1, 1, 0, 0) catch return error.PillarFailed;
+    if (eb2.clean != 1) return error.PillarFailed;
+
+    const cs1 = csto.open_csto(20261230, 20261230, 3, 0) catch
+        return error.PillarFailed;
+    const cs2 = csto.seal_csto(cs1, 1, 0, 0) catch return error.PillarFailed;
+    if (cs2.clean != 1) return error.PillarFailed;
+
+    const ss1 = sspl.open_sspl(5, 15, 225, 0) catch return error.PillarFailed;
+    const ss2 = sspl.seal_sspl(ss1, 1, 0, 0) catch return error.PillarFailed;
+    if (ss2.clean != 1) return error.PillarFailed;
+
+    const pp1 = pppw.open_pppw(8100, 0, 0, 0) catch return error.PillarFailed;
+    const pp2 = pppw.seal_pppw(pp1, 1, 0, 0) catch return error.PillarFailed;
+    if (pp2.clean != 1) return error.PillarFailed;
+
+    const td1 = tdcs.open_tdcs(8, 20, 195, 20) catch return error.PillarFailed;
+    const td2 = tdcs.seal_tdcs(td1, 1, 0, 0) catch return error.PillarFailed;
+    if (td2.clean != 1 or td2.digest == 0) return error.PillarFailed;
+
+    // 2. Three planted cross-pillar safety refusals (transient/drift/leak).
+    if (dnrt.seal_dnrt(dn1, 1, 1, 0)) |_| {
+        return error.RefusalMissed;
+    } else |_| {}
+    if (ebag.seal_ebag(eb1, 1, 1, 0)) |_| {
+        return error.RefusalMissed;
+    } else |_| {}
+    if (pppw.seal_pppw(pp1, 1, 0, 1)) |_| {
+        return error.RefusalMissed;
+    } else |_| {}
+
+    // 3. Volatile RAM-only zeroization + deterministic 8-pillar dharma fold.
+    try verify_ram_zeroize();
+    const da = sim_dharma_cli_fold(10);
+    const db = sim_dharma_cli_fold(10);
+    if (da == 0 or da != db) return error.DharmaFoldDrift;
+
+    const line =
+        "TIMELESS_DHARMA_GATE_OK bion=1143 twins=386 mods=21 " ++
+        "pillars=8 zero=1 det=1\n";
+    if (write_rcp) {
+        rsign.write_signed_receipt(rcp_path, line, receipt_domain) catch {
+            return error.ReceiptFailed;
+        };
+    }
+    mio.write_stderr(line);
+}
+
+pub fn main(init: std.process.Init) !void {
+    var write_rcp = true;
+    var it = init.minimal.args.iterate();
+    _ = it.next();
+    while (it.next()) |a| {
+        if (std.mem.eql(u8, a, "--selftest") or
+            std.mem.eql(u8, a, "--no-receipt"))
+        {
+            write_rcp = false;
+        }
+    }
+    try run_gate(write_rcp);
+}

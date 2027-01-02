@@ -1,0 +1,27 @@
+# 20261230.160806-est -- Witness for Bion #1,177 (417/417):
+# Clear-Written Dive Bounded Unicode Husk Bio Auto-Hydrator.
+
+let cli = "./tools/.build/grain-ww"
+let rye = "./languages/rye/bin/rye"
+let src = "modules/pond/dive_unicode_husk_bio_hydrator.glow"
+let mir = "modules/pond/rye/dive_unicode_husk_bio_hydrator.rye"
+let pen = "tools/.build/dive_unicode_husk_bio_hydrator_1177_pen"
+let bin = pen + "/dive_unicode_husk_bio_hydrator"
+let rcp = "/tmp/dive_unicode_husk_bio_hydrator_1177.kyri"
+
+assert (run [cli "tidyup" "check" src]).ok else "tidyup failed"
+assert (run [cli "glow" "lower" src "--check"]).ok else "mirror parity failed"
+let mk = "rm -rf " + pen + " " + rcp + " && mkdir -p " + pen
+assert (run ["sh" "-c" mk]).ok else "mk"
+let b = run [rye "build" mir ("-femit-bin=" + bin)]
+assert b.ok else ("build failed: " + b.err + b.out)
+let r = run [bin]
+assert r.ok else ("run failed: " + r.err + r.out)
+let out = r.out + r.err
+let want = "DIVE_HBIO_OK a=1024 b=8 c=2 d=0 ok=1 ref=5"
+assert (out contains want) else ("bad out: " + out)
+let chk = "test -s " + rcp + " && grep -q 'sig ' " + rcp
+assert (run ["sh" "-c" chk]).ok else "missing signed receipt"
+assert (run ["rm" "-f" rcp]).ok else "rm receipt"
+let msg = "GREEN: dive_unicode_husk_bio_hydrator -- #1,177 (417/417!) OK!"
+say msg

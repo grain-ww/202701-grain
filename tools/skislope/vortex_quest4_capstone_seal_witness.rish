@@ -1,0 +1,27 @@
+# 20261230.165038-est -- Witness for Bion #1,252 (485/485):
+# Clear-Written Quest 4 Capstone: Kresfa, 375 Mycelium, & Vortex Seal.
+
+let cli = "./tools/.build/grain-ww"
+let rye = "./languages/rye/bin/rye"
+let src = "modules/skislope/vortex_quest4_capstone_seal.glow"
+let mir = "modules/skislope/rye/vortex_quest4_capstone_seal.rye"
+let pen = "tools/.build/vortex_quest4_capstone_seal_1252_pen"
+let bin = pen + "/vortex_quest4_capstone_seal"
+let rcp = "/tmp/vortex_quest4_capstone_seal_1252.kyri"
+
+assert (run [cli "tidyup" "check" src]).ok else "tidyup failed"
+assert (run [cli "glow" "lower" src "--check"]).ok else "mirror parity failed"
+let mk = "rm -rf " + pen + " " + rcp + " && mkdir -p " + pen
+assert (run ["sh" "-c" mk]).ok else "mk"
+let b = run [rye "build" mir ("-femit-bin=" + bin)]
+assert b.ok else ("build failed: " + b.err + b.out)
+let r = run [bin]
+assert r.ok else ("run failed: " + r.err + r.out)
+let out = r.out + r.err
+let want = "VORT_VSEAL_OK a=9 b=3 c=1252 d=214 ok=1 ref=5"
+assert (out contains want) else ("bad out: " + out)
+let chk = "test -s " + rcp + " && grep -q 'sig ' " + rcp
+assert (run ["sh" "-c" chk]).ok else "missing signed receipt"
+assert (run ["rm" "-f" rcp]).ok else "rm receipt"
+let msg = "GREEN: vortex_quest4_capstone_seal -- #1,252 (485/485!) OK!"
+say msg

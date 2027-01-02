@@ -1,0 +1,43 @@
+# context/templates/SCHEDULEJOB.ww_template.brix
+#
+# Public ww starter manifest for `modules/schedulejob/` (`grain-ww sj`).
+# Instantiate locally into `.grain-ww/schedulejob/jobs.brix` on your personal
+# tree; personal schedules stay withheld from `ww` by `template-manifest.kyri`.
+
+format schedulejob-brix-v1
+stamp 20261230.194200
+max_jobs 64
+clock_zone UTC
+lint_offset_hours 14
+rollover_lead_hours 38
+
+# Job 1: Monthly immutable seed rollover (38 h before YYYY-MM-01T00:00:00Z =
+# 24 h before UTC+14:00 Line Islands Time midnight; immediate /grain redirect).
+job monthly_seed_rollover
+trigger monthly_lint_lead_38h
+beat_a_cmd grain-ww sj rollover --dry-run
+beat_b_cmd grain-ww sj rollover --execute --flip-redirects
+mode two_beat_armed
+missed_policy fire_once
+timeout_seconds 600
+max_retries 2
+
+# Job 2: Nightly Winterstorm deterministic simulation fuzz soak.
+job winterstorm_nightly_soak
+trigger every_24h_utc_0400
+beat_a_cmd grain-ww winterstorm --fuzz 202701 4096
+beat_b_cmd grain-ww winterstorm --fuzz 202701 4096
+mode single_beat
+missed_policy coalesce
+timeout_seconds 120
+max_retries 1
+
+# Job 3: Tree-sprig Husk parity check (confirms dir==tree_sprig & 0 stale URLs).
+job tree_sprig_husk_audit
+trigger every_6h
+beat_a_cmd rishi run tools/fusion/tree_sprig_dir_guard_witness.rish
+beat_b_cmd rishi run tools/fusion/tree_sprig_dir_guard_witness.rish
+mode single_beat
+missed_policy skip
+timeout_seconds 60
+max_retries 1

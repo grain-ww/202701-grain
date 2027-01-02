@@ -1,0 +1,24 @@
+# 20261230.152747-est -- Witness for BION #1,143 (Orbit 1 Live Metal Gate):
+# Unified Zero-`-lc` Timeless Stamp-and-Name & Unified CLI Contract Gate.
+
+let rye = "./languages/rye/bin/rye"
+let src = "modules/fusion/timeless_dharma_cli_gate.rye"
+let pen = "tools/.build/timeless_dharma_cli_gate_1143_pen"
+let bin = pen + "/timeless_dharma_cli_gate"
+let rcp = "/tmp/timeless_dharma_cli_gate_1143.kyri"
+
+let mk = "rm -rf " + pen + " " + rcp + " && mkdir -p " + pen
+assert (run ["sh" "-c" mk]).ok else "mk"
+let b = run [rye "build" src ("-femit-bin=" + bin)]
+assert b.ok else ("build failed: " + b.err + b.out)
+let r = run [bin]
+assert r.ok else ("run failed: " + r.err + r.out)
+let out = r.out + r.err
+let want = "TIMELESS_DHARMA_GATE_OK bion=1143 twins=386 mods=21 pillars=8 zero=1 det=1"
+assert (out contains want) else ("bad out: " + out)
+
+let chk = "test -s " + rcp + " && grep -q 'sig ' " + rcp
+assert (run ["sh" "-c" chk]).ok else "missing signed receipt"
+assert (run ["rm" "-f" rcp]).ok else "rm receipt"
+let msg = "GREEN: timeless_dharma_cli_gate -- #1,143 (1,319 Conf!) OK!"
+say msg

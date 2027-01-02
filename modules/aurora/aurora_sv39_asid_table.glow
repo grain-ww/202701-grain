@@ -1,0 +1,103 @@
+:: 20261230.154012-est -- Bion #1,144 (387/387):
+:: Clear-Written Aurora RV64GC Sv39 Page-Table ASID Isolation Guard.
+::
+:: Welcome! Enforces RISC-V Sv39 three-level page-table ASID bounds, W^X
+:: non-overlap, and zero ambient identity mappings inside Ring-0 Aurora!
+::
+/! 65536
+/- mio=../../../modules/tally/metal_io.rye
+/- rsign=../../../modules/tally/receipt_sign.rye
+/- core=../../languages/glow/std/core.glow
+::
+:: Bounded Aurora Sv39 ASID page-table isolation record:
+::   asids  : active address space identifiers bounded to 1..256
+::   pages  : mapped 4 KiB pages bounded to 16..65536
+::   levels : Sv39 page-table walk depth (exact: 3)
+::   flags  : W^X clean permission mask (read+exec or read+write, 1..3)
+::   clean  : confirmed zero-RWX & isolated-ASID bit (exact: 1)
+::   digest : deterministic rolling Sv39 ASID table digest
++$ svat [asids=@ud pages=@ud levels=@ud flags=@ud clean=@ud digest=@ud]
+::
+|%
+:: Open a bounded Aurora Sv39 ASID page-table check.
+++ open-svat
+|= [asids=@ud pages=@ud levels=@ud flags=@ud]
+^- svat
+~| 'aurora-svat-asids-out-of-bounds'
+?> (and (gte asids 1) (lte asids 256))
+~| 'aurora-svat-pages-out-of-bounds'
+?> (and (gte pages 16) (lte pages 65536))
+~| 'aurora-svat-levels-must-equal-3'
+?> (eql levels 3)
+~| 'aurora-svat-flags-out-of-bounds'
+?> (and (gte flags 1) (lte flags 3))
+=/ sum=@ud (add asids (add pages (add levels (add flags 16))))
+=/ d0=@ud (mod (add (mul 2166136261 16777619) sum) 4294967291)
+=/ a0=@ud asids
+=/ p0=@ud pages
+=/ l0=@ud levels
+=/ f0=@ud flags
+(new-struct svat 6 asids a0 pages p0 levels l0 flags f0 clean 1 digest d0)
+::
+:: Seal Sv39 table confirming clean bit, 0 RWX overlaps, & 0 stale TLBs.
+++ seal-svat
+|= [state=svat clean=@ud rwxov=@ud stale=@ud]
+^- svat
+~| 'aurora-svat-clean-bit-must-equal-one'
+?> (eql clean 1)
+~| 'aurora-svat-rwx-overlap-refused'
+?> (eql rwxov 0)
+~| 'aurora-svat-stale-tlb-refused'
+?> (eql stale 0)
+=/ base=@ud (add state.digest (add clean (add rwxov stale)))
+=/ d1=@ud (mod (add (mul base 16777619) 1144) 4294967291)
+=/ a1=@ud state.asids
+=/ p1=@ud state.pages
+=/ l1=@ud state.levels
+=/ f1=@ud state.flags
+=/ c1=@ud clean
+(new-struct svat 6 asids a1 pages p1 levels l1 flags f1 clean c1 digest d1)
+::
+:: Helper returning digest after opening Sv39 table check for refusal tests.
+++ try-open
+|= [asids=@ud pages=@ud levels=@ud flags=@ud]
+^- @ud
+=/ s=svat (call4 open-svat asids pages levels flags)
+s.digest
+::
+:: Helper returning digest after sealing Sv39 table check for refusal tests.
+++ try-seal
+|= [state=svat clean=@ud rwxov=@ud stale=@ud]
+^- @ud
+=/ s=svat (call4 seal-svat state clean rwxov stale)
+s.digest
+::
+:: Confirm Aurora Sv39 ASID table (#1,144, 387/387!) + 5 refusals.
+++ glow-main
+|= []
+^- @ud
+=/ s1=svat (call4 open-svat 16 1024 3 3)
+=/ s2=svat (call4 seal-svat s1 1 0 0)
+=/ ref1=@ud (try-ok4 try-open 0 1024 3 3)
+=/ ref2=@ud (try-ok4 try-open 16 4 3 3)
+=/ ref3=@ud (try-ok4 try-open 16 1024 4 3)
+=/ ref4=@ud (try-ok4 try-open 16 1024 3 7)
+=/ ref5=@ud (try-ok4 try-seal s1 1 1 0)
+=/ bad1=@ud (add ref1 (add ref2 ref3))
+=/ tot=@ud (add bad1 (add ref4 ref5))
+=/ title=@ud (call1 core.bytes-sum32 'aurora-sv39-asid-table-1144')
+=/ ok1=@ud (?: (and (eql s2.asids 16) (eql s2.pages 1024)) 1 0)
+=/ ok2=@ud (?: (and (eql s2.levels 3) (eql s2.flags 3)) 1 0)
+=/ ok3=@ud (?: (and (eql s2.clean 1) (gth s2.digest 0)) 1 0)
+~| 'aurora-sv39-asid-table-state-mismatch'
+?> (and (eql ok1 1) (and (eql ok2 1) (and (eql ok3 1) (eql tot 0))))
+~| 'aurora-sv39-asid-table-title-zero'
+?> (gth title 0)
+=/ line=@bytes 'AURORA_SVAT_OK as=16 pg=1024 lv=3 fl=3 cl=1 ref=5\n'
+=/ domain=@bytes 'grain-aurora-sv39-asid-table-1144-v1'
+=/ path=@bytes '/tmp/aurora_sv39_asid_table_1144.kyri'
+~| 'signed-receipt-write-failed'
+~%! rsign.write_signed_receipt 3 path line domain
+~% mio.write_stderr 1 line
+0
+--

@@ -1,0 +1,103 @@
+:: 20261230.152553-est -- Bion #1,142 (386/386):
+:: Clear-Written Timeless Dharma Naming & Unified CLI Orbit Seal.
+::
+:: Welcome! Seals all eight timeless Stamp-and-Name distillation & unified
+:: CLI polish pillars of 202701-grain Orbit 1 into one replayable checksum!
+::
+/! 65536
+/- mio=../../../modules/tally/metal_io.rye
+/- rsign=../../../modules/tally/receipt_sign.rye
+/- core=../../languages/glow/std/core.glow
+::
+:: Bounded timeless dharma & unified CLI seal record:
+::   twins  : Clear-Written Mirror-Rye twins sealed in this orbit (exact: 8)
+::   mods   : solidified top-level grain-ww module CLIs (floor: 20)
+::   geodes : verified Docs Geode architectural crystals (floor: 195)
+::   rules  : Husk-synced model rules holding Stamp-and-Name (exact: 20)
+::   clean  : confirmed timeless dharma & CLI parity bit (exact: 1)
+::   digest : deterministic rolling timeless dharma CLI seal digest
++$ tdcs [twins=@ud mods=@ud geodes=@ud rules=@ud clean=@ud digest=@ud]
+::
+|%
+:: Open a bounded timeless dharma & unified CLI seal check.
+++ open-tdcs
+|= [twins=@ud mods=@ud geodes=@ud rules=@ud]
+^- tdcs
+~| 'fusion-tdcs-twins-must-equal-8'
+?> (eql twins 8)
+~| 'fusion-tdcs-mods-below-20'
+?> (gte mods 20)
+~| 'fusion-tdcs-geodes-below-195'
+?> (gte geodes 195)
+~| 'fusion-tdcs-rules-must-equal-20'
+?> (eql rules 20)
+=/ sum=@ud (add twins (add mods (add geodes (add rules 9))))
+=/ d0=@ud (mod (add (mul 2166136261 16777619) sum) 4294967291)
+=/ t0=@ud twins
+=/ m0=@ud mods
+=/ g0=@ud geodes
+=/ r0=@ud rules
+(new-struct tdcs 6 twins t0 mods m0 geodes g0 rules r0 clean 1 digest d0)
+::
+:: Seal timeless dharma CLI confirming clean bit, 0 climbs, & 0 cryptic.
+++ seal-tdcs
+|= [state=tdcs clean=@ud climbs=@ud crypt=@ud]
+^- tdcs
+~| 'fusion-tdcs-clean-bit-must-equal-one'
+?> (eql clean 1)
+~| 'fusion-tdcs-ring-climb-refused'
+?> (eql climbs 0)
+~| 'fusion-tdcs-cryptic-field-refused'
+?> (eql crypt 0)
+=/ base=@ud (add state.digest (add clean (add climbs crypt)))
+=/ d1=@ud (mod (add (mul base 16777619) 1142) 4294967291)
+=/ t1=@ud state.twins
+=/ m1=@ud state.mods
+=/ g1=@ud state.geodes
+=/ r1=@ud state.rules
+=/ c1=@ud clean
+(new-struct tdcs 6 twins t1 mods m1 geodes g1 rules r1 clean c1 digest d1)
+::
+:: Helper returning digest after opening dharma CLI seal for refusal tests.
+++ try-open
+|= [twins=@ud mods=@ud geodes=@ud rules=@ud]
+^- @ud
+=/ s=tdcs (call4 open-tdcs twins mods geodes rules)
+s.digest
+::
+:: Helper returning digest after sealing dharma CLI seal for refusal tests.
+++ try-seal
+|= [state=tdcs clean=@ud climbs=@ud crypt=@ud]
+^- @ud
+=/ s=tdcs (call4 seal-tdcs state clean climbs crypt)
+s.digest
+::
+:: Confirm timeless dharma CLI seal (#1,142, 386/386!) + 5 refusals.
+++ glow-main
+|= []
+^- @ud
+=/ s1=tdcs (call4 open-tdcs 8 20 195 20)
+=/ s2=tdcs (call4 seal-tdcs s1 1 0 0)
+=/ ref1=@ud (try-ok4 try-open 7 20 195 20)
+=/ ref2=@ud (try-ok4 try-open 8 19 195 20)
+=/ ref3=@ud (try-ok4 try-open 8 20 190 20)
+=/ ref4=@ud (try-ok4 try-open 8 20 195 19)
+=/ ref5=@ud (try-ok4 try-seal s1 1 1 0)
+=/ bad1=@ud (add ref1 (add ref2 ref3))
+=/ tot=@ud (add bad1 (add ref4 ref5))
+=/ title=@ud (call1 core.bytes-sum32 'timeless-dharma-cli-seal-1142')
+=/ ok1=@ud (?: (and (eql s2.twins 8) (eql s2.mods 20)) 1 0)
+=/ ok2=@ud (?: (and (eql s2.geodes 195) (eql s2.rules 20)) 1 0)
+=/ ok3=@ud (?: (and (eql s2.clean 1) (gth s2.digest 0)) 1 0)
+~| 'timeless-dharma-cli-seal-state-mismatch'
+?> (and (eql ok1 1) (and (eql ok2 1) (and (eql ok3 1) (eql tot 0))))
+~| 'timeless-dharma-cli-seal-title-zero'
+?> (gth title 0)
+=/ line=@bytes 'FUSION_TDCS_OK tw=8 md=20 gd=195 rl=20 cl=1 ref=5\n'
+=/ domain=@bytes 'grain-timeless-dharma-cli-seal-1142-v1'
+=/ path=@bytes '/tmp/timeless_dharma_cli_seal_1142.kyri'
+~| 'signed-receipt-write-failed'
+~%! rsign.write_signed_receipt 3 path line domain
+~% mio.write_stderr 1 line
+0
+--

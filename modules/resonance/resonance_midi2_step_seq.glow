@@ -1,0 +1,103 @@
+:: 20261230.170532-est -- Bion #1,256 (488/488):
+:: Clear-Written Resonance Deterministic Sample-Accurate Step Sequencer.
+::
+:: Welcome! Schedules polyphonic note events at exact 48 kHz sample offsets
+:: with micro-timing swing and zero clock jitter!
+::
+/! 65536
+/- mio=../../../modules/tally/metal_io.rye
+/- rsign=../../../modules/tally/receipt_sign.rye
+/- core=../../languages/glow/std/core.glow
+::
+:: Bounded Resonance step sequencer record:
+::   steps  : pattern step grid length (8..256)
+::   tracks : simultaneous polyphonic tracks (1..64)
+::   tempo  : bounded tempo in BPM (30..300)
+::   jiter  : sample-offset timing jitter (exact: 0)
+::   clean  : confirmed invariant clean bit (exact: 1)
+::   digest : deterministic rolling domain checksum digest
++$ mseq [steps=@ud tracks=@ud tempo=@ud jiter=@ud clean=@ud digest=@ud]
+::
+|%
+:: Open a bounded Resonance step sequencer record check.
+++ open-mseq
+|= [steps=@ud tracks=@ud tempo=@ud jiter=@ud]
+^- mseq
+~| 'resonance-mseq-steps-bounds'
+?> (and (gte steps 8) (lte steps 256))
+~| 'resonance-mseq-tracks-bounds'
+?> (and (gte tracks 1) (lte tracks 64))
+~| 'resonance-mseq-tempo-bounds'
+?> (and (gte tempo 30) (lte tempo 300))
+~| 'resonance-mseq-midi-jitter-refused'
+?> (eql jiter 0)
+=/ sum=@ud (add steps (add tracks (add tempo (add jiter 183))))
+=/ d0=@ud (mod (add (mul 2166136261 16777619) sum) 4294967291)
+=/ a0=@ud steps
+=/ b0=@ud tracks
+=/ c0=@ud tempo
+=/ e0=@ud jiter
+(new-struct mseq 6 steps a0 tracks b0 tempo c0 jiter e0 clean 1 digest d0)
+::
+:: Seal check confirming clean bit and zero safety faults.
+++ seal-mseq
+|= [state=mseq clean=@ud stuck=@ud ovflw=@ud]
+^- mseq
+~| 'resonance-mseq-clean-bit-must-equal-one'
+?> (eql clean 1)
+~| 'resonance-mseq-stuck-note-refused'
+?> (eql stuck 0)
+~| 'resonance-mseq-event-ovflw-refused'
+?> (eql ovflw 0)
+=/ base=@ud (add state.digest (add clean (add stuck ovflw)))
+=/ d1=@ud (mod (add (mul base 16777619) 1256) 4294967291)
+=/ a1=@ud state.steps
+=/ b1=@ud state.tracks
+=/ c1=@ud state.tempo
+=/ e1=@ud state.jiter
+=/ k1=@ud clean
+(new-struct mseq 6 steps a1 tracks b1 tempo c1 jiter e1 clean k1 digest d1)
+::
+:: Helper returning digest after opening check for refusal tests.
+++ try-open
+|= [steps=@ud tracks=@ud tempo=@ud jiter=@ud]
+^- @ud
+=/ s=mseq (call4 open-mseq steps tracks tempo jiter)
+s.digest
+::
+:: Helper returning digest after sealing check for refusal tests.
+++ try-seal
+|= [state=mseq clean=@ud stuck=@ud ovflw=@ud]
+^- @ud
+=/ s=mseq (call4 seal-mseq state clean stuck ovflw)
+s.digest
+::
+:: Confirm resonance-midi2-step-seq (#1,256, 488/488!) + 5 refusals.
+++ glow-main
+|= []
+^- @ud
+=/ s1=mseq (call4 open-mseq 64 16 120 0)
+=/ s2=mseq (call4 seal-mseq s1 1 0 0)
+=/ ref1=@ud (try-ok4 try-open 2 16 120 0)
+=/ ref2=@ud (try-ok4 try-open 64 0 120 0)
+=/ ref3=@ud (try-ok4 try-open 64 16 10 0)
+=/ ref4=@ud (try-ok4 try-open 64 16 120 1)
+=/ ref5=@ud (try-ok4 try-seal s1 1 1 0)
+=/ bad1=@ud (add ref1 (add ref2 ref3))
+=/ tot=@ud (add bad1 (add ref4 ref5))
+=/ title=@ud (call1 core.bytes-sum32 'resonance-midi2-step-seq-1256')
+=/ ok1=@ud (?: (and (eql s2.steps 64) (eql s2.tracks 16)) 1 0)
+=/ ok2=@ud (?: (and (eql s2.tempo 120) (eql s2.jiter 0)) 1 0)
+=/ ok3=@ud (?: (and (eql s2.clean 1) (gth s2.digest 0)) 1 0)
+~| 'resonance-midi2-step-seq-state-mismatch'
+?> (and (eql ok1 1) (and (eql ok2 1) (and (eql ok3 1) (eql tot 0))))
+~| 'resonance-midi2-step-seq-title-zero'
+?> (gth title 0)
+=/ line=@bytes 'RESO_MSEQ_OK a=64 b=16 c=120 d=0 ok=1 ref=5\n'
+=/ domain=@bytes 'grain-resonance-midi2-step-seq-1256-v1'
+=/ path=@bytes '/tmp/resonance_midi2_step_seq_1256.kyri'
+~| 'signed-receipt-write-failed'
+~%! rsign.write_signed_receipt 3 path line domain
+~% mio.write_stderr 1 line
+0
+--

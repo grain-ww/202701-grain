@@ -1,0 +1,103 @@
+:: 20261230.160816-est -- Bion #1,179 (419/419):
+:: Clear-Written Dive Realidream `dive://` Native Application Redirect.
+::
+:: Welcome! Intercepts dive:// guild/channel intents inside Realidream and
+:: hands off cleanly to the standalone Brushstroke Dive client!
+::
+/! 65536
+/- mio=../../../modules/tally/metal_io.rye
+/- rsign=../../../modules/tally/receipt_sign.rye
+/- core=../../languages/glow/std/core.glow
+::
+:: Bounded Dive Realidream URI redirect record:
+::   urilen : bounded dive:// URI length (8..256)
+::   hops   : redirect handoff hops (exact: 1)
+::   token  : signed Caravan handoff capability (1..65536)
+::   openr  : unvalidated external URL redirects (exact: 0)
+::   clean  : confirmed invariant clean bit (exact: 1)
+::   digest : deterministic rolling domain checksum digest
++$ duri [urilen=@ud hops=@ud token=@ud openr=@ud clean=@ud digest=@ud]
+::
+|%
+:: Open a bounded Dive Realidream URI redirect record check.
+++ open-duri
+|= [urilen=@ud hops=@ud token=@ud openr=@ud]
+^- duri
+~| 'pond-duri-uri-bounds'
+?> (and (gte urilen 8) (lte urilen 256))
+~| 'pond-duri-hops-not-1'
+?> (eql hops 1)
+~| 'pond-duri-token-bounds'
+?> (and (gte token 1) (lte token 65536))
+~| 'pond-duri-open-redir-refused'
+?> (eql openr 0)
+=/ sum=@ud (add urilen (add hops (add token (add openr 66))))
+=/ d0=@ud (mod (add (mul 2166136261 16777619) sum) 4294967291)
+=/ a0=@ud urilen
+=/ b0=@ud hops
+=/ c0=@ud token
+=/ e0=@ud openr
+(new-struct duri 6 urilen a0 hops b0 token c0 openr e0 clean 1 digest d0)
+::
+:: Seal check confirming clean bit and zero safety faults.
+++ seal-duri
+|= [state=duri clean=@ud spoof=@ud loopr=@ud]
+^- duri
+~| 'pond-duri-clean-bit-must-equal-one'
+?> (eql clean 1)
+~| 'pond-duri-scheme-spoof-refused'
+?> (eql spoof 0)
+~| 'pond-duri-redir-loop-refused'
+?> (eql loopr 0)
+=/ base=@ud (add state.digest (add clean (add spoof loopr)))
+=/ d1=@ud (mod (add (mul base 16777619) 1179) 4294967291)
+=/ a1=@ud state.urilen
+=/ b1=@ud state.hops
+=/ c1=@ud state.token
+=/ e1=@ud state.openr
+=/ k1=@ud clean
+(new-struct duri 6 urilen a1 hops b1 token c1 openr e1 clean k1 digest d1)
+::
+:: Helper returning digest after opening check for refusal tests.
+++ try-open
+|= [urilen=@ud hops=@ud token=@ud openr=@ud]
+^- @ud
+=/ s=duri (call4 open-duri urilen hops token openr)
+s.digest
+::
+:: Helper returning digest after sealing check for refusal tests.
+++ try-seal
+|= [state=duri clean=@ud spoof=@ud loopr=@ud]
+^- @ud
+=/ s=duri (call4 seal-duri state clean spoof loopr)
+s.digest
+::
+:: Confirm dive-realidream-uri-redirect (#1,179, 419/419!) + 5 refusals.
+++ glow-main
+|= []
+^- @ud
+=/ s1=duri (call4 open-duri 64 1 1024 0)
+=/ s2=duri (call4 seal-duri s1 1 0 0)
+=/ ref1=@ud (try-ok4 try-open 512 1 1024 0)
+=/ ref2=@ud (try-ok4 try-open 64 3 1024 0)
+=/ ref3=@ud (try-ok4 try-open 64 1 0 0)
+=/ ref4=@ud (try-ok4 try-open 64 1 1024 1)
+=/ ref5=@ud (try-ok4 try-seal s1 1 1 0)
+=/ bad1=@ud (add ref1 (add ref2 ref3))
+=/ tot=@ud (add bad1 (add ref4 ref5))
+=/ title=@ud (call1 core.bytes-sum32 'dive-realidream-uri-redirect-1179')
+=/ ok1=@ud (?: (and (eql s2.urilen 64) (eql s2.hops 1)) 1 0)
+=/ ok2=@ud (?: (and (eql s2.token 1024) (eql s2.openr 0)) 1 0)
+=/ ok3=@ud (?: (and (eql s2.clean 1) (gth s2.digest 0)) 1 0)
+~| 'dive-realidream-uri-redirect-state-mismatch'
+?> (and (eql ok1 1) (and (eql ok2 1) (and (eql ok3 1) (eql tot 0))))
+~| 'dive-realidream-uri-redirect-title-zero'
+?> (gth title 0)
+=/ line=@bytes 'DIVE_DURI_OK a=64 b=1 c=1024 d=0 ok=1 ref=5\n'
+=/ domain=@bytes 'grain-dive-realidream-uri-redirect-1179-v1'
+=/ path=@bytes '/tmp/dive_realidream_uri_redirect_1179.kyri'
+~| 'signed-receipt-write-failed'
+~%! rsign.write_signed_receipt 3 path line domain
+~% mio.write_stderr 1 line
+0
+--

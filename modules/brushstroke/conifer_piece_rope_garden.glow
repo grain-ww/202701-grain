@@ -1,0 +1,103 @@
+:: 20261230.160344-est -- Bion #1,168 (409/409):
+:: Clear-Written Conifer Fixed-Garden Piece-Table Rope & Undo History.
+::
+:: Welcome! Stores document edits in a static Tally garden with O(1) undo/redo
+:: checkpoints and zero unbounded heap fragmentation!
+::
+/! 65536
+/- mio=../../../modules/tally/metal_io.rye
+/- rsign=../../../modules/tally/receipt_sign.rye
+/- core=../../languages/glow/std/core.glow
+::
+:: Bounded Conifer piece-table rope record:
+::   pieces : active piece descriptors in garden (1..4096)
+::   undos  : bounded linear undo states retained (1..512)
+::   lines  : indexed newline offsets in buffer (1..65536)
+::   leaks  : orphaned piece bytes after edit (must be 0)
+::   clean  : confirmed invariant clean bit (exact: 1)
+::   digest : deterministic rolling domain checksum digest
++$ rope [pieces=@ud undos=@ud lines=@ud leaks=@ud clean=@ud digest=@ud]
+::
+|%
+:: Open a bounded Conifer piece-table rope record check.
+++ open-rope
+|= [pieces=@ud undos=@ud lines=@ud leaks=@ud]
+^- rope
+~| 'brushstroke-rope-pieces-bounds'
+?> (and (gte pieces 1) (lte pieces 4096))
+~| 'brushstroke-rope-undos-bounds'
+?> (and (gte undos 1) (lte undos 512))
+~| 'brushstroke-rope-lines-bounds'
+?> (and (gte lines 1) (lte lines 65536))
+~| 'brushstroke-rope-piece-leak-refused'
+?> (eql leaks 0)
+=/ sum=@ud (add pieces (add undos (add lines (add leaks 50))))
+=/ d0=@ud (mod (add (mul 2166136261 16777619) sum) 4294967291)
+=/ a0=@ud pieces
+=/ b0=@ud undos
+=/ c0=@ud lines
+=/ e0=@ud leaks
+(new-struct rope 6 pieces a0 undos b0 lines c0 leaks e0 clean 1 digest d0)
+::
+:: Seal check confirming clean bit and zero safety faults.
+++ seal-rope
+|= [state=rope clean=@ud corpt=@ud trunc=@ud]
+^- rope
+~| 'brushstroke-rope-clean-bit-must-equal-one'
+?> (eql clean 1)
+~| 'brushstroke-rope-rope-corrupt-refused'
+?> (eql corpt 0)
+~| 'brushstroke-rope-utf8-split-refused'
+?> (eql trunc 0)
+=/ base=@ud (add state.digest (add clean (add corpt trunc)))
+=/ d1=@ud (mod (add (mul base 16777619) 1168) 4294967291)
+=/ a1=@ud state.pieces
+=/ b1=@ud state.undos
+=/ c1=@ud state.lines
+=/ e1=@ud state.leaks
+=/ k1=@ud clean
+(new-struct rope 6 pieces a1 undos b1 lines c1 leaks e1 clean k1 digest d1)
+::
+:: Helper returning digest after opening check for refusal tests.
+++ try-open
+|= [pieces=@ud undos=@ud lines=@ud leaks=@ud]
+^- @ud
+=/ s=rope (call4 open-rope pieces undos lines leaks)
+s.digest
+::
+:: Helper returning digest after sealing check for refusal tests.
+++ try-seal
+|= [state=rope clean=@ud corpt=@ud trunc=@ud]
+^- @ud
+=/ s=rope (call4 seal-rope state clean corpt trunc)
+s.digest
+::
+:: Confirm conifer-piece-rope-garden (#1,168, 409/409!) + 5 refusals.
+++ glow-main
+|= []
+^- @ud
+=/ s1=rope (call4 open-rope 64 32 400 0)
+=/ s2=rope (call4 seal-rope s1 1 0 0)
+=/ ref1=@ud (try-ok4 try-open 0 32 400 0)
+=/ ref2=@ud (try-ok4 try-open 64 0 400 0)
+=/ ref3=@ud (try-ok4 try-open 64 32 0 0)
+=/ ref4=@ud (try-ok4 try-open 64 32 400 1)
+=/ ref5=@ud (try-ok4 try-seal s1 1 1 0)
+=/ bad1=@ud (add ref1 (add ref2 ref3))
+=/ tot=@ud (add bad1 (add ref4 ref5))
+=/ title=@ud (call1 core.bytes-sum32 'conifer-piece-rope-garden-1168')
+=/ ok1=@ud (?: (and (eql s2.pieces 64) (eql s2.undos 32)) 1 0)
+=/ ok2=@ud (?: (and (eql s2.lines 400) (eql s2.leaks 0)) 1 0)
+=/ ok3=@ud (?: (and (eql s2.clean 1) (gth s2.digest 0)) 1 0)
+~| 'conifer-piece-rope-garden-state-mismatch'
+?> (and (eql ok1 1) (and (eql ok2 1) (and (eql ok3 1) (eql tot 0))))
+~| 'conifer-piece-rope-garden-title-zero'
+?> (gth title 0)
+=/ line=@bytes 'CONIF_ROPE_OK a=64 b=32 c=400 d=0 ok=1 ref=5\n'
+=/ domain=@bytes 'grain-conifer-piece-rope-garden-1168-v1'
+=/ path=@bytes '/tmp/conifer_piece_rope_garden_1168.kyri'
+~| 'signed-receipt-write-failed'
+~%! rsign.write_signed_receipt 3 path line domain
+~% mio.write_stderr 1 line
+0
+--

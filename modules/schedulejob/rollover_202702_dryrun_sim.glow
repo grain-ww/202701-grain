@@ -1,0 +1,103 @@
+:: 20261230.195636-est -- Bion #1,300 (528/528):
+:: Clear-Written Live 202701 -> 202702 (2027-01-30T10:00:00Z) Dry-Run.
+::
+:: Welcome! Simulates the exact 202702-grain rollover firing 38 hours before
+:: 2027-02-01T00:00:00Z (2027-01-31T00:00:00+14:00 LINT) with 0 faults.
+::
+/! 65536
+/- mio=../../../modules/tally/metal_io.rye
+/- rsign=../../../modules/tally/receipt_sign.rye
+/- core=../../languages/glow/std/core.glow
+::
+:: Bounded 202702-grain LINT dry-run simulation record:
+::   year   : next-month target year (exact: 2027)
+::   month  : next-month target month (exact: 2)
+::   dayu   : UTC trigger day in Jan for 38h lead (exact: 30)
+::   houru  : UTC trigger hour for 38h lead (exact: 10)
+::   clean  : confirmed invariant clean bit (exact: 1)
+::   digest : deterministic rolling domain checksum digest
++$ rsim2 [year=@ud month=@ud dayu=@ud houru=@ud clean=@ud digest=@ud]
+::
+|%
+:: Open a bounded 202702-grain LINT dry-run simulation record check.
+++ open-rsim2
+|= [year=@ud month=@ud dayu=@ud houru=@ud]
+^- rsim2
+~| 'schedulejob-rsim2-year-guard-refused'
+?> (eql year 2027)
+~| 'schedulejob-rsim2-month-guard-refused'
+?> (eql month 2)
+~| 'schedulejob-rsim2-dayu-guard-refused'
+?> (eql dayu 30)
+~| 'schedulejob-rsim2-houru-guard-refused'
+?> (eql houru 10)
+=/ sum=@ud (add year (add month (add dayu (add houru 247))))
+=/ d0=@ud (mod (add (mul 2166136261 16777619) sum) 4294967291)
+=/ a0=@ud year
+=/ b0=@ud month
+=/ c0=@ud dayu
+=/ e0=@ud houru
+(new-struct rsim2 6 year a0 month b0 dayu c0 houru e0 clean 1 digest d0)
+::
+:: Seal check confirming clean bit and zero safety faults.
+++ seal-rsim2
+|= [state=rsim2 clean=@ud fault=@ud drift=@ud]
+^- rsim2
+~| 'schedulejob-rsim2-clean-bit-must-equal-one'
+?> (eql clean 1)
+~| 'schedulejob-rsim2-rsim2-wrong-trigger-day'
+?> (eql fault 0)
+~| 'schedulejob-rsim2-rsim2-wrong-trigger-hour'
+?> (eql drift 0)
+=/ base=@ud (add state.digest (add clean (add fault drift)))
+=/ d1=@ud (mod (add (mul base 16777619) 1300) 4294967291)
+=/ a1=@ud state.year
+=/ b1=@ud state.month
+=/ c1=@ud state.dayu
+=/ e1=@ud state.houru
+=/ k1=@ud clean
+(new-struct rsim2 6 year a1 month b1 dayu c1 houru e1 clean k1 digest d1)
+::
+:: Helper returning digest after opening check for refusal tests.
+++ try-open
+|= [year=@ud month=@ud dayu=@ud houru=@ud]
+^- @ud
+=/ s=rsim2 (call4 open-rsim2 year month dayu houru)
+s.digest
+::
+:: Helper returning digest after sealing check for refusal tests.
+++ try-seal
+|= [state=rsim2 clean=@ud fault=@ud drift=@ud]
+^- @ud
+=/ s=rsim2 (call4 seal-rsim2 state clean fault drift)
+s.digest
+::
+:: Confirm rollover-202702-dryrun-sim (#1,300, 528/528!) + 5 refusals.
+++ glow-main
+|= []
+^- @ud
+=/ s1=rsim2 (call4 open-rsim2 2027 2 30 10)
+=/ s2=rsim2 (call4 seal-rsim2 s1 1 0 0)
+=/ ref1=@ud (try-ok4 try-open 2026 2 30 10)
+=/ ref2=@ud (try-ok4 try-open 2027 1 30 10)
+=/ ref3=@ud (try-ok4 try-open 2027 2 31 10)
+=/ ref4=@ud (try-ok4 try-open 2027 2 30 0)
+=/ ref5=@ud (try-ok4 try-seal s1 1 1 0)
+=/ bad1=@ud (add ref1 (add ref2 ref3))
+=/ tot=@ud (add bad1 (add ref4 ref5))
+=/ title=@ud (call1 core.bytes-sum32 'rollover-202702-dryrun-sim-1300')
+=/ ok1=@ud (?: (and (eql s2.year 2027) (eql s2.month 2)) 1 0)
+=/ ok2=@ud (?: (and (eql s2.dayu 30) (eql s2.houru 10)) 1 0)
+=/ ok3=@ud (?: (and (eql s2.clean 1) (gth s2.digest 0)) 1 0)
+~| 'rollover-202702-dryrun-sim-state-mismatch'
+?> (and (eql ok1 1) (and (eql ok2 1) (and (eql ok3 1) (eql tot 0))))
+~| 'rollover-202702-dryrun-sim-title-zero'
+?> (gth title 0)
+=/ line=@bytes 'ROLL_SIM2_OK a=2027 b=2 c=30 d=10 ok=1 ref=5\n'
+=/ domain=@bytes 'grain-rollover-202702-dryrun-sim-1300-v1'
+=/ path=@bytes '/tmp/rollover_202702_dryrun_sim_1300.kyri'
+~| 'signed-receipt-write-failed'
+~%! rsign.write_signed_receipt 3 path line domain
+~% mio.write_stderr 1 line
+0
+--

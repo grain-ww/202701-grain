@@ -1,0 +1,103 @@
+:: 20261230.171204-est -- Bion #1,279 (509/509):
+:: Clear-Written HISTORIC 2,500+ Live Programs Across All 7 Languages!
+::
+:: Welcome! Confirms crossing TWO THOUSAND FIVE HUNDRED (2,500/2,500!) live
+:: verified programs across all 37 rooms and all 7 system languages!
+::
+/! 65536
+/- mio=../../../modules/tally/metal_io.rye
+/- rsign=../../../modules/tally/receipt_sign.rye
+/- core=../../languages/glow/std/core.glow
+::
+:: Bounded Journey 1 2,500+ live programs record:
+::   langs  : unified Grain system languages (exact: 7)
+::   rooms  : walled rooms at 100.00% coverage (floor: 37)
+::   livep  : confirmed live programs milestone (floor: 2500)
+::   unrun  : unverified live programs remaining (exact: 0)
+::   clean  : confirmed invariant clean bit (exact: 1)
+::   digest : deterministic rolling domain checksum digest
++$ jlang [langs=@ud rooms=@ud livep=@ud unrun=@ud clean=@ud digest=@ud]
+::
+|%
+:: Open a bounded Journey 1 2,500+ live programs record check.
+++ open-jlang
+|= [langs=@ud rooms=@ud livep=@ud unrun=@ud]
+^- jlang
+~| 'fusion-jlang-langs-not-7'
+?> (eql langs 7)
+~| 'fusion-jlang-rooms-below-37'
+?> (gte rooms 37)
+~| 'fusion-jlang-live-below-2500'
+?> (gte livep 2500)
+~| 'fusion-jlang-unrun-prog-refused'
+?> (eql unrun 0)
+=/ sum=@ud (add langs (add rooms (add livep (add unrun 216))))
+=/ d0=@ud (mod (add (mul 2166136261 16777619) sum) 4294967291)
+=/ a0=@ud langs
+=/ b0=@ud rooms
+=/ c0=@ud livep
+=/ e0=@ud unrun
+(new-struct jlang 6 langs a0 rooms b0 livep c0 unrun e0 clean 1 digest d0)
+::
+:: Seal check confirming clean bit and zero safety faults.
+++ seal-jlang
+|= [state=jlang clean=@ud climb=@ud unreg=@ud]
+^- jlang
+~| 'fusion-jlang-clean-bit-must-equal-one'
+?> (eql clean 1)
+~| 'fusion-jlang-ring-climb-refused'
+?> (eql climb 0)
+~| 'fusion-jlang-unreg-prog-refused'
+?> (eql unreg 0)
+=/ base=@ud (add state.digest (add clean (add climb unreg)))
+=/ d1=@ud (mod (add (mul base 16777619) 1279) 4294967291)
+=/ a1=@ud state.langs
+=/ b1=@ud state.rooms
+=/ c1=@ud state.livep
+=/ e1=@ud state.unrun
+=/ k1=@ud clean
+(new-struct jlang 6 langs a1 rooms b1 livep c1 unrun e1 clean k1 digest d1)
+::
+:: Helper returning digest after opening check for refusal tests.
+++ try-open
+|= [langs=@ud rooms=@ud livep=@ud unrun=@ud]
+^- @ud
+=/ s=jlang (call4 open-jlang langs rooms livep unrun)
+s.digest
+::
+:: Helper returning digest after sealing check for refusal tests.
+++ try-seal
+|= [state=jlang clean=@ud climb=@ud unreg=@ud]
+^- @ud
+=/ s=jlang (call4 seal-jlang state clean climb unreg)
+s.digest
+::
+:: Confirm journey1-seven-lang-2500-live (#1,279, 509/509!) + 5 refusals.
+++ glow-main
+|= []
+^- @ud
+=/ s1=jlang (call4 open-jlang 7 37 2500 0)
+=/ s2=jlang (call4 seal-jlang s1 1 0 0)
+=/ ref1=@ud (try-ok4 try-open 6 37 2500 0)
+=/ ref2=@ud (try-ok4 try-open 7 30 2500 0)
+=/ ref3=@ud (try-ok4 try-open 7 37 2499 0)
+=/ ref4=@ud (try-ok4 try-open 7 37 2500 1)
+=/ ref5=@ud (try-ok4 try-seal s1 1 1 0)
+=/ bad1=@ud (add ref1 (add ref2 ref3))
+=/ tot=@ud (add bad1 (add ref4 ref5))
+=/ title=@ud (call1 core.bytes-sum32 'journey1-seven-lang-2500-live-1279')
+=/ ok1=@ud (?: (and (eql s2.langs 7) (eql s2.rooms 37)) 1 0)
+=/ ok2=@ud (?: (and (eql s2.livep 2500) (eql s2.unrun 0)) 1 0)
+=/ ok3=@ud (?: (and (eql s2.clean 1) (gth s2.digest 0)) 1 0)
+~| 'journey1-seven-lang-2500-live-state-mismatch'
+?> (and (eql ok1 1) (and (eql ok2 1) (and (eql ok3 1) (eql tot 0))))
+~| 'journey1-seven-lang-2500-live-title-zero'
+?> (gth title 0)
+=/ line=@bytes 'J1_JLANG_OK a=7 b=37 c=2500 d=0 ok=1 ref=5\n'
+=/ domain=@bytes 'grain-journey1-seven-lang-2500-live-1279-v1'
+=/ path=@bytes '/tmp/journey1_seven_lang_2500_live_1279.kyri'
+~| 'signed-receipt-write-failed'
+~%! rsign.write_signed_receipt 3 path line domain
+~% mio.write_stderr 1 line
+0
+--

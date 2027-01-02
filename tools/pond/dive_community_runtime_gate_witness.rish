@@ -1,0 +1,24 @@
+# 20261230.160847-est -- Witness for BION #1,183 (Orbit 5 Live Metal Gate):
+# Zero-`-lc` Live Dive Flagship Community Runtime Gate.
+
+let rye = "./languages/rye/bin/rye"
+let src = "modules/pond/dive_community_runtime_gate.rye"
+let pen = "tools/.build/dive_community_runtime_gate_1183_pen"
+let bin = pen + "/dive_community_runtime_gate"
+let rcp = "/tmp/dive_community_runtime_gate_1183.kyri"
+
+let mk = "rm -rf " + pen + " " + rcp + " && mkdir -p " + pen
+assert (run ["sh" "-c" mk]).ok else "mk"
+let b = run [rye "build" src ("-femit-bin=" + bin)]
+assert b.ok else ("build failed: " + b.err + b.out)
+let r = run [bin]
+assert r.ok else ("run failed: " + r.err + r.out)
+let out = r.out + r.err
+let want = "DIVE_RUNTIME_GATE_OK bion=1183 twins=422 panes=4 peers=375 zero=1 det=1"
+assert (out contains want) else ("bad out: " + out)
+
+let chk = "test -s " + rcp + " && grep -q 'sig ' " + rcp
+assert (run ["sh" "-c" chk]).ok else "missing signed receipt"
+assert (run ["rm" "-f" rcp]).ok else "rm receipt"
+let msg = "GREEN: dive_community_runtime_gate -- #1,183 (1,359 Conf!) OK!"
+say msg

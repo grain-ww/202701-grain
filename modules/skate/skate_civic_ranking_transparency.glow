@@ -1,0 +1,103 @@
+:: 20261230.161113-est -- Bion #1,188 (427/427):
+:: Clear-Written Skate Open Chronological & Civic Transparency Feed.
+::
+:: Welcome! Guarantees deterministic chronological feeds with auditable citizen
+:: filters and zero opaque engagement-manipulation weights!
+::
+/! 65536
+/- mio=../../../modules/tally/metal_io.rye
+/- rsign=../../../modules/tally/receipt_sign.rye
+/- core=../../languages/glow/std/core.glow
+::
+:: Bounded Skate civic ranking transparency record:
+::   items  : ordered chronological feed entries (1..4096)
+::   rules  : explicit user-chosen filter rules (1..32)
+::   audit  : verified reproducible sort bit (exact: 1)
+::   opaqu  : hidden algorithmic boost weights (exact: 0)
+::   clean  : confirmed invariant clean bit (exact: 1)
+::   digest : deterministic rolling domain checksum digest
++$ rank [items=@ud rules=@ud audit=@ud opaqu=@ud clean=@ud digest=@ud]
+::
+|%
+:: Open a bounded Skate civic ranking transparency record check.
+++ open-rank
+|= [items=@ud rules=@ud audit=@ud opaqu=@ud]
+^- rank
+~| 'skate-rank-items-bounds'
+?> (and (gte items 1) (lte items 4096))
+~| 'skate-rank-rules-bounds'
+?> (and (gte rules 1) (lte rules 32))
+~| 'skate-rank-audit-not-1'
+?> (eql audit 1)
+~| 'skate-rank-opaque-boost-refused'
+?> (eql opaqu 0)
+=/ sum=@ud (add items (add rules (add audit (add opaqu 80))))
+=/ d0=@ud (mod (add (mul 2166136261 16777619) sum) 4294967291)
+=/ a0=@ud items
+=/ b0=@ud rules
+=/ c0=@ud audit
+=/ e0=@ud opaqu
+(new-struct rank 6 items a0 rules b0 audit c0 opaqu e0 clean 1 digest d0)
+::
+:: Seal check confirming clean bit and zero safety faults.
+++ seal-rank
+|= [state=rank clean=@ud shado=@ud invis=@ud]
+^- rank
+~| 'skate-rank-clean-bit-must-equal-one'
+?> (eql clean 1)
+~| 'skate-rank-shadow-ban-refused'
+?> (eql shado 0)
+~| 'skate-rank-order-drift-refused'
+?> (eql invis 0)
+=/ base=@ud (add state.digest (add clean (add shado invis)))
+=/ d1=@ud (mod (add (mul base 16777619) 1188) 4294967291)
+=/ a1=@ud state.items
+=/ b1=@ud state.rules
+=/ c1=@ud state.audit
+=/ e1=@ud state.opaqu
+=/ k1=@ud clean
+(new-struct rank 6 items a1 rules b1 audit c1 opaqu e1 clean k1 digest d1)
+::
+:: Helper returning digest after opening check for refusal tests.
+++ try-open
+|= [items=@ud rules=@ud audit=@ud opaqu=@ud]
+^- @ud
+=/ s=rank (call4 open-rank items rules audit opaqu)
+s.digest
+::
+:: Helper returning digest after sealing check for refusal tests.
+++ try-seal
+|= [state=rank clean=@ud shado=@ud invis=@ud]
+^- @ud
+=/ s=rank (call4 seal-rank state clean shado invis)
+s.digest
+::
+:: Confirm skate-civic-ranking-transparency (#1,188, 427/427!) + 5 refusals.
+++ glow-main
+|= []
+^- @ud
+=/ s1=rank (call4 open-rank 512 6 1 0)
+=/ s2=rank (call4 seal-rank s1 1 0 0)
+=/ ref1=@ud (try-ok4 try-open 0 6 1 0)
+=/ ref2=@ud (try-ok4 try-open 512 0 1 0)
+=/ ref3=@ud (try-ok4 try-open 512 6 0 0)
+=/ ref4=@ud (try-ok4 try-open 512 6 1 1)
+=/ ref5=@ud (try-ok4 try-seal s1 1 1 0)
+=/ bad1=@ud (add ref1 (add ref2 ref3))
+=/ tot=@ud (add bad1 (add ref4 ref5))
+=/ title=@ud (call1 core.bytes-sum32 'skate-civic-ranking-transparency-1188')
+=/ ok1=@ud (?: (and (eql s2.items 512) (eql s2.rules 6)) 1 0)
+=/ ok2=@ud (?: (and (eql s2.audit 1) (eql s2.opaqu 0)) 1 0)
+=/ ok3=@ud (?: (and (eql s2.clean 1) (gth s2.digest 0)) 1 0)
+~| 'skate-civic-ranking-transparency-state-mismatch'
+?> (and (eql ok1 1) (and (eql ok2 1) (and (eql ok3 1) (eql tot 0))))
+~| 'skate-civic-ranking-transparency-title-zero'
+?> (gth title 0)
+=/ line=@bytes 'SKATE_RANK_OK a=512 b=6 c=1 d=0 ok=1 ref=5\n'
+=/ domain=@bytes 'grain-skate-civic-ranking-transparency-1188-v1'
+=/ path=@bytes '/tmp/skate_civic_ranking_transparency_1188.kyri'
+~| 'signed-receipt-write-failed'
+~%! rsign.write_signed_receipt 3 path line domain
+~% mio.write_stderr 1 line
+0
+--

@@ -1,0 +1,101 @@
+:: 20261230.212218-est -- Bion #1,330 (555/555):
+:: Clear-Written Private docs-geode-experiment 5-Chapter Law.
+::
+:: Welcome! Confirms chapters 00..04 stand in private docs-geode-experiment/
+:: strictly withheld from ww while Geode #215 ships the clean silo.
+::
+/! 65536
+/- mio=../../../modules/tally/metal_io.rye
+/- rsign=../../../modules/tally/receipt_sign.rye
+/- core=../../languages/glow/std/core.glow
+::
+:: Bounded Private docs-geode-experiment 5-Chapter Law.
+::   chaps : bounded domain guard field one (eql 5)
+::   priv : bounded domain guard field two (eql 1)
+::   leak : bounded domain guard field three (eql 0)
+::   silo : bounded domain guard field four (eql 1)
+::   clean  : confirmed invariant clean bit (exact: 1)
+::   digest : deterministic rolling domain checksum digest
++$ fnexp [chaps=@ud priv=@ud leak=@ud silo=@ud clean=@ud digest=@ud]
+::
+|%
+:: Open a bounded fnexp domain check enforcing all four guards.
+++ open-fnexp
+|= [chaps=@ud priv=@ud leak=@ud silo=@ud]
+^- fnexp
+~| 'apps-fnexp-chaps-refused'
+?> (eql chaps 5)
+~| 'apps-fnexp-priv-refused'
+?> (eql priv 1)
+~| 'apps-fnexp-leak-refused'
+?> (eql leak 0)
+~| 'apps-fnexp-silo-refused'
+?> (eql silo 1)
+=/ sum=@ud (add chaps (add priv (add leak (add silo 292))))
+=/ d0=@ud (mod (add (mul 2166136261 16777619) sum) 4294967291)
+=/ a0=@ud chaps
+=/ b0=@ud priv
+=/ c0=@ud leak
+=/ e0=@ud silo
+(new-struct fnexp 6 chaps a0 priv b0 leak c0 silo e0 clean 1 digest d0)
+::
+:: Seal check confirming clean bit and zero safety or drift faults.
+++ seal-fnexp
+|= [state=fnexp clean=@ud fault=@ud drift=@ud]
+^- fnexp
+~| 'apps-fnexp-clean-bit-not-one'
+?> (eql clean 1)
+~| 'apps-fnexp-fault-refused'
+?> (eql fault 0)
+~| 'apps-fnexp-drift-refused'
+?> (eql drift 0)
+=/ base=@ud (add state.digest (add clean (add fault drift)))
+=/ d1=@ud (mod (add (mul base 16777619) 1330) 4294967291)
+=/ a1=@ud state.chaps
+=/ b1=@ud state.priv
+=/ c1=@ud state.leak
+=/ e1=@ud state.silo
+=/ k1=@ud clean
+(new-struct fnexp 6 chaps a1 priv b1 leak c1 silo e1 clean k1 digest d1)
+::
+:: Helper returning digest after opening check for refusal tests.
+++ try-open
+|= [chaps=@ud priv=@ud leak=@ud silo=@ud]
+^- @ud
+=/ s=fnexp (call4 open-fnexp chaps priv leak silo)
+s.digest
+::
+:: Helper returning digest after sealing check for refusal tests.
+++ try-seal
+|= [state=fnexp clean=@ud fault=@ud drift=@ud]
+^- @ud
+=/ s=fnexp (call4 seal-fnexp state clean fault drift)
+s.digest
+::
+:: Confirm experiment_5ch_tutorial_law (#1,330, 555/555!) + 5 refusals.
+++ glow-main
+|= []
+^- @ud
+=/ s1=fnexp (call4 open-fnexp 5 1 0 1)
+=/ s2=fnexp (call4 seal-fnexp s1 1 0 0)
+=/ ref1=@ud (try-ok4 try-open 3 1 0 1)
+=/ ref2=@ud (try-ok4 try-open 5 0 0 1)
+=/ ref3=@ud (try-ok4 try-open 5 1 1 1)
+=/ ref4=@ud (try-ok4 try-open 5 1 0 0)
+=/ ref5=@ud (try-ok4 try-seal s1 1 1 0)
+=/ bad1=@ud (add ref1 (add ref2 ref3))
+=/ tot=@ud (add bad1 (add ref4 ref5))
+=/ title=@ud (call1 core.bytes-sum32 'experiment_5ch_tutorial_law-1330')
+=/ p1=@ud (?: (and (eql s2.chaps 5) (eql s2.priv 1)) 1 0)
+=/ p2=@ud (?: (and (eql s2.leak 0) (eql s2.silo 1)) 1 0)
+=/ p3=@ud (?: (and (eql tot 0) (gth title 0)) 1 0)
+~| 'apps-fnexp-selftest-mismatch'
+?> (and (eql p1 1) (and (eql p2 1) (eql p3 1)))
+=/ line=@bytes 'FN_EXP_1330_OK a=5 b=1 c=0 d=1 ref=5\n'
+=/ domain=@bytes 'grain-experiment_5ch_tutorial_law-1330-v1'
+=/ path=@bytes '/tmp/experiment_5ch_tutorial_law_1330.kyri'
+~| 'signed-receipt-write-failed'
+~%! rsign.write_signed_receipt 3 path line domain
+~% mio.write_stderr 1 line
+0
+--

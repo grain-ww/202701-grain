@@ -1,0 +1,27 @@
+# 20261230.163351-est -- Witness for Bion #1,215 (451/451):
+# Clear-Written Terrarium Vantage Carry Tablet RLCD Daylight Profile.
+
+let cli = "./tools/.build/grain-ww"
+let rye = "./languages/rye/bin/rye"
+let src = "modules/vantage/carry_rlcd_tablet_profile.glow"
+let mir = "modules/vantage/rye/carry_rlcd_tablet_profile.rye"
+let pen = "tools/.build/carry_rlcd_tablet_profile_1215_pen"
+let bin = pen + "/carry_rlcd_tablet_profile"
+let rcp = "/tmp/carry_rlcd_tablet_profile_1215.kyri"
+
+assert (run [cli "tidyup" "check" src]).ok else "tidyup failed"
+assert (run [cli "glow" "lower" src "--check"]).ok else "mirror parity failed"
+let mk = "rm -rf " + pen + " " + rcp + " && mkdir -p " + pen
+assert (run ["sh" "-c" mk]).ok else "mk"
+let b = run [rye "build" mir ("-femit-bin=" + bin)]
+assert b.ok else ("build failed: " + b.err + b.out)
+let r = run [bin]
+assert r.ok else ("run failed: " + r.err + r.out)
+let out = r.out + r.err
+let want = "CARRY_DISP_OK a=1600 b=1200 c=264 d=0 ok=1 ref=5"
+assert (out contains want) else ("bad out: " + out)
+let chk = "test -s " + rcp + " && grep -q 'sig ' " + rcp
+assert (run ["sh" "-c" chk]).ok else "missing signed receipt"
+assert (run ["rm" "-f" rcp]).ok else "rm receipt"
+let msg = "GREEN: carry_rlcd_tablet_profile -- #1,215 (451/451!) OK!"
+say msg

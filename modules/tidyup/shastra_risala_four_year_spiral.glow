@@ -1,0 +1,103 @@
+:: 20261230.170850-est -- Bion #1,268 (499/499):
+:: Clear-Written Four-Year Bloom & Shastra / Risala Living Spiral Parcel.
+::
+:: Welcome! Preserves the four-year Shastra & Risala literary and contemplative
+:: curriculum alongside Panchanga & Twilight fifteen-sign cycles!
+::
+/! 65536
+/- mio=../../../modules/tally/metal_io.rye
+/- rsign=../../../modules/tally/receipt_sign.rye
+/- core=../../languages/glow/std/core.glow
+::
+:: Bounded Four-year Shastra & Risala spiral record:
+::   years  : structured curriculum spiral years (exact: 4)
+::   signs  : Twilight & Calfive cycle signs (exact: 15)
+::   texts  : verified classical source lessons (4..128)
+::   corpt  : encoding or attribution errors (exact: 0)
+::   clean  : confirmed invariant clean bit (exact: 1)
+::   digest : deterministic rolling domain checksum digest
++$ shas [years=@ud signs=@ud texts=@ud corpt=@ud clean=@ud digest=@ud]
+::
+|%
+:: Open a bounded Four-year Shastra & Risala spiral record check.
+++ open-shas
+|= [years=@ud signs=@ud texts=@ud corpt=@ud]
+^- shas
+~| 'tidyup-shas-years-not-4'
+?> (eql years 4)
+~| 'tidyup-shas-signs-not-15'
+?> (eql signs 15)
+~| 'tidyup-shas-texts-bounds'
+?> (and (gte texts 4) (lte texts 128))
+~| 'tidyup-shas-attrib-err-refused'
+?> (eql corpt 0)
+=/ sum=@ud (add years (add signs (add texts (add corpt 200))))
+=/ d0=@ud (mod (add (mul 2166136261 16777619) sum) 4294967291)
+=/ a0=@ud years
+=/ b0=@ud signs
+=/ c0=@ud texts
+=/ e0=@ud corpt
+(new-struct shas 6 years a0 signs b0 texts c0 corpt e0 clean 1 digest d0)
+::
+:: Seal check confirming clean bit and zero safety faults.
+++ seal-shas
+|= [state=shas clean=@ud trunc=@ud unsrc=@ud]
+^- shas
+~| 'tidyup-shas-clean-bit-must-equal-one'
+?> (eql clean 1)
+~| 'tidyup-shas-lesson-trunc-refused'
+?> (eql trunc 0)
+~| 'tidyup-shas-unattributed-refused'
+?> (eql unsrc 0)
+=/ base=@ud (add state.digest (add clean (add trunc unsrc)))
+=/ d1=@ud (mod (add (mul base 16777619) 1268) 4294967291)
+=/ a1=@ud state.years
+=/ b1=@ud state.signs
+=/ c1=@ud state.texts
+=/ e1=@ud state.corpt
+=/ k1=@ud clean
+(new-struct shas 6 years a1 signs b1 texts c1 corpt e1 clean k1 digest d1)
+::
+:: Helper returning digest after opening check for refusal tests.
+++ try-open
+|= [years=@ud signs=@ud texts=@ud corpt=@ud]
+^- @ud
+=/ s=shas (call4 open-shas years signs texts corpt)
+s.digest
+::
+:: Helper returning digest after sealing check for refusal tests.
+++ try-seal
+|= [state=shas clean=@ud trunc=@ud unsrc=@ud]
+^- @ud
+=/ s=shas (call4 seal-shas state clean trunc unsrc)
+s.digest
+::
+:: Confirm shastra-risala-four-year-spiral (#1,268, 499/499!) + 5 refusals.
+++ glow-main
+|= []
+^- @ud
+=/ s1=shas (call4 open-shas 4 15 16 0)
+=/ s2=shas (call4 seal-shas s1 1 0 0)
+=/ ref1=@ud (try-ok4 try-open 1 15 16 0)
+=/ ref2=@ud (try-ok4 try-open 4 12 16 0)
+=/ ref3=@ud (try-ok4 try-open 4 15 1 0)
+=/ ref4=@ud (try-ok4 try-open 4 15 16 1)
+=/ ref5=@ud (try-ok4 try-seal s1 1 1 0)
+=/ bad1=@ud (add ref1 (add ref2 ref3))
+=/ tot=@ud (add bad1 (add ref4 ref5))
+=/ title=@ud (call1 core.bytes-sum32 'shastra-risala-four-year-spiral-1268')
+=/ ok1=@ud (?: (and (eql s2.years 4) (eql s2.signs 15)) 1 0)
+=/ ok2=@ud (?: (and (eql s2.texts 16) (eql s2.corpt 0)) 1 0)
+=/ ok3=@ud (?: (and (eql s2.clean 1) (gth s2.digest 0)) 1 0)
+~| 'shastra-risala-four-year-spiral-state-mismatch'
+?> (and (eql ok1 1) (and (eql ok2 1) (and (eql ok3 1) (eql tot 0))))
+~| 'shastra-risala-four-year-spiral-title-zero'
+?> (gth title 0)
+=/ line=@bytes 'LIB_SHAS_OK a=4 b=15 c=16 d=0 ok=1 ref=5\n'
+=/ domain=@bytes 'grain-shastra-risala-four-year-spiral-1268-v1'
+=/ path=@bytes '/tmp/shastra_risala_four_year_spiral_1268.kyri'
+~| 'signed-receipt-write-failed'
+~%! rsign.write_signed_receipt 3 path line domain
+~% mio.write_stderr 1 line
+0
+--

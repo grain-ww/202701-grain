@@ -1,0 +1,103 @@
+:: 20261230.165006-est -- Bion #1,246 (479/479):
+:: Clear-Written Gemini 4 1.25x/0.05x Prompt-Cache Cost Governor.
+::
+:: Welcome! Keeps Tier-0/Tier-1 static prefixes frozen across 15-movement
+:: orbits for 95% read discounts and opts out single-turn calls!
+::
+/! 65536
+/- mio=../../../modules/tally/metal_io.rye
+/- rsign=../../../modules/tally/receipt_sign.rye
+/- core=../../languages/glow/std/core.glow
+::
+:: Bounded Gemini 4 prompt-cache governor record:
+::   ttlsec : minimum warm cache TTL window sec (exact: 300)
+::   cadnc  : movement keepalive cadence sec (< 240)
+::   discnt : cached read discount percentage (exact: 95)
+::   optou  : single-turn opt-out mode enforced bit (1)
+::   clean  : confirmed invariant clean bit (exact: 1)
+::   digest : deterministic rolling domain checksum digest
++$ pcag [ttlsec=@ud cadnc=@ud discnt=@ud optou=@ud clean=@ud digest=@ud]
+::
+|%
+:: Open a bounded Gemini 4 prompt-cache governor record check.
+++ open-pcag
+|= [ttlsec=@ud cadnc=@ud discnt=@ud optou=@ud]
+^- pcag
+~| 'skislope-pcag-ttl-not-300'
+?> (eql ttlsec 300)
+~| 'skislope-pcag-cadence-above-240'
+?> (and (gte cadnc 1) (lte cadnc 240))
+~| 'skislope-pcag-discnt-not-95'
+?> (eql discnt 95)
+~| 'skislope-pcag-optout-not-1'
+?> (eql optou 1)
+=/ sum=@ud (add ttlsec (add cadnc (add discnt (add optou 168))))
+=/ d0=@ud (mod (add (mul 2166136261 16777619) sum) 4294967291)
+=/ a0=@ud ttlsec
+=/ b0=@ud cadnc
+=/ c0=@ud discnt
+=/ e0=@ud optou
+(new-struct pcag 6 ttlsec a0 cadnc b0 discnt c0 optou e0 clean 1 digest d0)
+::
+:: Seal check confirming clean bit and zero safety faults.
+++ seal-pcag
+|= [state=pcag clean=@ud thras=@ud overb=@ud]
+^- pcag
+~| 'skislope-pcag-clean-bit-must-equal-one'
+?> (eql clean 1)
+~| 'skislope-pcag-cache-thrash-refused'
+?> (eql thras 0)
+~| 'skislope-pcag-budget-over-refused'
+?> (eql overb 0)
+=/ base=@ud (add state.digest (add clean (add thras overb)))
+=/ d1=@ud (mod (add (mul base 16777619) 1246) 4294967291)
+=/ a1=@ud state.ttlsec
+=/ b1=@ud state.cadnc
+=/ c1=@ud state.discnt
+=/ e1=@ud state.optou
+=/ k1=@ud clean
+(new-struct pcag 6 ttlsec a1 cadnc b1 discnt c1 optou e1 clean k1 digest d1)
+::
+:: Helper returning digest after opening check for refusal tests.
+++ try-open
+|= [ttlsec=@ud cadnc=@ud discnt=@ud optou=@ud]
+^- @ud
+=/ s=pcag (call4 open-pcag ttlsec cadnc discnt optou)
+s.digest
+::
+:: Helper returning digest after sealing check for refusal tests.
+++ try-seal
+|= [state=pcag clean=@ud thras=@ud overb=@ud]
+^- @ud
+=/ s=pcag (call4 seal-pcag state clean thras overb)
+s.digest
+::
+:: Confirm gemini4-prefix-cache-governor (#1,246, 479/479!) + 5 refusals.
+++ glow-main
+|= []
+^- @ud
+=/ s1=pcag (call4 open-pcag 300 90 95 1)
+=/ s2=pcag (call4 seal-pcag s1 1 0 0)
+=/ ref1=@ud (try-ok4 try-open 60 90 95 1)
+=/ ref2=@ud (try-ok4 try-open 300 280 95 1)
+=/ ref3=@ud (try-ok4 try-open 300 90 50 1)
+=/ ref4=@ud (try-ok4 try-open 300 90 95 0)
+=/ ref5=@ud (try-ok4 try-seal s1 1 1 0)
+=/ bad1=@ud (add ref1 (add ref2 ref3))
+=/ tot=@ud (add bad1 (add ref4 ref5))
+=/ title=@ud (call1 core.bytes-sum32 'gemini4-prefix-cache-governor-1246')
+=/ ok1=@ud (?: (and (eql s2.ttlsec 300) (eql s2.cadnc 90)) 1 0)
+=/ ok2=@ud (?: (and (eql s2.discnt 95) (eql s2.optou 1)) 1 0)
+=/ ok3=@ud (?: (and (eql s2.clean 1) (gth s2.digest 0)) 1 0)
+~| 'gemini4-prefix-cache-governor-state-mismatch'
+?> (and (eql ok1 1) (and (eql ok2 1) (and (eql ok3 1) (eql tot 0))))
+~| 'gemini4-prefix-cache-governor-title-zero'
+?> (gth title 0)
+=/ line=@bytes 'VORT_PCAG_OK a=300 b=90 c=95 d=1 ok=1 ref=5\n'
+=/ domain=@bytes 'grain-gemini4-prefix-cache-governor-1246-v1'
+=/ path=@bytes '/tmp/gemini4_prefix_cache_governor_1246.kyri'
+~| 'signed-receipt-write-failed'
+~%! rsign.write_signed_receipt 3 path line domain
+~% mio.write_stderr 1 line
+0
+--

@@ -1,0 +1,103 @@
+:: 20261230.164613-est -- Bion #1,236 (470/470):
+:: Clear-Written Dimeroll Balanced Double-Entry Zero-Sum Conservation.
+::
+:: Welcome! Proves every Dimeroll ledger journal sums exactly to zero across
+:: all debit and credit legs with immutable SHA3-256 chain hashes!
+::
+/! 65536
+/- mio=../../../modules/tally/metal_io.rye
+/- rsign=../../../modules/tally/receipt_sign.rye
+/- core=../../languages/glow/std/core.glow
+::
+:: Bounded Dimeroll double-entry zero-sum record:
+::   debit  : total debited amount in bucs (1..10000000)
+::   credi  : total credited amount (must equal debit)
+::   accts  : participating double-entry accounts (2..375)
+::   drift  : unreconciled rounding pennies (exact: 0)
+::   clean  : confirmed invariant clean bit (exact: 1)
+::   digest : deterministic rolling domain checksum digest
++$ dime [debit=@ud credi=@ud accts=@ud drift=@ud clean=@ud digest=@ud]
+::
+|%
+:: Open a bounded Dimeroll double-entry zero-sum record check.
+++ open-dime
+|= [debit=@ud credi=@ud accts=@ud drift=@ud]
+^- dime
+~| 'market-dime-debit-bounds'
+?> (and (gte debit 1) (lte debit 10000000))
+~| 'market-dime-imbalanced-entry'
+?> (eql credi debit)
+~| 'market-dime-accts-bounds'
+?> (and (gte accts 2) (lte accts 375))
+~| 'market-dime-penny-drift-refused'
+?> (eql drift 0)
+=/ sum=@ud (add debit (add credi (add accts (add drift 153))))
+=/ d0=@ud (mod (add (mul 2166136261 16777619) sum) 4294967291)
+=/ a0=@ud debit
+=/ b0=@ud credi
+=/ c0=@ud accts
+=/ e0=@ud drift
+(new-struct dime 6 debit a0 credi b0 accts c0 drift e0 clean 1 digest d0)
+::
+:: Seal check confirming clean bit and zero safety faults.
+++ seal-dime
+|= [state=dime clean=@ud negat=@ud tampr=@ud]
+^- dime
+~| 'market-dime-clean-bit-must-equal-one'
+?> (eql clean 1)
+~| 'market-dime-overdraft-refused'
+?> (eql negat 0)
+~| 'market-dime-chain-tamper-refused'
+?> (eql tampr 0)
+=/ base=@ud (add state.digest (add clean (add negat tampr)))
+=/ d1=@ud (mod (add (mul base 16777619) 1236) 4294967291)
+=/ a1=@ud state.debit
+=/ b1=@ud state.credi
+=/ c1=@ud state.accts
+=/ e1=@ud state.drift
+=/ k1=@ud clean
+(new-struct dime 6 debit a1 credi b1 accts c1 drift e1 clean k1 digest d1)
+::
+:: Helper returning digest after opening check for refusal tests.
+++ try-open
+|= [debit=@ud credi=@ud accts=@ud drift=@ud]
+^- @ud
+=/ s=dime (call4 open-dime debit credi accts drift)
+s.digest
+::
+:: Helper returning digest after sealing check for refusal tests.
+++ try-seal
+|= [state=dime clean=@ud negat=@ud tampr=@ud]
+^- @ud
+=/ s=dime (call4 seal-dime state clean negat tampr)
+s.digest
+::
+:: Confirm dimeroll-double-entry-law (#1,236, 470/470!) + 5 refusals.
+++ glow-main
+|= []
+^- @ud
+=/ s1=dime (call4 open-dime 50000 50000 32 0)
+=/ s2=dime (call4 seal-dime s1 1 0 0)
+=/ ref1=@ud (try-ok4 try-open 0 50000 32 0)
+=/ ref2=@ud (try-ok4 try-open 50000 49999 32 0)
+=/ ref3=@ud (try-ok4 try-open 50000 50000 1 0)
+=/ ref4=@ud (try-ok4 try-open 50000 50000 32 1)
+=/ ref5=@ud (try-ok4 try-seal s1 1 1 0)
+=/ bad1=@ud (add ref1 (add ref2 ref3))
+=/ tot=@ud (add bad1 (add ref4 ref5))
+=/ title=@ud (call1 core.bytes-sum32 'dimeroll-double-entry-law-1236')
+=/ ok1=@ud (?: (and (eql s2.debit 50000) (eql s2.credi 50000)) 1 0)
+=/ ok2=@ud (?: (and (eql s2.accts 32) (eql s2.drift 0)) 1 0)
+=/ ok3=@ud (?: (and (eql s2.clean 1) (gth s2.digest 0)) 1 0)
+~| 'dimeroll-double-entry-law-state-mismatch'
+?> (and (eql ok1 1) (and (eql ok2 1) (and (eql ok3 1) (eql tot 0))))
+~| 'dimeroll-double-entry-law-title-zero'
+?> (gth title 0)
+=/ line=@bytes 'MKT_DIME_OK a=50000 b=50000 c=32 d=0 ok=1 ref=5\n'
+=/ domain=@bytes 'grain-dimeroll-double-entry-law-1236-v1'
+=/ path=@bytes '/tmp/dimeroll_double_entry_law_1236.kyri'
+~| 'signed-receipt-write-failed'
+~%! rsign.write_signed_receipt 3 path line domain
+~% mio.write_stderr 1 line
+0
+--

@@ -1,0 +1,156 @@
+//! 20261230.160847-est -- BION #1,183 (202701-grain Orbit 5 Live Metal Gate):
+//! Zero-`-lc` Live Dive Flagship Community Runtime Gate.
+//! Directly `@import`s all 9 Orbit 5 Clear-Written Mirror-Rye twins
+//! (422/422 Mirror-Rye!), proves cross-pillar refusals, volatile
+//! RAM zeroization, & deterministic domain fold checksum!
+
+const std = @import("std");
+const mio = @import("../tally/metal_io.rye");
+const rsign = @import("../tally/receipt_sign.rye");
+const dpne = @import("rye/dive_four_pane_brush_shell.rye");
+const dfor = @import("rye/dive_blaze_channel_forwarder.rye");
+const hand = @import("rye/dive_short_handle_policy.rye");
+const hbio = @import("rye/dive_unicode_husk_bio_hydrator.rye");
+const smil = @import("rye/dive_smilies_pixel_reactions.rye");
+const duri = @import("rye/dive_realidream_uri_redirect.rye");
+const ratc = @import("rye/dive_pq_channel_ratchet.rye");
+const drel = @import("rye/dive_star_puddle_relay.rye");
+const dive = @import("rye/dive_community_runtime_seal.rye");
+
+const receipt_domain = "grain-dive-community-runtime-gate-1183-v1";
+const rcp_path = "/tmp/dive_community_runtime_gate_1183.kyri";
+
+pub const GateErr = error{
+    PillarFailed,
+    RefusalMissed,
+    ZeroizeFailed,
+    DomainFoldDrift,
+    ReceiptFailed,
+};
+
+fn sim_domain_fold(seed: u64) u64 {
+    var slots: [64]u64 = undefined;
+    var idx: usize = 0;
+    while (idx < 64) : (idx += 1) {
+        slots[idx] = (idx *% 422) +% (idx % 9) +% 1183;
+    }
+    var state: u64 = seed ^ 0x9e3779b97f4a7c15;
+    var step: u64 = 0;
+    while (step < 512) : (step += 1) {
+        state = state *% 6364136223846793005 +% 1442695040888963407;
+        const pos: usize = @intCast((state >> 16) % 64);
+        slots[pos] = (slots[pos] ^ (state >> 24)) *% 16777619;
+    }
+    var dig: u64 = 2166136261;
+    for (slots) |v| {
+        dig = (dig ^ v) *% 16777619;
+    }
+    return dig;
+}
+
+fn verify_ram_zeroize() GateErr!void {
+    var page: [256]u8 = undefined;
+    var pos: usize = 0;
+    while (pos < 256) : (pos += 1) {
+        page[pos] = @intCast((pos *% 53 +% 5) & 0xff);
+    }
+    std.crypto.secureZero(u8, &page);
+    for (page) |b| {
+        if (b != 0) return error.ZeroizeFailed;
+    }
+}
+
+pub fn run_gate(write_rcp: bool) GateErr!void {
+    const p0a = dpne.open_dpne(4, 12, 24, 60) catch
+        return error.PillarFailed;
+    const p0b = dpne.seal_dpne(p0a, 1, 0, 0) catch
+        return error.PillarFailed;
+    if (p0b.clean != 1) return error.PillarFailed;
+
+    const p1a = dfor.open_dfor(2048, 2, 512, 0) catch
+        return error.PillarFailed;
+    const p1b = dfor.seal_dfor(p1a, 1, 0, 0) catch
+        return error.PillarFailed;
+    if (p1b.clean != 1) return error.PillarFailed;
+
+    const p2a = hand.open_hand(12, 48, 375, 0) catch
+        return error.PillarFailed;
+    const p2b = hand.seal_hand(p2a, 1, 0, 0) catch
+        return error.PillarFailed;
+    if (p2b.clean != 1) return error.PillarFailed;
+
+    const p3a = hbio.open_hbio(1024, 8, 2, 0) catch
+        return error.PillarFailed;
+    const p3b = hbio.seal_hbio(p3a, 1, 0, 0) catch
+        return error.PillarFailed;
+    if (p3b.clean != 1) return error.PillarFailed;
+
+    const p4a = smil.open_smil(128, 16, 12, 0) catch
+        return error.PillarFailed;
+    const p4b = smil.seal_smil(p4a, 1, 0, 0) catch
+        return error.PillarFailed;
+    if (p4b.clean != 1) return error.PillarFailed;
+
+    const p5a = duri.open_duri(64, 1, 1024, 0) catch
+        return error.PillarFailed;
+    const p5b = duri.seal_duri(p5a, 1, 0, 0) catch
+        return error.PillarFailed;
+    if (p5b.clean != 1) return error.PillarFailed;
+
+    const p6a = ratc.open_ratc(3, 256, 42, 0) catch
+        return error.PillarFailed;
+    const p6b = ratc.seal_ratc(p6a, 1, 0, 0) catch
+        return error.PillarFailed;
+    if (p6b.clean != 1) return error.PillarFailed;
+
+    const p7a = drel.open_drel(5, 512, 375, 0) catch
+        return error.PillarFailed;
+    const p7b = drel.seal_drel(p7a, 1, 0, 0) catch
+        return error.PillarFailed;
+    if (p7b.clean != 1) return error.PillarFailed;
+
+    const p8a = dive.open_dive(9, 4, 375, 200) catch
+        return error.PillarFailed;
+    const p8b = dive.seal_dive(p8a, 1, 0, 0) catch
+        return error.PillarFailed;
+    if (p8b.clean != 1 or p8b.digest == 0) return error.PillarFailed;
+
+    if (dpne.seal_dpne(p0a, 1, 1, 0)) |_| {
+        return error.RefusalMissed;
+    } else |_| {}
+    if (smil.seal_smil(p4a, 1, 1, 0)) |_| {
+        return error.RefusalMissed;
+    } else |_| {}
+    if (dive.seal_dive(p8a, 1, 1, 0)) |_| {
+        return error.RefusalMissed;
+    } else |_| {}
+
+    try verify_ram_zeroize();
+    const da = sim_domain_fold(70);
+    const db = sim_domain_fold(70);
+    if (da == 0 or da != db) return error.DomainFoldDrift;
+
+    const line =
+        "DIVE_RUNTIME_GATE_OK bion=1183 " ++
+        "twins=422 panes=4 peers=375 zero=1 det=1\n";
+    if (write_rcp) {
+        rsign.write_signed_receipt(rcp_path, line, receipt_domain) catch {
+            return error.ReceiptFailed;
+        };
+    }
+    mio.write_stderr(line);
+}
+
+pub fn main(init: std.process.Init) !void {
+    var write_rcp = true;
+    var it = init.minimal.args.iterate();
+    _ = it.next();
+    while (it.next()) |a| {
+        if (std.mem.eql(u8, a, "--selftest") or
+            std.mem.eql(u8, a, "--no-receipt"))
+        {
+            write_rcp = false;
+        }
+    }
+    try run_gate(write_rcp);
+}

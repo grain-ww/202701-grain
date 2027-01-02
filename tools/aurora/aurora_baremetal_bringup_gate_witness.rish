@@ -1,0 +1,24 @@
+# 20261230.154107-est -- Witness for BION #1,153 (Orbit 2 Live Metal Gate):
+# Unified Ring-0 Zero-`-lc` Aurora RV64GC & Blazepod Bring-Up Gate.
+
+let rye = "./languages/rye/bin/rye"
+let src = "modules/aurora/aurora_baremetal_bringup_gate.rye"
+let pen = "tools/.build/aurora_baremetal_bringup_gate_1153_pen"
+let bin = pen + "/aurora_baremetal_bringup_gate"
+let rcp = "/tmp/aurora_baremetal_bringup_gate_1153.kyri"
+
+let mk = "rm -rf " + pen + " " + rcp + " && mkdir -p " + pen
+assert (run ["sh" "-c" mk]).ok else "mk"
+let b = run [rye "build" src ("-femit-bin=" + bin)]
+assert b.ok else ("build failed: " + b.err + b.out)
+let r = run [bin]
+assert r.ok else ("run failed: " + r.err + r.out)
+let out = r.out + r.err
+let want = "AURORA_BOOT_GATE_OK bion=1153 twins=395 arch=rv64gc modes=2 zero=1 det=1"
+assert (out contains want) else ("bad out: " + out)
+
+let chk = "test -s " + rcp + " && grep -q 'sig ' " + rcp
+assert (run ["sh" "-c" chk]).ok else "missing signed receipt"
+assert (run ["rm" "-f" rcp]).ok else "rm receipt"
+let msg = "GREEN: aurora_baremetal_bringup_gate -- #1,153 (1,329 Conf!) OK!"
+say msg

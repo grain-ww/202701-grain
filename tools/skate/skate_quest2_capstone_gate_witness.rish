@@ -1,0 +1,24 @@
+# 20261230.161149-est -- Witness for BION #1,193 (Orbit 6 Live Metal Gate):
+# Quest 2 Capstone Zero-`-lc` Live Skate 375 & Citizen Surface Gate.
+
+let rye = "./languages/rye/bin/rye"
+let src = "modules/skate/skate_quest2_capstone_gate.rye"
+let pen = "tools/.build/skate_quest2_capstone_gate_1193_pen"
+let bin = pen + "/skate_quest2_capstone_gate"
+let rcp = "/tmp/skate_quest2_capstone_gate_1193.kyri"
+
+let mk = "rm -rf " + pen + " " + rcp + " && mkdir -p " + pen
+assert (run ["sh" "-c" mk]).ok else "mk"
+let b = run [rye "build" src ("-femit-bin=" + bin)]
+assert b.ok else ("build failed: " + b.err + b.out)
+let r = run [bin]
+assert r.ok else ("run failed: " + r.err + r.out)
+let out = r.out + r.err
+let want = "SKATE_QUEST2_GATE_OK bion=1193 twins=431 peers=375 apps=4 zero=1 det=1"
+assert (out contains want) else ("bad out: " + out)
+
+let chk = "test -s " + rcp + " && grep -q 'sig ' " + rcp
+assert (run ["sh" "-c" chk]).ok else "missing signed receipt"
+assert (run ["rm" "-f" rcp]).ok else "rm receipt"
+let msg = "GREEN: skate_quest2_capstone_gate -- #1,193 (1,369 Conf!) OK!"
+say msg

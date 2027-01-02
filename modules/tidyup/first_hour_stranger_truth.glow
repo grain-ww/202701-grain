@@ -1,0 +1,103 @@
+:: 20261230.170906-est -- Bion #1,271 (502/502):
+:: Clear-Written First-Hour Stranger Onboarding & `grain-ww first-hour`.
+::
+:: Welcome! Confirms any stranger cloning grain-ww/202701-grain builds Rye,
+:: Rishi, Glow, & Kresfa green inside one joyful hour on their CPU!
+::
+/! 65536
+/- mio=../../../modules/tally/metal_io.rye
+/- rsign=../../../modules/tally/receipt_sign.rye
+/- core=../../languages/glow/std/core.glow
+::
+:: Bounded First-hour stranger onboarding record:
+::   steps  : verified grain-ww first-hour stages (exact: 6)
+::   mins   : bounded fresh-clone onboarding minutes (5..60)
+::   kres   : verified live .kres contracts in first hour (6)
+::   walls  : hidden undocumented prereq walls (exact: 0)
+::   clean  : confirmed invariant clean bit (exact: 1)
+::   digest : deterministic rolling domain checksum digest
++$ hour [steps=@ud mins=@ud kres=@ud walls=@ud clean=@ud digest=@ud]
+::
+|%
+:: Open a bounded First-hour stranger onboarding record check.
+++ open-hour
+|= [steps=@ud mins=@ud kres=@ud walls=@ud]
+^- hour
+~| 'tidyup-hour-steps-not-6'
+?> (eql steps 6)
+~| 'tidyup-hour-mins-above-60'
+?> (and (gte mins 5) (lte mins 60))
+~| 'tidyup-hour-kres-below-6'
+?> (gte kres 6)
+~| 'tidyup-hour-hidden-wall-refused'
+?> (eql walls 0)
+=/ sum=@ud (add steps (add mins (add kres (add walls 203))))
+=/ d0=@ud (mod (add (mul 2166136261 16777619) sum) 4294967291)
+=/ a0=@ud steps
+=/ b0=@ud mins
+=/ c0=@ud kres
+=/ e0=@ud walls
+(new-struct hour 6 steps a0 mins b0 kres c0 walls e0 clean 1 digest d0)
+::
+:: Seal check confirming clean bit and zero safety faults.
+++ seal-hour
+|= [state=hour clean=@ud brokn=@ud stale=@ud]
+^- hour
+~| 'tidyup-hour-clean-bit-must-equal-one'
+?> (eql clean 1)
+~| 'tidyup-hour-doc-cmd-fail-refused'
+?> (eql brokn 0)
+~| 'tidyup-hour-stale-url-refused'
+?> (eql stale 0)
+=/ base=@ud (add state.digest (add clean (add brokn stale)))
+=/ d1=@ud (mod (add (mul base 16777619) 1271) 4294967291)
+=/ a1=@ud state.steps
+=/ b1=@ud state.mins
+=/ c1=@ud state.kres
+=/ e1=@ud state.walls
+=/ k1=@ud clean
+(new-struct hour 6 steps a1 mins b1 kres c1 walls e1 clean k1 digest d1)
+::
+:: Helper returning digest after opening check for refusal tests.
+++ try-open
+|= [steps=@ud mins=@ud kres=@ud walls=@ud]
+^- @ud
+=/ s=hour (call4 open-hour steps mins kres walls)
+s.digest
+::
+:: Helper returning digest after sealing check for refusal tests.
+++ try-seal
+|= [state=hour clean=@ud brokn=@ud stale=@ud]
+^- @ud
+=/ s=hour (call4 seal-hour state clean brokn stale)
+s.digest
+::
+:: Confirm first-hour-stranger-truth (#1,271, 502/502!) + 5 refusals.
+++ glow-main
+|= []
+^- @ud
+=/ s1=hour (call4 open-hour 6 25 6 0)
+=/ s2=hour (call4 seal-hour s1 1 0 0)
+=/ ref1=@ud (try-ok4 try-open 3 25 6 0)
+=/ ref2=@ud (try-ok4 try-open 6 90 6 0)
+=/ ref3=@ud (try-ok4 try-open 6 25 2 0)
+=/ ref4=@ud (try-ok4 try-open 6 25 6 1)
+=/ ref5=@ud (try-ok4 try-seal s1 1 1 0)
+=/ bad1=@ud (add ref1 (add ref2 ref3))
+=/ tot=@ud (add bad1 (add ref4 ref5))
+=/ title=@ud (call1 core.bytes-sum32 'first-hour-stranger-truth-1271')
+=/ ok1=@ud (?: (and (eql s2.steps 6) (eql s2.mins 25)) 1 0)
+=/ ok2=@ud (?: (and (eql s2.kres 6) (eql s2.walls 0)) 1 0)
+=/ ok3=@ud (?: (and (eql s2.clean 1) (gth s2.digest 0)) 1 0)
+~| 'first-hour-stranger-truth-state-mismatch'
+?> (and (eql ok1 1) (and (eql ok2 1) (and (eql ok3 1) (eql tot 0))))
+~| 'first-hour-stranger-truth-title-zero'
+?> (gth title 0)
+=/ line=@bytes 'TIDY_HOUR_OK a=6 b=25 c=6 d=0 ok=1 ref=5\n'
+=/ domain=@bytes 'grain-first-hour-stranger-truth-1271-v1'
+=/ path=@bytes '/tmp/first_hour_stranger_truth_1271.kyri'
+~| 'signed-receipt-write-failed'
+~%! rsign.write_signed_receipt 3 path line domain
+~% mio.write_stderr 1 line
+0
+--

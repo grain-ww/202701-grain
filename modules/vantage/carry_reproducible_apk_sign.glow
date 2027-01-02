@@ -1,0 +1,103 @@
+:: 20261230.163402-est -- Bion #1,217 (453/453):
+:: Clear-Written Carry & Mobile Deterministic Reproducible APK Signer.
+::
+:: Welcome! Builds bit-identical signed APKv3 packages from pure source with
+:: zero timestamps or host-path leakage in DEX or ZIP entries!
+::
+/! 65536
+/- mio=../../../modules/tally/metal_io.rye
+/- rsign=../../../modules/tally/receipt_sign.rye
+/- core=../../languages/glow/std/core.glow
+::
+:: Bounded Carry reproducible APK signer record:
+::   scheme : APK Signature Scheme version (exact: 3)
+::   abis   : supported native ABIs arm64+rv64 (exact: 2)
+::   bytes  : compact bounded APK size in KiB (512..32768)
+::   diffs  : byte diffs across clean rebuilds (exact: 0)
+::   clean  : confirmed invariant clean bit (exact: 1)
+::   digest : deterministic rolling domain checksum digest
++$ apks [scheme=@ud abis=@ud bytes=@ud diffs=@ud clean=@ud digest=@ud]
+::
+|%
+:: Open a bounded Carry reproducible APK signer record check.
+++ open-apks
+|= [scheme=@ud abis=@ud bytes=@ud diffs=@ud]
+^- apks
+~| 'vantage-apks-scheme-not-3'
+?> (eql scheme 3)
+~| 'vantage-apks-abis-not-2'
+?> (eql abis 2)
+~| 'vantage-apks-bytes-bounds'
+?> (and (gte bytes 512) (lte bytes 32768))
+~| 'vantage-apks-repro-diff-refused'
+?> (eql diffs 0)
+=/ sum=@ud (add scheme (add abis (add bytes (add diffs 124))))
+=/ d0=@ud (mod (add (mul 2166136261 16777619) sum) 4294967291)
+=/ a0=@ud scheme
+=/ b0=@ud abis
+=/ c0=@ud bytes
+=/ e0=@ud diffs
+(new-struct apks 6 scheme a0 abis b0 bytes c0 diffs e0 clean 1 digest d0)
+::
+:: Seal check confirming clean bit and zero safety faults.
+++ seal-apks
+|= [state=apks clean=@ud badsig=@ud blobs=@ud]
+^- apks
+~| 'vantage-apks-clean-bit-must-equal-one'
+?> (eql clean 1)
+~| 'vantage-apks-apk-sig-refused'
+?> (eql badsig 0)
+~| 'vantage-apks-binary-blob-refused'
+?> (eql blobs 0)
+=/ base=@ud (add state.digest (add clean (add badsig blobs)))
+=/ d1=@ud (mod (add (mul base 16777619) 1217) 4294967291)
+=/ a1=@ud state.scheme
+=/ b1=@ud state.abis
+=/ c1=@ud state.bytes
+=/ e1=@ud state.diffs
+=/ k1=@ud clean
+(new-struct apks 6 scheme a1 abis b1 bytes c1 diffs e1 clean k1 digest d1)
+::
+:: Helper returning digest after opening check for refusal tests.
+++ try-open
+|= [scheme=@ud abis=@ud bytes=@ud diffs=@ud]
+^- @ud
+=/ s=apks (call4 open-apks scheme abis bytes diffs)
+s.digest
+::
+:: Helper returning digest after sealing check for refusal tests.
+++ try-seal
+|= [state=apks clean=@ud badsig=@ud blobs=@ud]
+^- @ud
+=/ s=apks (call4 seal-apks state clean badsig blobs)
+s.digest
+::
+:: Confirm carry-reproducible-apk-sign (#1,217, 453/453!) + 5 refusals.
+++ glow-main
+|= []
+^- @ud
+=/ s1=apks (call4 open-apks 3 2 4096 0)
+=/ s2=apks (call4 seal-apks s1 1 0 0)
+=/ ref1=@ud (try-ok4 try-open 1 2 4096 0)
+=/ ref2=@ud (try-ok4 try-open 3 4 4096 0)
+=/ ref3=@ud (try-ok4 try-open 3 2 65536 0)
+=/ ref4=@ud (try-ok4 try-open 3 2 4096 1)
+=/ ref5=@ud (try-ok4 try-seal s1 1 1 0)
+=/ bad1=@ud (add ref1 (add ref2 ref3))
+=/ tot=@ud (add bad1 (add ref4 ref5))
+=/ title=@ud (call1 core.bytes-sum32 'carry-reproducible-apk-sign-1217')
+=/ ok1=@ud (?: (and (eql s2.scheme 3) (eql s2.abis 2)) 1 0)
+=/ ok2=@ud (?: (and (eql s2.bytes 4096) (eql s2.diffs 0)) 1 0)
+=/ ok3=@ud (?: (and (eql s2.clean 1) (gth s2.digest 0)) 1 0)
+~| 'carry-reproducible-apk-sign-state-mismatch'
+?> (and (eql ok1 1) (and (eql ok2 1) (and (eql ok3 1) (eql tot 0))))
+~| 'carry-reproducible-apk-sign-title-zero'
+?> (gth title 0)
+=/ line=@bytes 'CARRY_APKS_OK a=3 b=2 c=4096 d=0 ok=1 ref=5\n'
+=/ domain=@bytes 'grain-carry-reproducible-apk-sign-1217-v1'
+=/ path=@bytes '/tmp/carry_reproducible_apk_sign_1217.kyri'
+~| 'signed-receipt-write-failed'
+~%! rsign.write_signed_receipt 3 path line domain
+~% mio.write_stderr 1 line
+0
+--

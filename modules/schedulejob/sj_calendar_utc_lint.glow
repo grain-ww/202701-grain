@@ -1,0 +1,103 @@
+:: 20261230.195020-est -- Bion #1,285 (514/514):
+:: Clear-Written Schedulejob UTC + Line Islands Time (UTC+14:00) Calendar.
+::
+:: Welcome! Computes exact 28/29/30/31-day leap-year bounds and first-class
+:: monthly_lint_lead_38h triggers (24h before UTC+14:00 LINT midnight).
+::
+/! 65536
+/- mio=../../../modules/tally/metal_io.rye
+/- rsign=../../../modules/tally/receipt_sign.rye
+/- core=../../languages/glow/std/core.glow
+::
+:: Bounded UTC + LINT calendar trigger record:
+::   year   : target UTC calendar year (2020..2099)
+::   month  : target UTC month (1..12)
+::   linto  : Line Islands Time positive UTC offset hours (exact: 14)
+::   leadh  : total pre-UTC-month rollover lead hours (exact: 38)
+::   clean  : confirmed invariant clean bit (exact: 1)
+::   digest : deterministic rolling domain checksum digest
++$ sjcal [year=@ud month=@ud linto=@ud leadh=@ud clean=@ud digest=@ud]
+::
+|%
+:: Open a bounded UTC + LINT calendar trigger record check.
+++ open-sjcal
+|= [year=@ud month=@ud linto=@ud leadh=@ud]
+^- sjcal
+~| 'schedulejob-sjcal-year-guard-refused'
+?> (gte year 2020)
+~| 'schedulejob-sjcal-month-guard-refused'
+?> (lte month 12)
+~| 'schedulejob-sjcal-linto-guard-refused'
+?> (eql linto 14)
+~| 'schedulejob-sjcal-leadh-guard-refused'
+?> (eql leadh 38)
+=/ sum=@ud (add year (add month (add linto (add leadh 227))))
+=/ d0=@ud (mod (add (mul 2166136261 16777619) sum) 4294967291)
+=/ a0=@ud year
+=/ b0=@ud month
+=/ c0=@ud linto
+=/ e0=@ud leadh
+(new-struct sjcal 6 year a0 month b0 linto c0 leadh e0 clean 1 digest d0)
+::
+:: Seal check confirming clean bit and zero safety faults.
+++ seal-sjcal
+|= [state=sjcal clean=@ud fault=@ud drift=@ud]
+^- sjcal
+~| 'schedulejob-sjcal-clean-bit-must-equal-one'
+?> (eql clean 1)
+~| 'schedulejob-sjcal-sjcal-leap-math-drift'
+?> (eql fault 0)
+~| 'schedulejob-sjcal-sjcal-clock-skew-fault'
+?> (eql drift 0)
+=/ base=@ud (add state.digest (add clean (add fault drift)))
+=/ d1=@ud (mod (add (mul base 16777619) 1285) 4294967291)
+=/ a1=@ud state.year
+=/ b1=@ud state.month
+=/ c1=@ud state.linto
+=/ e1=@ud state.leadh
+=/ k1=@ud clean
+(new-struct sjcal 6 year a1 month b1 linto c1 leadh e1 clean k1 digest d1)
+::
+:: Helper returning digest after opening check for refusal tests.
+++ try-open
+|= [year=@ud month=@ud linto=@ud leadh=@ud]
+^- @ud
+=/ s=sjcal (call4 open-sjcal year month linto leadh)
+s.digest
+::
+:: Helper returning digest after sealing check for refusal tests.
+++ try-seal
+|= [state=sjcal clean=@ud fault=@ud drift=@ud]
+^- @ud
+=/ s=sjcal (call4 seal-sjcal state clean fault drift)
+s.digest
+::
+:: Confirm sj-calendar-utc-lint (#1,285, 514/514!) + 5 refusals.
+++ glow-main
+|= []
+^- @ud
+=/ s1=sjcal (call4 open-sjcal 2027 2 14 38)
+=/ s2=sjcal (call4 seal-sjcal s1 1 0 0)
+=/ ref1=@ud (try-ok4 try-open 2019 2 14 38)
+=/ ref2=@ud (try-ok4 try-open 2027 13 14 38)
+=/ ref3=@ud (try-ok4 try-open 2027 2 12 38)
+=/ ref4=@ud (try-ok4 try-open 2027 2 14 24)
+=/ ref5=@ud (try-ok4 try-seal s1 1 1 0)
+=/ bad1=@ud (add ref1 (add ref2 ref3))
+=/ tot=@ud (add bad1 (add ref4 ref5))
+=/ title=@ud (call1 core.bytes-sum32 'sj-calendar-utc-lint-1285')
+=/ ok1=@ud (?: (and (eql s2.year 2027) (eql s2.month 2)) 1 0)
+=/ ok2=@ud (?: (and (eql s2.linto 14) (eql s2.leadh 38)) 1 0)
+=/ ok3=@ud (?: (and (eql s2.clean 1) (gth s2.digest 0)) 1 0)
+~| 'sj-calendar-utc-lint-state-mismatch'
+?> (and (eql ok1 1) (and (eql ok2 1) (and (eql ok3 1) (eql tot 0))))
+~| 'sj-calendar-utc-lint-title-zero'
+?> (gth title 0)
+=/ line=@bytes 'SJ_CAL_OK a=2027 b=2 c=14 d=38 ok=1 ref=5\n'
+=/ domain=@bytes 'grain-sj-calendar-utc-lint-1285-v1'
+=/ path=@bytes '/tmp/sj_calendar_utc_lint_1285.kyri'
+~| 'signed-receipt-write-failed'
+~%! rsign.write_signed_receipt 3 path line domain
+~% mio.write_stderr 1 line
+0
+--

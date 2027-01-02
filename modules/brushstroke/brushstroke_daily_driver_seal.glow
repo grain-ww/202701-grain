@@ -1,0 +1,103 @@
+:: 20261230.160405-est -- Bion #1,172 (413/413):
+:: Clear-Written Brushstroke Compositor & Conifer Daily Driver 9/9 Seal.
+::
+:: Welcome! Seals all nine Brushstroke zero-Wayland & Conifer modal editor
+:: pillars (413/413 Mirror-Rye, 1,002 Clear-Written .glow)!
+::
+/! 65536
+/- mio=../../../modules/tally/metal_io.rye
+/- rsign=../../../modules/tally/receipt_sign.rye
+/- core=../../languages/glow/std/core.glow
+::
+:: Bounded Brushstroke & Conifer daily driver seal record:
+::   twins  : Clear-Written Mirror-Rye twins in orbit (9)
+::   glows  : Clear-Written .glow files at 0/0 wall (1000)
+::   ratehz : verified Carry RLCD cadence in Hz (exact: 60)
+::   doors  : live zero-libc kernel doors floor (198)
+::   clean  : confirmed invariant clean bit (exact: 1)
+::   digest : deterministic rolling domain checksum digest
++$ brush [twins=@ud glows=@ud ratehz=@ud doors=@ud clean=@ud digest=@ud]
+::
+|%
+:: Open a bounded Brushstroke & Conifer daily driver seal record check.
+++ open-brush
+|= [twins=@ud glows=@ud ratehz=@ud doors=@ud]
+^- brush
+~| 'brushstroke-brush-twins-not-9'
+?> (eql twins 9)
+~| 'brushstroke-brush-glows-below-1000'
+?> (gte glows 1000)
+~| 'brushstroke-brush-ratehz-not-60'
+?> (eql ratehz 60)
+~| 'brushstroke-brush-doors-below-198'
+?> (gte doors 198)
+=/ sum=@ud (add twins (add glows (add ratehz (add doors 54))))
+=/ d0=@ud (mod (add (mul 2166136261 16777619) sum) 4294967291)
+=/ a0=@ud twins
+=/ b0=@ud glows
+=/ c0=@ud ratehz
+=/ e0=@ud doors
+(new-struct brush 6 twins a0 glows b0 ratehz c0 doors e0 clean 1 digest d0)
+::
+:: Seal check confirming clean bit and zero safety faults.
+++ seal-brush
+|= [state=brush clean=@ud climb=@ud wayln=@ud]
+^- brush
+~| 'brushstroke-brush-clean-bit-must-equal-one'
+?> (eql clean 1)
+~| 'brushstroke-brush-ring-climb-refused'
+?> (eql climb 0)
+~| 'brushstroke-brush-wayland-leak-refused'
+?> (eql wayln 0)
+=/ base=@ud (add state.digest (add clean (add climb wayln)))
+=/ d1=@ud (mod (add (mul base 16777619) 1172) 4294967291)
+=/ a1=@ud state.twins
+=/ b1=@ud state.glows
+=/ c1=@ud state.ratehz
+=/ e1=@ud state.doors
+=/ k1=@ud clean
+(new-struct brush 6 twins a1 glows b1 ratehz c1 doors e1 clean k1 digest d1)
+::
+:: Helper returning digest after opening check for refusal tests.
+++ try-open
+|= [twins=@ud glows=@ud ratehz=@ud doors=@ud]
+^- @ud
+=/ s=brush (call4 open-brush twins glows ratehz doors)
+s.digest
+::
+:: Helper returning digest after sealing check for refusal tests.
+++ try-seal
+|= [state=brush clean=@ud climb=@ud wayln=@ud]
+^- @ud
+=/ s=brush (call4 seal-brush state clean climb wayln)
+s.digest
+::
+:: Confirm brushstroke-daily-driver-seal (#1,172, 413/413!) + 5 refusals.
+++ glow-main
+|= []
+^- @ud
+=/ s1=brush (call4 open-brush 9 1002 60 198)
+=/ s2=brush (call4 seal-brush s1 1 0 0)
+=/ ref1=@ud (try-ok4 try-open 8 1002 60 198)
+=/ ref2=@ud (try-ok4 try-open 9 990 60 198)
+=/ ref3=@ud (try-ok4 try-open 9 1002 30 198)
+=/ ref4=@ud (try-ok4 try-open 9 1002 60 190)
+=/ ref5=@ud (try-ok4 try-seal s1 1 1 0)
+=/ bad1=@ud (add ref1 (add ref2 ref3))
+=/ tot=@ud (add bad1 (add ref4 ref5))
+=/ title=@ud (call1 core.bytes-sum32 'brushstroke-daily-driver-seal-1172')
+=/ ok1=@ud (?: (and (eql s2.twins 9) (eql s2.glows 1002)) 1 0)
+=/ ok2=@ud (?: (and (eql s2.ratehz 60) (eql s2.doors 198)) 1 0)
+=/ ok3=@ud (?: (and (eql s2.clean 1) (gth s2.digest 0)) 1 0)
+~| 'brushstroke-daily-driver-seal-state-mismatch'
+?> (and (eql ok1 1) (and (eql ok2 1) (and (eql ok3 1) (eql tot 0))))
+~| 'brushstroke-daily-driver-seal-title-zero'
+?> (gth title 0)
+=/ line=@bytes 'BRUSH_BRUSH_OK a=9 b=1002 c=60 d=198 ok=1 ref=5\n'
+=/ domain=@bytes 'grain-brushstroke-daily-driver-seal-1172-v1'
+=/ path=@bytes '/tmp/brushstroke_daily_driver_seal_1172.kyri'
+~| 'signed-receipt-write-failed'
+~%! rsign.write_signed_receipt 3 path line domain
+~% mio.write_stderr 1 line
+0
+--

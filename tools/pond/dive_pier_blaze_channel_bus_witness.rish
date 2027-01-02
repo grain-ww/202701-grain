@@ -1,0 +1,27 @@
+# 20261230.212700-est -- Witness for Bion #1,334 (558/558):
+# Native Zero-Python verification of modules/pond/dive_pier_blaze_channel_bus.glow.
+
+let cli = "./tools/.build/grain-ww"
+let rye = "./languages/rye/bin/rye"
+let src = "modules/pond/dive_pier_blaze_channel_bus.glow"
+let mir = "modules/pond/rye/dive_pier_blaze_channel_bus.rye"
+let pen = "tools/.build/dive_pier_blaze_channel_bus_1334_pen"
+let bin = pen + "/dive_pier_blaze_channel_bus"
+let rcp = "/tmp/dive_pier_blaze_channel_bus_1334.kyri"
+
+assert (run [cli "tidyup" "check" src]).ok else "tidyup failed"
+assert (run [cli "glow" "lower" src "--check"]).ok else "mirror parity failed"
+let mk = "rm -rf " + pen + " " + rcp + " && mkdir -p " + pen
+assert (run ["sh" "-c" mk]).ok else "mk"
+let b = run [rye "build" mir ("-femit-bin=" + bin)]
+assert b.ok else ("build failed: " + b.err + b.out)
+let r = run [bin]
+assert r.ok else ("run failed: " + r.err + r.out)
+let out = r.out + r.err
+let want = "DIVE_BUS_1334_OK"
+assert (out contains want) else ("bad out: " + out)
+let chk = "test -s " + rcp + " && grep -q 'sig ' " + rcp
+assert (run ["sh" "-c" chk]).ok else "missing signed receipt"
+assert (run ["rm" "-f" rcp]).ok else "rm receipt"
+let msg = "GREEN: dive_pier_blaze_channel_bus -- #1,334 (558/558!) OK!"
+say msg

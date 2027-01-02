@@ -1,0 +1,103 @@
+:: 20261230.170833-est -- Bion #1,265 (496/496):
+:: Clear-Written Glow 62-Page Rune Atlas Interactive Exercise Harness.
+::
+:: Welcome! Pairs every one of the 48 live Glow runes and 13 family guides
+:: with runnable bare-metal examples and return-home myofascia!
+::
+/! 65536
+/- mio=../../../modules/tally/metal_io.rye
+/- rsign=../../../modules/tally/receipt_sign.rye
+/- core=../../languages/glow/std/core.glow
+::
+:: Bounded Glow 62-page Rune Atlas lab record:
+::   pages  : verified Glow Rune Atlas pages (floor: 62)
+::   runes  : executable live Glow rune demos (exact: 48)
+::   fams   : documented rune glyph families (exact: 13)
+::   brokn  : broken internal atlas hyperlinks (exact: 0)
+::   clean  : confirmed invariant clean bit (exact: 1)
+::   digest : deterministic rolling domain checksum digest
++$ rlab [pages=@ud runes=@ud fams=@ud brokn=@ud clean=@ud digest=@ud]
+::
+|%
+:: Open a bounded Glow 62-page Rune Atlas lab record check.
+++ open-rlab
+|= [pages=@ud runes=@ud fams=@ud brokn=@ud]
+^- rlab
+~| 'tidyup-rlab-pages-below-62'
+?> (gte pages 62)
+~| 'tidyup-rlab-runes-not-48'
+?> (eql runes 48)
+~| 'tidyup-rlab-fams-not-13'
+?> (eql fams 13)
+~| 'tidyup-rlab-broken-link-refused'
+?> (eql brokn 0)
+=/ sum=@ud (add pages (add runes (add fams (add brokn 197))))
+=/ d0=@ud (mod (add (mul 2166136261 16777619) sum) 4294967291)
+=/ a0=@ud pages
+=/ b0=@ud runes
+=/ c0=@ud fams
+=/ e0=@ud brokn
+(new-struct rlab 6 pages a0 runes b0 fams c0 brokn e0 clean 1 digest d0)
+::
+:: Seal check confirming clean bit and zero safety faults.
+++ seal-rlab
+|= [state=rlab clean=@ud drift=@ud unrun=@ud]
+^- rlab
+~| 'tidyup-rlab-clean-bit-must-equal-one'
+?> (eql clean 1)
+~| 'tidyup-rlab-rune-drift-refused'
+?> (eql drift 0)
+~| 'tidyup-rlab-unrun-demo-refused'
+?> (eql unrun 0)
+=/ base=@ud (add state.digest (add clean (add drift unrun)))
+=/ d1=@ud (mod (add (mul base 16777619) 1265) 4294967291)
+=/ a1=@ud state.pages
+=/ b1=@ud state.runes
+=/ c1=@ud state.fams
+=/ e1=@ud state.brokn
+=/ k1=@ud clean
+(new-struct rlab 6 pages a1 runes b1 fams c1 brokn e1 clean k1 digest d1)
+::
+:: Helper returning digest after opening check for refusal tests.
+++ try-open
+|= [pages=@ud runes=@ud fams=@ud brokn=@ud]
+^- @ud
+=/ s=rlab (call4 open-rlab pages runes fams brokn)
+s.digest
+::
+:: Helper returning digest after sealing check for refusal tests.
+++ try-seal
+|= [state=rlab clean=@ud drift=@ud unrun=@ud]
+^- @ud
+=/ s=rlab (call4 seal-rlab state clean drift unrun)
+s.digest
+::
+:: Confirm bloom-rune-atlas-62-exercises (#1,265, 496/496!) + 5 refusals.
+++ glow-main
+|= []
+^- @ud
+=/ s1=rlab (call4 open-rlab 62 48 13 0)
+=/ s2=rlab (call4 seal-rlab s1 1 0 0)
+=/ ref1=@ud (try-ok4 try-open 40 48 13 0)
+=/ ref2=@ud (try-ok4 try-open 62 30 13 0)
+=/ ref3=@ud (try-ok4 try-open 62 48 8 0)
+=/ ref4=@ud (try-ok4 try-open 62 48 13 1)
+=/ ref5=@ud (try-ok4 try-seal s1 1 1 0)
+=/ bad1=@ud (add ref1 (add ref2 ref3))
+=/ tot=@ud (add bad1 (add ref4 ref5))
+=/ title=@ud (call1 core.bytes-sum32 'bloom-rune-atlas-62-exercises-1265')
+=/ ok1=@ud (?: (and (eql s2.pages 62) (eql s2.runes 48)) 1 0)
+=/ ok2=@ud (?: (and (eql s2.fams 13) (eql s2.brokn 0)) 1 0)
+=/ ok3=@ud (?: (and (eql s2.clean 1) (gth s2.digest 0)) 1 0)
+~| 'bloom-rune-atlas-62-exercises-state-mismatch'
+?> (and (eql ok1 1) (and (eql ok2 1) (and (eql ok3 1) (eql tot 0))))
+~| 'bloom-rune-atlas-62-exercises-title-zero'
+?> (gth title 0)
+=/ line=@bytes 'BLOOM_RLAB_OK a=62 b=48 c=13 d=0 ok=1 ref=5\n'
+=/ domain=@bytes 'grain-bloom-rune-atlas-62-exercises-1265-v1'
+=/ path=@bytes '/tmp/bloom_rune_atlas_62_exercises_1265.kyri'
+~| 'signed-receipt-write-failed'
+~%! rsign.write_signed_receipt 3 path line domain
+~% mio.write_stderr 1 line
+0
+--

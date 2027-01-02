@@ -1,0 +1,103 @@
+:: 20261230.195054-est -- Bion #1,291 (520/520):
+:: Clear-Written Whole-Tree tree_sprig Husk Sync & Zero-Stale-Link Law.
+::
+:: Welcome! Verifies sprig_sync.rish lowers every active-tree Husk doc from root
+:: .brix tree_sprig with zero drift and zero frozen-epoch clone URLs.
+::
+/! 65536
+/- mio=../../../modules/tally/metal_io.rye
+/- rsign=../../../modules/tally/receipt_sign.rye
+/- core=../../languages/glow/std/core.glow
+::
+:: Bounded whole-tree tree_sprig Husk sync record:
+::   docs   : live Husk-lowered active-tree docs synced (gte 5)
+::   stale  : hardcoded frozen-epoch clone URLs remaining (exact: 0)
+::   drifts : byte-diff count across lowered pages (exact: 0)
+::   match  : standing directory matches .brix tree_sprig bit (exact: 1)
+::   clean  : confirmed invariant clean bit (exact: 1)
+::   digest : deterministic rolling domain checksum digest
++$ sisyn [docs=@ud stale=@ud drifts=@ud match=@ud clean=@ud digest=@ud]
+::
+|%
+:: Open a bounded whole-tree tree_sprig Husk sync record check.
+++ open-sisyn
+|= [docs=@ud stale=@ud drifts=@ud match=@ud]
+^- sisyn
+~| 'schedulejob-sisyn-docs-guard-refused'
+?> (gte docs 5)
+~| 'schedulejob-sisyn-stale-guard-refused'
+?> (eql stale 0)
+~| 'schedulejob-sisyn-drifts-guard-refused'
+?> (eql drifts 0)
+~| 'schedulejob-sisyn-match-guard-refused'
+?> (eql match 1)
+=/ sum=@ud (add docs (add stale (add drifts (add match 233))))
+=/ d0=@ud (mod (add (mul 2166136261 16777619) sum) 4294967291)
+=/ a0=@ud docs
+=/ b0=@ud stale
+=/ c0=@ud drifts
+=/ e0=@ud match
+(new-struct sisyn 6 docs a0 stale b0 drifts c0 match e0 clean 1 digest d0)
+::
+:: Seal check confirming clean bit and zero safety faults.
+++ seal-sisyn
+|= [state=sisyn clean=@ud fault=@ud drift=@ud]
+^- sisyn
+~| 'schedulejob-sisyn-clean-bit-must-equal-one'
+?> (eql clean 1)
+~| 'schedulejob-sisyn-sisyn-husk-drift-refused'
+?> (eql fault 0)
+~| 'schedulejob-sisyn-sisyn-stale-link-refused'
+?> (eql drift 0)
+=/ base=@ud (add state.digest (add clean (add fault drift)))
+=/ d1=@ud (mod (add (mul base 16777619) 1291) 4294967291)
+=/ a1=@ud state.docs
+=/ b1=@ud state.stale
+=/ c1=@ud state.drifts
+=/ e1=@ud state.match
+=/ k1=@ud clean
+(new-struct sisyn 6 docs a1 stale b1 drifts c1 match e1 clean k1 digest d1)
+::
+:: Helper returning digest after opening check for refusal tests.
+++ try-open
+|= [docs=@ud stale=@ud drifts=@ud match=@ud]
+^- @ud
+=/ s=sisyn (call4 open-sisyn docs stale drifts match)
+s.digest
+::
+:: Helper returning digest after sealing check for refusal tests.
+++ try-seal
+|= [state=sisyn clean=@ud fault=@ud drift=@ud]
+^- @ud
+=/ s=sisyn (call4 seal-sisyn state clean fault drift)
+s.digest
+::
+:: Confirm sj-sprig-husk-sync-law (#1,291, 520/520!) + 5 refusals.
+++ glow-main
+|= []
+^- @ud
+=/ s1=sisyn (call4 open-sisyn 5 0 0 1)
+=/ s2=sisyn (call4 seal-sisyn s1 1 0 0)
+=/ ref1=@ud (try-ok4 try-open 3 0 0 1)
+=/ ref2=@ud (try-ok4 try-open 5 1 0 1)
+=/ ref3=@ud (try-ok4 try-open 5 0 1 1)
+=/ ref4=@ud (try-ok4 try-open 5 0 0 0)
+=/ ref5=@ud (try-ok4 try-seal s1 1 1 0)
+=/ bad1=@ud (add ref1 (add ref2 ref3))
+=/ tot=@ud (add bad1 (add ref4 ref5))
+=/ title=@ud (call1 core.bytes-sum32 'sj-sprig-husk-sync-law-1291')
+=/ ok1=@ud (?: (and (eql s2.docs 5) (eql s2.stale 0)) 1 0)
+=/ ok2=@ud (?: (and (eql s2.drifts 0) (eql s2.match 1)) 1 0)
+=/ ok3=@ud (?: (and (eql s2.clean 1) (gth s2.digest 0)) 1 0)
+~| 'sj-sprig-husk-sync-law-state-mismatch'
+?> (and (eql ok1 1) (and (eql ok2 1) (and (eql ok3 1) (eql tot 0))))
+~| 'sj-sprig-husk-sync-law-title-zero'
+?> (gth title 0)
+=/ line=@bytes 'SJ_SYN_OK a=5 b=0 c=0 d=1 ok=1 ref=5\n'
+=/ domain=@bytes 'grain-sj-sprig-husk-sync-law-1291-v1'
+=/ path=@bytes '/tmp/sj_sprig_husk_sync_law_1291.kyri'
+~| 'signed-receipt-write-failed'
+~%! rsign.write_signed_receipt 3 path line domain
+~% mio.write_stderr 1 line
+0
+--

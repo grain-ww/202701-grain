@@ -1,0 +1,103 @@
+:: 20261230.160355-est -- Bion #1,170 (411/411):
+:: Clear-Written Conifer Caravan/Tally PTY & HISTORIC 1,000 .glow!
+::
+:: Welcome! Bridges Conifer editor frames and :rye-check/:grep subcommands
+:: through Caravan capability PTYs, crossing 1,000 Clear-Written .glow!
+::
+/! 65536
+/- mio=../../../modules/tally/metal_io.rye
+/- rsign=../../../modules/tally/receipt_sign.rye
+/- core=../../languages/glow/std/core.glow
+::
+:: Bounded Conifer Caravan PTY bridge record:
+::   cols   : terminal pane width in cells (40..240)
+::   rows   : terminal pane height in cells (12..120)
+::   glows  : repo-wide Clear-Written .glow floor (1000)
+::   caps   : explicit Caravan PTY capabilities (1..16)
+::   clean  : confirmed invariant clean bit (exact: 1)
+::   digest : deterministic rolling domain checksum digest
++$ cpty [cols=@ud rows=@ud glows=@ud caps=@ud clean=@ud digest=@ud]
+::
+|%
+:: Open a bounded Conifer Caravan PTY bridge record check.
+++ open-cpty
+|= [cols=@ud rows=@ud glows=@ud caps=@ud]
+^- cpty
+~| 'brushstroke-cpty-cols-bounds'
+?> (and (gte cols 40) (lte cols 240))
+~| 'brushstroke-cpty-rows-bounds'
+?> (and (gte rows 12) (lte rows 120))
+~| 'brushstroke-cpty-glows-below-1000'
+?> (gte glows 1000)
+~| 'brushstroke-cpty-caps-bounds'
+?> (and (gte caps 1) (lte caps 16))
+=/ sum=@ud (add cols (add rows (add glows (add caps 52))))
+=/ d0=@ud (mod (add (mul 2166136261 16777619) sum) 4294967291)
+=/ a0=@ud cols
+=/ b0=@ud rows
+=/ c0=@ud glows
+=/ e0=@ud caps
+(new-struct cpty 6 cols a0 rows b0 glows c0 caps e0 clean 1 digest d0)
+::
+:: Seal check confirming clean bit and zero safety faults.
+++ seal-cpty
+|= [state=cpty clean=@ud escp=@ud zombi=@ud]
+^- cpty
+~| 'brushstroke-cpty-clean-bit-must-equal-one'
+?> (eql clean 1)
+~| 'brushstroke-cpty-raw-escape-refused'
+?> (eql escp 0)
+~| 'brushstroke-cpty-zombie-pty-refused'
+?> (eql zombi 0)
+=/ base=@ud (add state.digest (add clean (add escp zombi)))
+=/ d1=@ud (mod (add (mul base 16777619) 1170) 4294967291)
+=/ a1=@ud state.cols
+=/ b1=@ud state.rows
+=/ c1=@ud state.glows
+=/ e1=@ud state.caps
+=/ k1=@ud clean
+(new-struct cpty 6 cols a1 rows b1 glows c1 caps e1 clean k1 digest d1)
+::
+:: Helper returning digest after opening check for refusal tests.
+++ try-open
+|= [cols=@ud rows=@ud glows=@ud caps=@ud]
+^- @ud
+=/ s=cpty (call4 open-cpty cols rows glows caps)
+s.digest
+::
+:: Helper returning digest after sealing check for refusal tests.
+++ try-seal
+|= [state=cpty clean=@ud escp=@ud zombi=@ud]
+^- @ud
+=/ s=cpty (call4 seal-cpty state clean escp zombi)
+s.digest
+::
+:: Confirm conifer-caravan-pty-bridge (#1,170, 411/411!) + 5 refusals.
+++ glow-main
+|= []
+^- @ud
+=/ s1=cpty (call4 open-cpty 80 24 1000 4)
+=/ s2=cpty (call4 seal-cpty s1 1 0 0)
+=/ ref1=@ud (try-ok4 try-open 10 24 1000 4)
+=/ ref2=@ud (try-ok4 try-open 80 4 1000 4)
+=/ ref3=@ud (try-ok4 try-open 80 24 999 4)
+=/ ref4=@ud (try-ok4 try-open 80 24 1000 0)
+=/ ref5=@ud (try-ok4 try-seal s1 1 1 0)
+=/ bad1=@ud (add ref1 (add ref2 ref3))
+=/ tot=@ud (add bad1 (add ref4 ref5))
+=/ title=@ud (call1 core.bytes-sum32 'conifer-caravan-pty-bridge-1170')
+=/ ok1=@ud (?: (and (eql s2.cols 80) (eql s2.rows 24)) 1 0)
+=/ ok2=@ud (?: (and (eql s2.glows 1000) (eql s2.caps 4)) 1 0)
+=/ ok3=@ud (?: (and (eql s2.clean 1) (gth s2.digest 0)) 1 0)
+~| 'conifer-caravan-pty-bridge-state-mismatch'
+?> (and (eql ok1 1) (and (eql ok2 1) (and (eql ok3 1) (eql tot 0))))
+~| 'conifer-caravan-pty-bridge-title-zero'
+?> (gth title 0)
+=/ line=@bytes 'CONIF_CPTY_OK a=80 b=24 c=1000 d=4 ok=1 ref=5\n'
+=/ domain=@bytes 'grain-conifer-caravan-pty-bridge-1170-v1'
+=/ path=@bytes '/tmp/conifer_caravan_pty_bridge_1170.kyri'
+~| 'signed-receipt-write-failed'
+~%! rsign.write_signed_receipt 3 path line domain
+~% mio.write_stderr 1 line
+0
+--

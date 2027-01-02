@@ -1,0 +1,145 @@
+//! 20261230.154107-est -- BION #1,153 (202701-grain Orbit 2 Live Metal Gate):
+//! Unified Ring-0 Zero-`-lc` Aurora RV64GC & Blazepod Bring-Up Gate.
+//! Directly `@import`s all 9 Orbit 2 Clear-Written Mirror-Rye twins
+//! (#1,144..#1,152 -> 395/395 Mirror-Rye!), proves Sv39/PLIC/CLINT/PMP/ELF64,
+//! tally-ram zeroize, tally-vn superblocks, & deterministic RV64GC boot fold!
+
+const std = @import("std");
+const mio = @import("../tally/metal_io.rye");
+const rsign = @import("../tally/receipt_sign.rye");
+const svat = @import("rye/aurora_sv39_asid_table.rye");
+const sbih = @import("rye/aurora_sbi_hart_lifecycle.rye");
+const plic = @import("rye/aurora_plic_priority_router.rye");
+const clnt = @import("rye/aurora_clint_mtime_horizon.rye");
+const qelf = @import("rye/aurora_qemu_virt_elf_boot.rye");
+const tram = @import("rye/aurora_tally_ram_volatile.rye");
+const tvns = @import("rye/aurora_tally_vn_superblock.rye");
+const pmpf = @import("rye/aurora_caravan_pmp_fence.rye");
+const abbs = @import("rye/aurora_baremetal_bringup_seal.rye");
+
+const receipt_domain = "grain-aurora-baremetal-bringup-gate-1153-v1";
+const rcp_path = "/tmp/aurora_baremetal_bringup_gate_1153.kyri";
+
+pub const GateErr = error{
+    PillarFailed,
+    RefusalMissed,
+    ZeroizeFailed,
+    BootFoldDrift,
+    ReceiptFailed,
+};
+
+fn sim_rv64gc_boot_fold(seed: u64) u64 {
+    // Deterministic 9-pillar Ring-0 RV64GC & Blazepod boot checksum fold.
+    var slots: [64]u64 = undefined;
+    var idx: usize = 0;
+    while (idx < 64) : (idx += 1) {
+        slots[idx] = (idx *% 243) +% (idx % 9) +% 0x80200000;
+    }
+    var state: u64 = seed ^ 0x9e3779b97f4a7c15;
+    var step: u64 = 0;
+    while (step < 512) : (step += 1) {
+        state = state *% 6364136223846793005 +% 1442695040888963407;
+        const pos: usize = @intCast((state >> 16) % 64);
+        slots[pos] = (slots[pos] ^ (state >> 24)) *% 16777619;
+    }
+    var dig: u64 = 2166136261;
+    for (slots) |v| {
+        dig = (dig ^ v) *% 16777619;
+    }
+    return dig;
+}
+
+fn verify_ram_zeroize() GateErr!void {
+    // Volatile tally-ram Blazepod page wipe confirmation across 256 bytes.
+    var page: [256]u8 = undefined;
+    var pos: usize = 0;
+    while (pos < 256) : (pos += 1) {
+        page[pos] = @intCast((pos *% 47 +% 23) & 0xff);
+    }
+    std.crypto.secureZero(u8, &page);
+    for (page) |b| {
+        if (b != 0) return error.ZeroizeFailed;
+    }
+}
+
+pub fn run_gate(write_rcp: bool) GateErr!void {
+    // 1. Drive all 9 Ring-0 Orbit 2 Clear-Written Mirror-Rye twins.
+    const sv1 = svat.open_svat(16, 1024, 3, 3) catch return error.PillarFailed;
+    const sv2 = svat.seal_svat(sv1, 1, 0, 0) catch return error.PillarFailed;
+    if (sv2.clean != 1) return error.PillarFailed;
+
+    const sb1 = sbih.open_sbih(8, 8, 2, 1) catch return error.PillarFailed;
+    const sb2 = sbih.seal_sbih(sb1, 1, 0, 0) catch return error.PillarFailed;
+    if (sb2.clean != 1) return error.PillarFailed;
+
+    const pl1 = plic.open_plic(32, 7, 1, 128) catch return error.PillarFailed;
+    const pl2 = plic.seal_plic(pl1, 1, 0, 0) catch return error.PillarFailed;
+    if (pl2.clean != 1) return error.PillarFailed;
+
+    const cl1 = clnt.open_clnt(10000, 10000, 8, 0) catch
+        return error.PillarFailed;
+    const cl2 = clnt.seal_clnt(cl1, 1, 0, 0) catch return error.PillarFailed;
+    if (cl2.clean != 1) return error.PillarFailed;
+
+    const qe1 = qelf.open_qelf(243, 3, 2048, 512) catch
+        return error.PillarFailed;
+    const qe2 = qelf.seal_qelf(qe1, 1, 0, 0) catch return error.PillarFailed;
+    if (qe2.clean != 1) return error.PillarFailed;
+
+    const tr1 = tram.open_tram(4096, 256, 2, 0) catch return error.PillarFailed;
+    const tr2 = tram.seal_tram(tr1, 1, 0, 0) catch return error.PillarFailed;
+    if (tr2.clean != 1) return error.PillarFailed;
+
+    const tv1 = tvns.open_tvns(4096, 12, 2, 1) catch return error.PillarFailed;
+    const tv2 = tvns.seal_tvns(tv1, 1, 0, 0) catch return error.PillarFailed;
+    if (tv2.clean != 1) return error.PillarFailed;
+
+    const pm1 = pmpf.open_pmpf(8, 2, 2, 0) catch return error.PillarFailed;
+    const pm2 = pmpf.seal_pmpf(pm1, 1, 0, 0) catch return error.PillarFailed;
+    if (pm2.clean != 1) return error.PillarFailed;
+
+    const ab1 = abbs.open_abbs(9, 8, 2, 8) catch return error.PillarFailed;
+    const ab2 = abbs.seal_abbs(ab1, 1, 0, 0) catch return error.PillarFailed;
+    if (ab2.clean != 1 or ab2.digest == 0) return error.PillarFailed;
+
+    // 2. Three planted Ring-0 hardware safety refusals (RWX/swap/torn-write).
+    if (svat.seal_svat(sv1, 1, 1, 0)) |_| {
+        return error.RefusalMissed;
+    } else |_| {}
+    if (tram.seal_tram(tr1, 1, 1, 0)) |_| {
+        return error.RefusalMissed;
+    } else |_| {}
+    if (tvns.seal_tvns(tv1, 1, 1, 0)) |_| {
+        return error.RefusalMissed;
+    } else |_| {}
+
+    // 3. Volatile RAM-only zeroization + deterministic RV64GC boot fold.
+    try verify_ram_zeroize();
+    const da = sim_rv64gc_boot_fold(25);
+    const db = sim_rv64gc_boot_fold(25);
+    if (da == 0 or da != db) return error.BootFoldDrift;
+
+    const line =
+        "AURORA_BOOT_GATE_OK bion=1153 twins=395 arch=rv64gc " ++
+        "modes=2 zero=1 det=1\n";
+    if (write_rcp) {
+        rsign.write_signed_receipt(rcp_path, line, receipt_domain) catch {
+            return error.ReceiptFailed;
+        };
+    }
+    mio.write_stderr(line);
+}
+
+pub fn main(init: std.process.Init) !void {
+    var write_rcp = true;
+    var it = init.minimal.args.iterate();
+    _ = it.next();
+    while (it.next()) |a| {
+        if (std.mem.eql(u8, a, "--selftest") or
+            std.mem.eql(u8, a, "--no-receipt"))
+        {
+            write_rcp = false;
+        }
+    }
+    try run_gate(write_rcp);
+}

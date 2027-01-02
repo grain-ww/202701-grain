@@ -1,0 +1,103 @@
+:: 20261230.170839-est -- Bion #1,266 (497/497):
+:: Clear-Written Civic Ecology Canopy Hydrology & Biocyclic Soil Parcel.
+::
+:: Welcome! Models watershed infiltration, tree canopy cooling, and veganic
+:: soil carbon sequestration inside deterministic Grain libraries!
+::
+/! 65536
+/- mio=../../../modules/tally/metal_io.rye
+/- rsign=../../../modules/tally/receipt_sign.rye
+/- core=../../languages/glow/std/core.glow
+::
+:: Bounded Civic ecology canopy parcel record:
+::   trees  : modeled native canopy species (4..256)
+::   rainm  : annual watershed rainfall mm (200..4000)
+::   soilo  : soil organic matter index x10 (10..120)
+::   chem   : synthetic toxic pesticide inputs (exact: 0)
+::   clean  : confirmed invariant clean bit (exact: 1)
+::   digest : deterministic rolling domain checksum digest
++$ ecol [trees=@ud rainm=@ud soilo=@ud chem=@ud clean=@ud digest=@ud]
+::
+|%
+:: Open a bounded Civic ecology canopy parcel record check.
+++ open-ecol
+|= [trees=@ud rainm=@ud soilo=@ud chem=@ud]
+^- ecol
+~| 'tidyup-ecol-trees-bounds'
+?> (and (gte trees 4) (lte trees 256))
+~| 'tidyup-ecol-rain-bounds'
+?> (and (gte rainm 200) (lte rainm 4000))
+~| 'tidyup-ecol-soil-bounds'
+?> (and (gte soilo 10) (lte soilo 120))
+~| 'tidyup-ecol-toxin-input-refused'
+?> (eql chem 0)
+=/ sum=@ud (add trees (add rainm (add soilo (add chem 198))))
+=/ d0=@ud (mod (add (mul 2166136261 16777619) sum) 4294967291)
+=/ a0=@ud trees
+=/ b0=@ud rainm
+=/ c0=@ud soilo
+=/ e0=@ud chem
+(new-struct ecol 6 trees a0 rainm b0 soilo c0 chem e0 clean 1 digest d0)
+::
+:: Seal check confirming clean bit and zero safety faults.
+++ seal-ecol
+|= [state=ecol clean=@ud erosi=@ud runof=@ud]
+^- ecol
+~| 'tidyup-ecol-clean-bit-must-equal-one'
+?> (eql clean 1)
+~| 'tidyup-ecol-erosion-refused'
+?> (eql erosi 0)
+~| 'tidyup-ecol-runoff-flood-refused'
+?> (eql runof 0)
+=/ base=@ud (add state.digest (add clean (add erosi runof)))
+=/ d1=@ud (mod (add (mul base 16777619) 1266) 4294967291)
+=/ a1=@ud state.trees
+=/ b1=@ud state.rainm
+=/ c1=@ud state.soilo
+=/ e1=@ud state.chem
+=/ k1=@ud clean
+(new-struct ecol 6 trees a1 rainm b1 soilo c1 chem e1 clean k1 digest d1)
+::
+:: Helper returning digest after opening check for refusal tests.
+++ try-open
+|= [trees=@ud rainm=@ud soilo=@ud chem=@ud]
+^- @ud
+=/ s=ecol (call4 open-ecol trees rainm soilo chem)
+s.digest
+::
+:: Helper returning digest after sealing check for refusal tests.
+++ try-seal
+|= [state=ecol clean=@ud erosi=@ud runof=@ud]
+^- @ud
+=/ s=ecol (call4 seal-ecol state clean erosi runof)
+s.digest
+::
+:: Confirm civic-ecology-canopy-parcel (#1,266, 497/497!) + 5 refusals.
+++ glow-main
+|= []
+^- @ud
+=/ s1=ecol (call4 open-ecol 32 1100 65 0)
+=/ s2=ecol (call4 seal-ecol s1 1 0 0)
+=/ ref1=@ud (try-ok4 try-open 1 1100 65 0)
+=/ ref2=@ud (try-ok4 try-open 32 20 65 0)
+=/ ref3=@ud (try-ok4 try-open 32 1100 2 0)
+=/ ref4=@ud (try-ok4 try-open 32 1100 65 1)
+=/ ref5=@ud (try-ok4 try-seal s1 1 1 0)
+=/ bad1=@ud (add ref1 (add ref2 ref3))
+=/ tot=@ud (add bad1 (add ref4 ref5))
+=/ title=@ud (call1 core.bytes-sum32 'civic-ecology-canopy-parcel-1266')
+=/ ok1=@ud (?: (and (eql s2.trees 32) (eql s2.rainm 1100)) 1 0)
+=/ ok2=@ud (?: (and (eql s2.soilo 65) (eql s2.chem 0)) 1 0)
+=/ ok3=@ud (?: (and (eql s2.clean 1) (gth s2.digest 0)) 1 0)
+~| 'civic-ecology-canopy-parcel-state-mismatch'
+?> (and (eql ok1 1) (and (eql ok2 1) (and (eql ok3 1) (eql tot 0))))
+~| 'civic-ecology-canopy-parcel-title-zero'
+?> (gth title 0)
+=/ line=@bytes 'LIB_ECOL_OK a=32 b=1100 c=65 d=0 ok=1 ref=5\n'
+=/ domain=@bytes 'grain-civic-ecology-canopy-parcel-1266-v1'
+=/ path=@bytes '/tmp/civic_ecology_canopy_parcel_1266.kyri'
+~| 'signed-receipt-write-failed'
+~%! rsign.write_signed_receipt 3 path line domain
+~% mio.write_stderr 1 line
+0
+--

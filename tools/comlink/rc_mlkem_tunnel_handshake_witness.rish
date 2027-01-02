@@ -1,0 +1,27 @@
+# 20261230.204037-est -- Witness for Bion #1,315 (541/541):
+# Native Zero-Python verification of modules/comlink/rc_mlkem_tunnel_handshake.glow.
+
+let cli = "./tools/.build/grain-ww"
+let rye = "./languages/rye/bin/rye"
+let src = "modules/comlink/rc_mlkem_tunnel_handshake.glow"
+let mir = "modules/comlink/rye/rc_mlkem_tunnel_handshake.rye"
+let pen = "tools/.build/rc_mlkem_tunnel_handshake_1315_pen"
+let bin = pen + "/rc_mlkem_tunnel_handshake"
+let rcp = "/tmp/rc_mlkem_tunnel_handshake_1315.kyri"
+
+assert (run [cli "tidyup" "check" src]).ok else "tidyup failed"
+assert (run [cli "glow" "lower" src "--check"]).ok else "mirror parity failed"
+let mk = "rm -rf " + pen + " " + rcp + " && mkdir -p " + pen
+assert (run ["sh" "-c" mk]).ok else "mk"
+let b = run [rye "build" mir ("-femit-bin=" + bin)]
+assert b.ok else ("build failed: " + b.err + b.out)
+let r = run [bin]
+assert r.ok else ("run failed: " + r.err + r.out)
+let out = r.out + r.err
+let want = "RC_HANDSHAKE_1315_OK"
+assert (out contains want) else ("bad out: " + out)
+let chk = "test -s " + rcp + " && grep -q 'sig ' " + rcp
+assert (run ["sh" "-c" chk]).ok else "missing signed receipt"
+assert (run ["rm" "-f" rcp]).ok else "rm receipt"
+let msg = "GREEN: rc_mlkem_tunnel_handshake -- #1,315 (541/541!) OK!"
+say msg

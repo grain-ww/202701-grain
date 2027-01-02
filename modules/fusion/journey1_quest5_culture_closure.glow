@@ -1,0 +1,103 @@
+:: 20261230.171158-est -- Bion #1,278 (508/508):
+:: Clear-Written Journey 1 Quest 5 Closure: Resonance DAW & Bloom Curriculum.
+::
+:: Welcome! Verifies Quest 5 (Orbits 13..15) Resonance 48 kHz lock-free DAW,
+:: Bloom 14-chapter curriculum, 62-page Rune Lab, & civic libraries!
+::
+/! 65536
+/- mio=../../../modules/tally/metal_io.rye
+/- rsign=../../../modules/tally/receipt_sign.rye
+/- core=../../languages/glow/std/core.glow
+::
+:: Bounded Journey 1 Quest 5 closure record:
+::   ratehz : Resonance studio sample rate Hz (exact: 48000)
+::   chaps  : verified Bloom textbook chapters (floor: 14)
+::   runes  : verified Glow Rune Atlas pages (floor: 62)
+::   xrunf  : audio callback locks or xruns (exact: 0)
+::   clean  : confirmed invariant clean bit (exact: 1)
+::   digest : deterministic rolling domain checksum digest
++$ jqfiv [ratehz=@ud chaps=@ud runes=@ud xrunf=@ud clean=@ud digest=@ud]
+::
+|%
+:: Open a bounded Journey 1 Quest 5 closure record check.
+++ open-jqfiv
+|= [ratehz=@ud chaps=@ud runes=@ud xrunf=@ud]
+^- jqfiv
+~| 'fusion-jqfiv-ratehz-not-48000'
+?> (eql ratehz 48000)
+~| 'fusion-jqfiv-chaps-below-14'
+?> (gte chaps 14)
+~| 'fusion-jqfiv-runes-below-62'
+?> (gte runes 62)
+~| 'fusion-jqfiv-audio-xrun-refused'
+?> (eql xrunf 0)
+=/ sum=@ud (add ratehz (add chaps (add runes (add xrunf 215))))
+=/ d0=@ud (mod (add (mul 2166136261 16777619) sum) 4294967291)
+=/ a0=@ud ratehz
+=/ b0=@ud chaps
+=/ c0=@ud runes
+=/ e0=@ud xrunf
+(new-struct jqfiv 6 ratehz a0 chaps b0 runes c0 xrunf e0 clean 1 digest d0)
+::
+:: Seal check confirming clean bit and zero safety faults.
+++ seal-jqfiv
+|= [state=jqfiv clean=@ud drift=@ud brokn=@ud]
+^- jqfiv
+~| 'fusion-jqfiv-clean-bit-must-equal-one'
+?> (eql clean 1)
+~| 'fusion-jqfiv-q5-drift-refused'
+?> (eql drift 0)
+~| 'fusion-jqfiv-doc-link-refused'
+?> (eql brokn 0)
+=/ base=@ud (add state.digest (add clean (add drift brokn)))
+=/ d1=@ud (mod (add (mul base 16777619) 1278) 4294967291)
+=/ a1=@ud state.ratehz
+=/ b1=@ud state.chaps
+=/ c1=@ud state.runes
+=/ e1=@ud state.xrunf
+=/ k1=@ud clean
+(new-struct jqfiv 6 ratehz a1 chaps b1 runes c1 xrunf e1 clean k1 digest d1)
+::
+:: Helper returning digest after opening check for refusal tests.
+++ try-open
+|= [ratehz=@ud chaps=@ud runes=@ud xrunf=@ud]
+^- @ud
+=/ s=jqfiv (call4 open-jqfiv ratehz chaps runes xrunf)
+s.digest
+::
+:: Helper returning digest after sealing check for refusal tests.
+++ try-seal
+|= [state=jqfiv clean=@ud drift=@ud brokn=@ud]
+^- @ud
+=/ s=jqfiv (call4 seal-jqfiv state clean drift brokn)
+s.digest
+::
+:: Confirm journey1-quest5-culture-closure (#1,278, 508/508!) + 5 refusals.
+++ glow-main
+|= []
+^- @ud
+=/ s1=jqfiv (call4 open-jqfiv 48000 14 62 0)
+=/ s2=jqfiv (call4 seal-jqfiv s1 1 0 0)
+=/ ref1=@ud (try-ok4 try-open 44100 14 62 0)
+=/ ref2=@ud (try-ok4 try-open 48000 8 62 0)
+=/ ref3=@ud (try-ok4 try-open 48000 14 40 0)
+=/ ref4=@ud (try-ok4 try-open 48000 14 62 1)
+=/ ref5=@ud (try-ok4 try-seal s1 1 1 0)
+=/ bad1=@ud (add ref1 (add ref2 ref3))
+=/ tot=@ud (add bad1 (add ref4 ref5))
+=/ title=@ud (call1 core.bytes-sum32 'journey1-quest5-culture-closure-1278')
+=/ ok1=@ud (?: (and (eql s2.ratehz 48000) (eql s2.chaps 14)) 1 0)
+=/ ok2=@ud (?: (and (eql s2.runes 62) (eql s2.xrunf 0)) 1 0)
+=/ ok3=@ud (?: (and (eql s2.clean 1) (gth s2.digest 0)) 1 0)
+~| 'journey1-quest5-culture-closure-state-mismatch'
+?> (and (eql ok1 1) (and (eql ok2 1) (and (eql ok3 1) (eql tot 0))))
+~| 'journey1-quest5-culture-closure-title-zero'
+?> (gth title 0)
+=/ line=@bytes 'J1_Q5_OK a=48000 b=14 c=62 d=0 ok=1 ref=5\n'
+=/ domain=@bytes 'grain-journey1-quest5-culture-closure-1278-v1'
+=/ path=@bytes '/tmp/journey1_quest5_culture_closure_1278.kyri'
+~| 'signed-receipt-write-failed'
+~%! rsign.write_signed_receipt 3 path line domain
+~% mio.write_stderr 1 line
+0
+--

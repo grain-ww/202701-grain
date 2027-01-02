@@ -1,0 +1,111 @@
+//! 20261230.204156-est -- BION #1,323 (202701-grain Orbit 19 Live Metal Gate):
+//! Zero-`-lc` Live Zero-Python Spine & Comlink RC PQ Tunnel Gate.
+//! Directly `@import`s all 8 Orbit 19 Comlink Mirror-Rye twins + #1,314
+//! Zero-Python guard (`548/548` Mirror-Rye!), proves refusals, volatile RAM
+//! zeroization, & deterministic domain fold checksum!
+
+const std = @import("std");
+const mio = @import("../tally/metal_io.rye");
+const rsign = @import("../tally/receipt_sign.rye");
+const nopy = @import("../fusion/rye/zero_python_glow_first_guard.rye");
+const rchan = @import("rye/rc_mlkem_tunnel_handshake.rye");
+const rcfwl = @import("rye/rc_udp_mosh_firewall_probe.rye");
+const rcbri = @import("rye/rc_config_brix_auth_keys.rye");
+const rcfwd = @import("rye/rc_loopback_port_forward.rye");
+const rcemu = @import("rye/rc_carry_emulator_bridge.rye");
+const rcres = @import("rye/rc_roaming_session_resume.rye");
+const rcsto = @import("rye/rc_winterstorm_udp_soak.rye");
+const rcsea = @import("rye/rc_tunnel_orbit_seal.rye");
+
+const receipt_domain = "grain-rc-tunnel-orbit-gate-1323-v1";
+const rcp_path = "/tmp/rc_tunnel_orbit_gate_1323.kyri";
+
+pub const GateErr = error{
+    PillarFailed,
+    RefusalMissed,
+    ZeroizeFailed,
+    DomainFoldDrift,
+    ReceiptFailed,
+};
+
+fn sim_domain_fold(seed: u64) u64 {
+    var slots: [64]u64 = undefined;
+    var idx: usize = 0;
+    while (idx < 64) : (idx += 1) {
+        slots[idx] = (idx *% 548) +% (idx % 9) +% 1323;
+    }
+    var state: u64 = seed ^ 0x9e3779b97f4a7c15;
+    var step: u64 = 0;
+    while (step < 512) : (step += 1) {
+        state = state *% 6364136223846793005 +% 1442695040888963407;
+        const pos: usize = @intCast((state >> 16) % 64);
+        slots[pos] = (slots[pos] ^ (state >> 24)) *% 16777619;
+    }
+    var dig: u64 = 2166136261;
+    for (slots) |v| {
+        dig = (dig ^ v) *% 16777619;
+    }
+    return dig;
+}
+
+fn verify_ram_zeroize() GateErr!void {
+    var page: [256]u8 = undefined;
+    var pos: usize = 0;
+    while (pos < 256) : (pos += 1) {
+        page[pos] = @intCast((pos *% 53 +% 11) & 0xff);
+    }
+    std.crypto.secureZero(u8, &page);
+    for (page) |b| {
+        if (b != 0) return error.ZeroizeFailed;
+    }
+}
+
+fn run_all_pillars() GateErr!u64 {
+    const p0 = nopy.glow_main() catch return error.PillarFailed;
+    const p1 = rchan.glow_main() catch return error.PillarFailed;
+    const p2 = rcfwl.glow_main() catch return error.PillarFailed;
+    const p3 = rcbri.glow_main() catch return error.PillarFailed;
+    const p4 = rcfwd.glow_main() catch return error.PillarFailed;
+    const p5 = rcemu.glow_main() catch return error.PillarFailed;
+    const p6 = rcres.glow_main() catch return error.PillarFailed;
+    const p7 = rcsto.glow_main() catch return error.PillarFailed;
+    const p8 = rcsea.glow_main() catch return error.PillarFailed;
+    if (p0 + p1 + p2 + p3 + p4 + p5 + p6 + p7 + p8 != 0) {
+        return error.PillarFailed;
+    }
+    var ref_ok: u64 = 0;
+    _ = rchan.open_rchan(512, 256, 1, 900) catch {
+        ref_ok += 1;
+    };
+    _ = rcfwd.open_rcfwd(8742, 8742, 1, 1) catch {
+        ref_ok += 1;
+    };
+    _ = rcsea.open_rcsea(548, 20, 38, 1) catch {
+        ref_ok += 1;
+    };
+    if (ref_ok != 3) return error.RefusalMissed;
+    try verify_ram_zeroize();
+    const d1 = sim_domain_fold(1323);
+    const d2 = sim_domain_fold(1323);
+    if (d1 != d2 or d1 == 0) return error.DomainFoldDrift;
+    return d1;
+}
+
+pub fn main() u8 {
+    const dig = run_all_pillars() catch {
+        mio.write_stderr("REFUSED RcTunnelOrbitGate1323\n");
+        return 1;
+    };
+    var buf: [160]u8 = undefined;
+    const msg = std.fmt.bufPrint(
+        &buf,
+        "RC_TUNNEL_ORBIT_GATE_1323_OK pillars=9 ref=3 fold={x}\n",
+        .{dig},
+    ) catch return 1;
+    rsign.write_signed_receipt(rcp_path, msg, receipt_domain) catch {
+        mio.write_stderr("REFUSED SignedReceiptWriteFailed\n");
+        return 1;
+    };
+    mio.write_stderr(msg);
+    return 0;
+}

@@ -1,0 +1,103 @@
+:: 20261230.161133-est -- Bion #1,192 (431/431):
+:: Clear-Written Quest 2 Capstone: Brushstroke, Conifer, Dive, & Skate Seal.
+::
+:: Welcome! Seals all nine Orbit 6 Skate pillars & closes Quest 2 (Orbits
+:: 4..6, 431/431 Mirror-Rye, 204/204 doors, Wave 5 763/763 cold-seed)!
+::
+/! 65536
+/- mio=../../../modules/tally/metal_io.rye
+/- rsign=../../../modules/tally/receipt_sign.rye
+/- core=../../languages/glow/std/core.glow
+::
+:: Bounded Quest 2 Capstone seal record:
+::   twins  : Clear-Written Mirror-Rye twins in orbit (9)
+::   orbit  : Quest 2 Orbits sealed (exact: 3)
+::   peers  : Winterstorm verified Skate peers (exact: 375)
+::   doors  : live zero-libc kernel doors floor (202)
+::   clean  : confirmed invariant clean bit (exact: 1)
+::   digest : deterministic rolling domain checksum digest
++$ skat [twins=@ud orbit=@ud peers=@ud doors=@ud clean=@ud digest=@ud]
+::
+|%
+:: Open a bounded Quest 2 Capstone seal record check.
+++ open-skat
+|= [twins=@ud orbit=@ud peers=@ud doors=@ud]
+^- skat
+~| 'skate-skat-twins-not-9'
+?> (eql twins 9)
+~| 'skate-skat-orbit-not-3'
+?> (eql orbit 3)
+~| 'skate-skat-peers-not-375'
+?> (eql peers 375)
+~| 'skate-skat-doors-below-202'
+?> (gte doors 202)
+=/ sum=@ud (add twins (add orbit (add peers (add doors 84))))
+=/ d0=@ud (mod (add (mul 2166136261 16777619) sum) 4294967291)
+=/ a0=@ud twins
+=/ b0=@ud orbit
+=/ c0=@ud peers
+=/ e0=@ud doors
+(new-struct skat 6 twins a0 orbit b0 peers c0 doors e0 clean 1 digest d0)
+::
+:: Seal check confirming clean bit and zero safety faults.
+++ seal-skat
+|= [state=skat clean=@ud climb=@ud crypt=@ud]
+^- skat
+~| 'skate-skat-clean-bit-must-equal-one'
+?> (eql clean 1)
+~| 'skate-skat-ring-climb-refused'
+?> (eql climb 0)
+~| 'skate-skat-cryptic-field-refused'
+?> (eql crypt 0)
+=/ base=@ud (add state.digest (add clean (add climb crypt)))
+=/ d1=@ud (mod (add (mul base 16777619) 1192) 4294967291)
+=/ a1=@ud state.twins
+=/ b1=@ud state.orbit
+=/ c1=@ud state.peers
+=/ e1=@ud state.doors
+=/ k1=@ud clean
+(new-struct skat 6 twins a1 orbit b1 peers c1 doors e1 clean k1 digest d1)
+::
+:: Helper returning digest after opening check for refusal tests.
+++ try-open
+|= [twins=@ud orbit=@ud peers=@ud doors=@ud]
+^- @ud
+=/ s=skat (call4 open-skat twins orbit peers doors)
+s.digest
+::
+:: Helper returning digest after sealing check for refusal tests.
+++ try-seal
+|= [state=skat clean=@ud climb=@ud crypt=@ud]
+^- @ud
+=/ s=skat (call4 seal-skat state clean climb crypt)
+s.digest
+::
+:: Confirm skate-quest2-capstone-seal (#1,192, 431/431!) + 5 refusals.
+++ glow-main
+|= []
+^- @ud
+=/ s1=skat (call4 open-skat 9 3 375 202)
+=/ s2=skat (call4 seal-skat s1 1 0 0)
+=/ ref1=@ud (try-ok4 try-open 8 3 375 202)
+=/ ref2=@ud (try-ok4 try-open 9 2 375 202)
+=/ ref3=@ud (try-ok4 try-open 9 3 100 202)
+=/ ref4=@ud (try-ok4 try-open 9 3 375 195)
+=/ ref5=@ud (try-ok4 try-seal s1 1 1 0)
+=/ bad1=@ud (add ref1 (add ref2 ref3))
+=/ tot=@ud (add bad1 (add ref4 ref5))
+=/ title=@ud (call1 core.bytes-sum32 'skate-quest2-capstone-seal-1192')
+=/ ok1=@ud (?: (and (eql s2.twins 9) (eql s2.orbit 3)) 1 0)
+=/ ok2=@ud (?: (and (eql s2.peers 375) (eql s2.doors 202)) 1 0)
+=/ ok3=@ud (?: (and (eql s2.clean 1) (gth s2.digest 0)) 1 0)
+~| 'skate-quest2-capstone-seal-state-mismatch'
+?> (and (eql ok1 1) (and (eql ok2 1) (and (eql ok3 1) (eql tot 0))))
+~| 'skate-quest2-capstone-seal-title-zero'
+?> (gth title 0)
+=/ line=@bytes 'SKATE_SKAT_OK a=9 b=3 c=375 d=202 ok=1 ref=5\n'
+=/ domain=@bytes 'grain-skate-quest2-capstone-seal-1192-v1'
+=/ path=@bytes '/tmp/skate_quest2_capstone_seal_1192.kyri'
+~| 'signed-receipt-write-failed'
+~%! rsign.write_signed_receipt 3 path line domain
+~% mio.write_stderr 1 line
+0
+--

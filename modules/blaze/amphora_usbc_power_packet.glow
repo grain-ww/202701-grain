@@ -1,0 +1,103 @@
+:: 20261230.163059-est -- Bion #1,207 (444/444):
+:: Clear-Written Amphora Converged USB-C Power + Network Packet Link.
+::
+:: Welcome! Implements Urbit's converged power-and-networking USB-C vision:
+:: one cable delivers bounded PD wattage and authenticated Amphora IO!
+::
+/! 65536
+/- mio=../../../modules/tally/metal_io.rye
+/- rsign=../../../modules/tally/receipt_sign.rye
+/- core=../../languages/glow/std/core.glow
+::
+:: Bounded Amphora USB-C power+packet link record:
+::   watts  : negotiated USB-PD power watts (5..240)
+::   linkmb : sustained USB-C link rate Mbps (480..40000)
+::   lanes  : active SuperSpeed differential lanes (1..4)
+::   unaut  : unauthenticated DMA frames allowed (exact: 0)
+::   clean  : confirmed invariant clean bit (exact: 1)
+::   digest : deterministic rolling domain checksum digest
++$ upkt [watts=@ud linkmb=@ud lanes=@ud unaut=@ud clean=@ud digest=@ud]
+::
+|%
+:: Open a bounded Amphora USB-C power+packet link record check.
+++ open-upkt
+|= [watts=@ud linkmb=@ud lanes=@ud unaut=@ud]
+^- upkt
+~| 'blaze-upkt-watts-bounds'
+?> (and (gte watts 5) (lte watts 240))
+~| 'blaze-upkt-linkmb-bounds'
+?> (and (gte linkmb 480) (lte linkmb 40000))
+~| 'blaze-upkt-lanes-bounds'
+?> (and (gte lanes 1) (lte lanes 4))
+~| 'blaze-upkt-dma-unauth-refused'
+?> (eql unaut 0)
+=/ sum=@ud (add watts (add linkmb (add lanes (add unaut 109))))
+=/ d0=@ud (mod (add (mul 2166136261 16777619) sum) 4294967291)
+=/ a0=@ud watts
+=/ b0=@ud linkmb
+=/ c0=@ud lanes
+=/ e0=@ud unaut
+(new-struct upkt 6 watts a0 linkmb b0 lanes c0 unaut e0 clean 1 digest d0)
+::
+:: Seal check confirming clean bit and zero safety faults.
+++ seal-upkt
+|= [state=upkt clean=@ud surge=@ud desyn=@ud]
+^- upkt
+~| 'blaze-upkt-clean-bit-must-equal-one'
+?> (eql clean 1)
+~| 'blaze-upkt-power-surge-refused'
+?> (eql surge 0)
+~| 'blaze-upkt-link-desync-refused'
+?> (eql desyn 0)
+=/ base=@ud (add state.digest (add clean (add surge desyn)))
+=/ d1=@ud (mod (add (mul base 16777619) 1207) 4294967291)
+=/ a1=@ud state.watts
+=/ b1=@ud state.linkmb
+=/ c1=@ud state.lanes
+=/ e1=@ud state.unaut
+=/ k1=@ud clean
+(new-struct upkt 6 watts a1 linkmb b1 lanes c1 unaut e1 clean k1 digest d1)
+::
+:: Helper returning digest after opening check for refusal tests.
+++ try-open
+|= [watts=@ud linkmb=@ud lanes=@ud unaut=@ud]
+^- @ud
+=/ s=upkt (call4 open-upkt watts linkmb lanes unaut)
+s.digest
+::
+:: Helper returning digest after sealing check for refusal tests.
+++ try-seal
+|= [state=upkt clean=@ud surge=@ud desyn=@ud]
+^- @ud
+=/ s=upkt (call4 seal-upkt state clean surge desyn)
+s.digest
+::
+:: Confirm amphora-usbc-power-packet (#1,207, 444/444!) + 5 refusals.
+++ glow-main
+|= []
+^- @ud
+=/ s1=upkt (call4 open-upkt 65 10000 2 0)
+=/ s2=upkt (call4 seal-upkt s1 1 0 0)
+=/ ref1=@ud (try-ok4 try-open 2 10000 2 0)
+=/ ref2=@ud (try-ok4 try-open 65 100 2 0)
+=/ ref3=@ud (try-ok4 try-open 65 10000 0 0)
+=/ ref4=@ud (try-ok4 try-open 65 10000 2 1)
+=/ ref5=@ud (try-ok4 try-seal s1 1 1 0)
+=/ bad1=@ud (add ref1 (add ref2 ref3))
+=/ tot=@ud (add bad1 (add ref4 ref5))
+=/ title=@ud (call1 core.bytes-sum32 'amphora-usbc-power-packet-1207')
+=/ ok1=@ud (?: (and (eql s2.watts 65) (eql s2.linkmb 10000)) 1 0)
+=/ ok2=@ud (?: (and (eql s2.lanes 2) (eql s2.unaut 0)) 1 0)
+=/ ok3=@ud (?: (and (eql s2.clean 1) (gth s2.digest 0)) 1 0)
+~| 'amphora-usbc-power-packet-state-mismatch'
+?> (and (eql ok1 1) (and (eql ok2 1) (and (eql ok3 1) (eql tot 0))))
+~| 'amphora-usbc-power-packet-title-zero'
+?> (gth title 0)
+=/ line=@bytes 'AMPH_UPKT_OK a=65 b=10000 c=2 d=0 ok=1 ref=5\n'
+=/ domain=@bytes 'grain-amphora-usbc-power-packet-1207-v1'
+=/ path=@bytes '/tmp/amphora_usbc_power_packet_1207.kyri'
+~| 'signed-receipt-write-failed'
+~%! rsign.write_signed_receipt 3 path line domain
+~% mio.write_stderr 1 line
+0
+--

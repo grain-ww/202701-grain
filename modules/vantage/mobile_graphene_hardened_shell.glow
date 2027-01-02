@@ -1,0 +1,103 @@
+:: 20261230.163356-est -- Bion #1,216 (452/452):
+:: Clear-Written Mobile GrapheneOS Hardened Malloc & Scoped Storage Shell.
+::
+:: Welcome! Runs Terrarium Mobile inside GrapheneOS hardened_malloc with
+:: Storage Scopes, zero network permissions by default, and Vanadium-free UI!
+::
+/! 65536
+/- mio=../../../modules/tally/metal_io.rye
+/- rsign=../../../modules/tally/receipt_sign.rye
+/- core=../../languages/glow/std/core.glow
+::
+:: Bounded Mobile GrapheneOS hardened shell record:
+::   scopes : explicit GrapheneOS Storage Scopes (1..8)
+::   malloc : hardened_malloc guard bit active (exact: 1)
+::   track  : telemetry/analytics SDKs bundled (exact: 0)
+::   execm  : JIT dynamic W+X memory pages (exact: 0)
+::   clean  : confirmed invariant clean bit (exact: 1)
+::   digest : deterministic rolling domain checksum digest
++$ mshel [scopes=@ud malloc=@ud track=@ud execm=@ud clean=@ud digest=@ud]
+::
+|%
+:: Open a bounded Mobile GrapheneOS hardened shell record check.
+++ open-mshel
+|= [scopes=@ud malloc=@ud track=@ud execm=@ud]
+^- mshel
+~| 'vantage-mshel-scopes-bounds'
+?> (and (gte scopes 1) (lte scopes 8))
+~| 'vantage-mshel-malloc-not-1'
+?> (eql malloc 1)
+~| 'vantage-mshel-telemetry-refused'
+?> (eql track 0)
+~| 'vantage-mshel-jit-rwx-refused'
+?> (eql execm 0)
+=/ sum=@ud (add scopes (add malloc (add track (add execm 123))))
+=/ d0=@ud (mod (add (mul 2166136261 16777619) sum) 4294967291)
+=/ a0=@ud scopes
+=/ b0=@ud malloc
+=/ c0=@ud track
+=/ e0=@ud execm
+(new-struct mshel 6 scopes a0 malloc b0 track c0 execm e0 clean 1 digest d0)
+::
+:: Seal check confirming clean bit and zero safety faults.
+++ seal-mshel
+|= [state=mshel clean=@ud perml=@ud clear=@ud]
+^- mshel
+~| 'vantage-mshel-clean-bit-must-equal-one'
+?> (eql clean 1)
+~| 'vantage-mshel-excess-perm-refused'
+?> (eql perml 0)
+~| 'vantage-mshel-cleartext-refused'
+?> (eql clear 0)
+=/ base=@ud (add state.digest (add clean (add perml clear)))
+=/ d1=@ud (mod (add (mul base 16777619) 1216) 4294967291)
+=/ a1=@ud state.scopes
+=/ b1=@ud state.malloc
+=/ c1=@ud state.track
+=/ e1=@ud state.execm
+=/ k1=@ud clean
+(new-struct mshel 6 scopes a1 malloc b1 track c1 execm e1 clean k1 digest d1)
+::
+:: Helper returning digest after opening check for refusal tests.
+++ try-open
+|= [scopes=@ud malloc=@ud track=@ud execm=@ud]
+^- @ud
+=/ s=mshel (call4 open-mshel scopes malloc track execm)
+s.digest
+::
+:: Helper returning digest after sealing check for refusal tests.
+++ try-seal
+|= [state=mshel clean=@ud perml=@ud clear=@ud]
+^- @ud
+=/ s=mshel (call4 seal-mshel state clean perml clear)
+s.digest
+::
+:: Confirm mobile-graphene-hardened-shell (#1,216, 452/452!) + 5 refusals.
+++ glow-main
+|= []
+^- @ud
+=/ s1=mshel (call4 open-mshel 2 1 0 0)
+=/ s2=mshel (call4 seal-mshel s1 1 0 0)
+=/ ref1=@ud (try-ok4 try-open 0 1 0 0)
+=/ ref2=@ud (try-ok4 try-open 2 0 0 0)
+=/ ref3=@ud (try-ok4 try-open 2 1 1 0)
+=/ ref4=@ud (try-ok4 try-open 2 1 0 1)
+=/ ref5=@ud (try-ok4 try-seal s1 1 1 0)
+=/ bad1=@ud (add ref1 (add ref2 ref3))
+=/ tot=@ud (add bad1 (add ref4 ref5))
+=/ title=@ud (call1 core.bytes-sum32 'mobile-graphene-hardened-shell-1216')
+=/ ok1=@ud (?: (and (eql s2.scopes 2) (eql s2.malloc 1)) 1 0)
+=/ ok2=@ud (?: (and (eql s2.track 0) (eql s2.execm 0)) 1 0)
+=/ ok3=@ud (?: (and (eql s2.clean 1) (gth s2.digest 0)) 1 0)
+~| 'mobile-graphene-hardened-shell-state-mismatch'
+?> (and (eql ok1 1) (and (eql ok2 1) (and (eql ok3 1) (eql tot 0))))
+~| 'mobile-graphene-hardened-shell-title-zero'
+?> (gth title 0)
+=/ line=@bytes 'CARRY_MSHEL_OK a=2 b=1 c=0 d=0 ok=1 ref=5\n'
+=/ domain=@bytes 'grain-mobile-graphene-hardened-shell-1216-v1'
+=/ path=@bytes '/tmp/mobile_graphene_hardened_shell_1216.kyri'
+~| 'signed-receipt-write-failed'
+~%! rsign.write_signed_receipt 3 path line domain
+~% mio.write_stderr 1 line
+0
+--

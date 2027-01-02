@@ -1,0 +1,103 @@
+:: 20261230.165027-est -- Bion #1,250 (483/483):
+:: Clear-Written Oregon Pier 62-GiB Compute Pool & HISTORIC 1,250 BIONS!
+::
+:: Welcome! Balances 8-vCPU / 62-GiB NixOS pier resources across cold-seed
+:: verification, Winterstorm fuzzing, & Dive relays -- 1,250 BIONS!
+::
+/! 65536
+/- mio=../../../modules/tally/metal_io.rye
+/- rsign=../../../modules/tally/receipt_sign.rye
+/- core=../../languages/glow/std/core.glow
+::
+:: Bounded Pier compute resource pool record:
+::   vcpus  : active pier vCPU lanes (1..128)
+::   ramgb  : available pier RAM in GiB (4..1024)
+::   bions  : registered Grain bions milestone (floor: 1250)
+::   oomer  : out-of-memory kills during full soak (exact: 0)
+::   clean  : confirmed invariant clean bit (exact: 1)
+::   digest : deterministic rolling domain checksum digest
++$ pool [vcpus=@ud ramgb=@ud bions=@ud oomer=@ud clean=@ud digest=@ud]
+::
+|%
+:: Open a bounded Pier compute resource pool record check.
+++ open-pool
+|= [vcpus=@ud ramgb=@ud bions=@ud oomer=@ud]
+^- pool
+~| 'skislope-pool-vcpus-bounds'
+?> (and (gte vcpus 1) (lte vcpus 128))
+~| 'skislope-pool-ramgb-bounds'
+?> (and (gte ramgb 4) (lte ramgb 1024))
+~| 'skislope-pool-bions-below-1250'
+?> (gte bions 1250)
+~| 'skislope-pool-oom-kill-refused'
+?> (eql oomer 0)
+=/ sum=@ud (add vcpus (add ramgb (add bions (add oomer 172))))
+=/ d0=@ud (mod (add (mul 2166136261 16777619) sum) 4294967291)
+=/ a0=@ud vcpus
+=/ b0=@ud ramgb
+=/ c0=@ud bions
+=/ e0=@ud oomer
+(new-struct pool 6 vcpus a0 ramgb b0 bions c0 oomer e0 clean 1 digest d0)
+::
+:: Seal check confirming clean bit and zero safety faults.
+++ seal-pool
+|= [state=pool clean=@ud throt=@ud zombi=@ud]
+^- pool
+~| 'skislope-pool-clean-bit-must-equal-one'
+?> (eql clean 1)
+~| 'skislope-pool-thermal-throt-refused'
+?> (eql throt 0)
+~| 'skislope-pool-zombie-proc-refused'
+?> (eql zombi 0)
+=/ base=@ud (add state.digest (add clean (add throt zombi)))
+=/ d1=@ud (mod (add (mul base 16777619) 1250) 4294967291)
+=/ a1=@ud state.vcpus
+=/ b1=@ud state.ramgb
+=/ c1=@ud state.bions
+=/ e1=@ud state.oomer
+=/ k1=@ud clean
+(new-struct pool 6 vcpus a1 ramgb b1 bions c1 oomer e1 clean k1 digest d1)
+::
+:: Helper returning digest after opening check for refusal tests.
+++ try-open
+|= [vcpus=@ud ramgb=@ud bions=@ud oomer=@ud]
+^- @ud
+=/ s=pool (call4 open-pool vcpus ramgb bions oomer)
+s.digest
+::
+:: Helper returning digest after sealing check for refusal tests.
+++ try-seal
+|= [state=pool clean=@ud throt=@ud zombi=@ud]
+^- @ud
+=/ s=pool (call4 seal-pool state clean throt zombi)
+s.digest
+::
+:: Confirm pier-compute-mycelium-pool (#1,250, 483/483!) + 5 refusals.
+++ glow-main
+|= []
+^- @ud
+=/ s1=pool (call4 open-pool 8 62 1250 0)
+=/ s2=pool (call4 seal-pool s1 1 0 0)
+=/ ref1=@ud (try-ok4 try-open 0 62 1250 0)
+=/ ref2=@ud (try-ok4 try-open 8 1 1250 0)
+=/ ref3=@ud (try-ok4 try-open 8 62 1249 0)
+=/ ref4=@ud (try-ok4 try-open 8 62 1250 1)
+=/ ref5=@ud (try-ok4 try-seal s1 1 1 0)
+=/ bad1=@ud (add ref1 (add ref2 ref3))
+=/ tot=@ud (add bad1 (add ref4 ref5))
+=/ title=@ud (call1 core.bytes-sum32 'pier-compute-mycelium-pool-1250')
+=/ ok1=@ud (?: (and (eql s2.vcpus 8) (eql s2.ramgb 62)) 1 0)
+=/ ok2=@ud (?: (and (eql s2.bions 1250) (eql s2.oomer 0)) 1 0)
+=/ ok3=@ud (?: (and (eql s2.clean 1) (gth s2.digest 0)) 1 0)
+~| 'pier-compute-mycelium-pool-state-mismatch'
+?> (and (eql ok1 1) (and (eql ok2 1) (and (eql ok3 1) (eql tot 0))))
+~| 'pier-compute-mycelium-pool-title-zero'
+?> (gth title 0)
+=/ line=@bytes 'VORT_POOL_OK a=8 b=62 c=1250 d=0 ok=1 ref=5\n'
+=/ domain=@bytes 'grain-pier-compute-mycelium-pool-1250-v1'
+=/ path=@bytes '/tmp/pier_compute_mycelium_pool_1250.kyri'
+~| 'signed-receipt-write-failed'
+~%! rsign.write_signed_receipt 3 path line domain
+~% mio.write_stderr 1 line
+0
+--

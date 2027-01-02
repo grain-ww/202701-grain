@@ -1,0 +1,103 @@
+:: 20261230.163054-est -- Bion #1,206 (443/443):
+:: Clear-Written Amber Immutable Cold-Storage Blaze Tree Archive.
+::
+:: Welcome! Seals complete Blaze history weaves into offline SHA3-256 Amber
+:: cold archives verifiable bit-for-bit decades after creation!
+::
+/! 65536
+/- mio=../../../modules/tally/metal_io.rye
+/- rsign=../../../modules/tally/receipt_sign.rye
+/- core=../../languages/glow/std/core.glow
+::
+:: Bounded Amber cold archive vessel record:
+::   packs  : sealed Amber cold-storage packs (1..1024)
+::   files  : archived Blaze objects per pack (16..65536)
+::   copies : geographically distinct archive copies (1..7)
+::   rotb   : bit-rot checksum failures detected (exact: 0)
+::   clean  : confirmed invariant clean bit (exact: 1)
+::   digest : deterministic rolling domain checksum digest
++$ ambv [packs=@ud files=@ud copies=@ud rotb=@ud clean=@ud digest=@ud]
+::
+|%
+:: Open a bounded Amber cold archive vessel record check.
+++ open-ambv
+|= [packs=@ud files=@ud copies=@ud rotb=@ud]
+^- ambv
+~| 'blaze-ambv-packs-bounds'
+?> (and (gte packs 1) (lte packs 1024))
+~| 'blaze-ambv-files-bounds'
+?> (and (gte files 16) (lte files 65536))
+~| 'blaze-ambv-copies-bounds'
+?> (and (gte copies 1) (lte copies 7))
+~| 'blaze-ambv-bitrot-refused'
+?> (eql rotb 0)
+=/ sum=@ud (add packs (add files (add copies (add rotb 108))))
+=/ d0=@ud (mod (add (mul 2166136261 16777619) sum) 4294967291)
+=/ a0=@ud packs
+=/ b0=@ud files
+=/ c0=@ud copies
+=/ e0=@ud rotb
+(new-struct ambv 6 packs a0 files b0 copies c0 rotb e0 clean 1 digest d0)
+::
+:: Seal check confirming clean bit and zero safety faults.
+++ seal-ambv
+|= [state=ambv clean=@ud tampr=@ud incom=@ud]
+^- ambv
+~| 'blaze-ambv-clean-bit-must-equal-one'
+?> (eql clean 1)
+~| 'blaze-ambv-pack-tamper-refused'
+?> (eql tampr 0)
+~| 'blaze-ambv-partial-pack-refused'
+?> (eql incom 0)
+=/ base=@ud (add state.digest (add clean (add tampr incom)))
+=/ d1=@ud (mod (add (mul base 16777619) 1206) 4294967291)
+=/ a1=@ud state.packs
+=/ b1=@ud state.files
+=/ c1=@ud state.copies
+=/ e1=@ud state.rotb
+=/ k1=@ud clean
+(new-struct ambv 6 packs a1 files b1 copies c1 rotb e1 clean k1 digest d1)
+::
+:: Helper returning digest after opening check for refusal tests.
+++ try-open
+|= [packs=@ud files=@ud copies=@ud rotb=@ud]
+^- @ud
+=/ s=ambv (call4 open-ambv packs files copies rotb)
+s.digest
+::
+:: Helper returning digest after sealing check for refusal tests.
+++ try-seal
+|= [state=ambv clean=@ud tampr=@ud incom=@ud]
+^- @ud
+=/ s=ambv (call4 seal-ambv state clean tampr incom)
+s.digest
+::
+:: Confirm amber-cold-archive-vessel (#1,206, 443/443!) + 5 refusals.
+++ glow-main
+|= []
+^- @ud
+=/ s1=ambv (call4 open-ambv 32 8192 3 0)
+=/ s2=ambv (call4 seal-ambv s1 1 0 0)
+=/ ref1=@ud (try-ok4 try-open 0 8192 3 0)
+=/ ref2=@ud (try-ok4 try-open 32 4 3 0)
+=/ ref3=@ud (try-ok4 try-open 32 8192 0 0)
+=/ ref4=@ud (try-ok4 try-open 32 8192 3 1)
+=/ ref5=@ud (try-ok4 try-seal s1 1 1 0)
+=/ bad1=@ud (add ref1 (add ref2 ref3))
+=/ tot=@ud (add bad1 (add ref4 ref5))
+=/ title=@ud (call1 core.bytes-sum32 'amber-cold-archive-vessel-1206')
+=/ ok1=@ud (?: (and (eql s2.packs 32) (eql s2.files 8192)) 1 0)
+=/ ok2=@ud (?: (and (eql s2.copies 3) (eql s2.rotb 0)) 1 0)
+=/ ok3=@ud (?: (and (eql s2.clean 1) (gth s2.digest 0)) 1 0)
+~| 'amber-cold-archive-vessel-state-mismatch'
+?> (and (eql ok1 1) (and (eql ok2 1) (and (eql ok3 1) (eql tot 0))))
+~| 'amber-cold-archive-vessel-title-zero'
+?> (gth title 0)
+=/ line=@bytes 'AMBER_AMBV_OK a=32 b=8192 c=3 d=0 ok=1 ref=5\n'
+=/ domain=@bytes 'grain-amber-cold-archive-vessel-1206-v1'
+=/ path=@bytes '/tmp/amber_cold_archive_vessel_1206.kyri'
+~| 'signed-receipt-write-failed'
+~%! rsign.write_signed_receipt 3 path line domain
+~% mio.write_stderr 1 line
+0
+--

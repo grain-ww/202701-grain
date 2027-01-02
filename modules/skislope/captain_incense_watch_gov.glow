@@ -1,0 +1,103 @@
+:: 20261230.165022-est -- Bion #1,249 (482/482):
+:: Clear-Written Captain Mode Watch `incense` Lila-First Autonomy Guard.
+::
+:: Welcome! Enforces Steward safety boundaries (no nixos-rebuild, no force-push
+:: on private history) while self-captaining Lila-First public profit!
+::
+/! 65536
+/- mio=../../../modules/tally/metal_io.rye
+/- rsign=../../../modules/tally/receipt_sign.rye
+/- core=../../languages/glow/std/core.glow
+::
+:: Bounded Captain Mode watch governor record:
+::   bound  : verified Steward boundary walls held (exact: 6)
+::   orbits : autonomous orbits completed cleanly (1..15)
+::   stops  : clean completion stop-gate armed bit (exact: 1)
+::   breac  : unauthorized host/network mutations (exact: 0)
+::   clean  : confirmed invariant clean bit (exact: 1)
+::   digest : deterministic rolling domain checksum digest
++$ cwat [bound=@ud orbits=@ud stops=@ud breac=@ud clean=@ud digest=@ud]
+::
+|%
+:: Open a bounded Captain Mode watch governor record check.
+++ open-cwat
+|= [bound=@ud orbits=@ud stops=@ud breac=@ud]
+^- cwat
+~| 'skislope-cwat-bound-not-6'
+?> (eql bound 6)
+~| 'skislope-cwat-orbits-bounds'
+?> (and (gte orbits 1) (lte orbits 15))
+~| 'skislope-cwat-stop-not-1'
+?> (eql stops 1)
+~| 'skislope-cwat-boundary-breach-refused'
+?> (eql breac 0)
+=/ sum=@ud (add bound (add orbits (add stops (add breac 171))))
+=/ d0=@ud (mod (add (mul 2166136261 16777619) sum) 4294967291)
+=/ a0=@ud bound
+=/ b0=@ud orbits
+=/ c0=@ud stops
+=/ e0=@ud breac
+(new-struct cwat 6 bound a0 orbits b0 stops c0 breac e0 clean 1 digest d0)
+::
+:: Seal check confirming clean bit and zero safety faults.
+++ seal-cwat
+|= [state=cwat clean=@ud runaw=@ud force=@ud]
+^- cwat
+~| 'skislope-cwat-clean-bit-must-equal-one'
+?> (eql clean 1)
+~| 'skislope-cwat-runaway-loop-refused'
+?> (eql runaw 0)
+~| 'skislope-cwat-force-push-refused'
+?> (eql force 0)
+=/ base=@ud (add state.digest (add clean (add runaw force)))
+=/ d1=@ud (mod (add (mul base 16777619) 1249) 4294967291)
+=/ a1=@ud state.bound
+=/ b1=@ud state.orbits
+=/ c1=@ud state.stops
+=/ e1=@ud state.breac
+=/ k1=@ud clean
+(new-struct cwat 6 bound a1 orbits b1 stops c1 breac e1 clean k1 digest d1)
+::
+:: Helper returning digest after opening check for refusal tests.
+++ try-open
+|= [bound=@ud orbits=@ud stops=@ud breac=@ud]
+^- @ud
+=/ s=cwat (call4 open-cwat bound orbits stops breac)
+s.digest
+::
+:: Helper returning digest after sealing check for refusal tests.
+++ try-seal
+|= [state=cwat clean=@ud runaw=@ud force=@ud]
+^- @ud
+=/ s=cwat (call4 seal-cwat state clean runaw force)
+s.digest
+::
+:: Confirm captain-incense-watch-gov (#1,249, 482/482!) + 5 refusals.
+++ glow-main
+|= []
+^- @ud
+=/ s1=cwat (call4 open-cwat 6 12 1 0)
+=/ s2=cwat (call4 seal-cwat s1 1 0 0)
+=/ ref1=@ud (try-ok4 try-open 3 12 1 0)
+=/ ref2=@ud (try-ok4 try-open 6 0 1 0)
+=/ ref3=@ud (try-ok4 try-open 6 12 0 0)
+=/ ref4=@ud (try-ok4 try-open 6 12 1 1)
+=/ ref5=@ud (try-ok4 try-seal s1 1 1 0)
+=/ bad1=@ud (add ref1 (add ref2 ref3))
+=/ tot=@ud (add bad1 (add ref4 ref5))
+=/ title=@ud (call1 core.bytes-sum32 'captain-incense-watch-gov-1249')
+=/ ok1=@ud (?: (and (eql s2.bound 6) (eql s2.orbits 12)) 1 0)
+=/ ok2=@ud (?: (and (eql s2.stops 1) (eql s2.breac 0)) 1 0)
+=/ ok3=@ud (?: (and (eql s2.clean 1) (gth s2.digest 0)) 1 0)
+~| 'captain-incense-watch-gov-state-mismatch'
+?> (and (eql ok1 1) (and (eql ok2 1) (and (eql ok3 1) (eql tot 0))))
+~| 'captain-incense-watch-gov-title-zero'
+?> (gth title 0)
+=/ line=@bytes 'VORT_CWAT_OK a=6 b=12 c=1 d=0 ok=1 ref=5\n'
+=/ domain=@bytes 'grain-captain-incense-watch-gov-1249-v1'
+=/ path=@bytes '/tmp/captain_incense_watch_gov_1249.kyri'
+~| 'signed-receipt-write-failed'
+~%! rsign.write_signed_receipt 3 path line domain
+~% mio.write_stderr 1 line
+0
+--

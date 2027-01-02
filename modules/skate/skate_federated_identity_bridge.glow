@@ -1,0 +1,103 @@
+:: 20261230.161107-est -- Bion #1,187 (426/426):
+:: Clear-Written Skate Sovereign Kumara & Cross-Platform Bootstrap Bridge.
+::
+:: Welcome! Bootstraps verified citizen handles cleanly from existing social
+:: identities into self-custodied Ed25519 + PQ Kumara keys!
+::
+/! 65536
+/- mio=../../../modules/tally/metal_io.rye
+/- rsign=../../../modules/tally/receipt_sign.rye
+/- core=../../languages/glow/std/core.glow
+::
+:: Bounded Skate federated identity bridge record:
+::   keys   : bound Ed25519 + PQ Kumara keypairs (1..375)
+::   proofs : verified signed ownership claims (== keys)
+::   hlen   : enforced <15-char handle ceiling (exact: 14)
+::   hijak  : unverified account takeovers allowed (exact: 0)
+::   clean  : confirmed invariant clean bit (exact: 1)
+::   digest : deterministic rolling domain checksum digest
++$ sfid [keys=@ud proofs=@ud hlen=@ud hijak=@ud clean=@ud digest=@ud]
+::
+|%
+:: Open a bounded Skate federated identity bridge record check.
+++ open-sfid
+|= [keys=@ud proofs=@ud hlen=@ud hijak=@ud]
+^- sfid
+~| 'skate-sfid-keys-bounds'
+?> (and (gte keys 1) (lte keys 375))
+~| 'skate-sfid-proofs-mismatch'
+?> (eql proofs keys)
+~| 'skate-sfid-hlen-not-14'
+?> (eql hlen 14)
+~| 'skate-sfid-hijack-refused'
+?> (eql hijak 0)
+=/ sum=@ud (add keys (add proofs (add hlen (add hijak 79))))
+=/ d0=@ud (mod (add (mul 2166136261 16777619) sum) 4294967291)
+=/ a0=@ud keys
+=/ b0=@ud proofs
+=/ c0=@ud hlen
+=/ e0=@ud hijak
+(new-struct sfid 6 keys a0 proofs b0 hlen c0 hijak e0 clean 1 digest d0)
+::
+:: Seal check confirming clean bit and zero safety faults.
+++ seal-sfid
+|= [state=sfid clean=@ud revok=@ud repla=@ud]
+^- sfid
+~| 'skate-sfid-clean-bit-must-equal-one'
+?> (eql clean 1)
+~| 'skate-sfid-revoked-key-refused'
+?> (eql revok 0)
+~| 'skate-sfid-claim-replay-refused'
+?> (eql repla 0)
+=/ base=@ud (add state.digest (add clean (add revok repla)))
+=/ d1=@ud (mod (add (mul base 16777619) 1187) 4294967291)
+=/ a1=@ud state.keys
+=/ b1=@ud state.proofs
+=/ c1=@ud state.hlen
+=/ e1=@ud state.hijak
+=/ k1=@ud clean
+(new-struct sfid 6 keys a1 proofs b1 hlen c1 hijak e1 clean k1 digest d1)
+::
+:: Helper returning digest after opening check for refusal tests.
+++ try-open
+|= [keys=@ud proofs=@ud hlen=@ud hijak=@ud]
+^- @ud
+=/ s=sfid (call4 open-sfid keys proofs hlen hijak)
+s.digest
+::
+:: Helper returning digest after sealing check for refusal tests.
+++ try-seal
+|= [state=sfid clean=@ud revok=@ud repla=@ud]
+^- @ud
+=/ s=sfid (call4 seal-sfid state clean revok repla)
+s.digest
+::
+:: Confirm skate-federated-identity-bridge (#1,187, 426/426!) + 5 refusals.
+++ glow-main
+|= []
+^- @ud
+=/ s1=sfid (call4 open-sfid 375 375 14 0)
+=/ s2=sfid (call4 seal-sfid s1 1 0 0)
+=/ ref1=@ud (try-ok4 try-open 0 375 14 0)
+=/ ref2=@ud (try-ok4 try-open 375 300 14 0)
+=/ ref3=@ud (try-ok4 try-open 375 375 20 0)
+=/ ref4=@ud (try-ok4 try-open 375 375 14 1)
+=/ ref5=@ud (try-ok4 try-seal s1 1 1 0)
+=/ bad1=@ud (add ref1 (add ref2 ref3))
+=/ tot=@ud (add bad1 (add ref4 ref5))
+=/ title=@ud (call1 core.bytes-sum32 'skate-federated-identity-bridge-1187')
+=/ ok1=@ud (?: (and (eql s2.keys 375) (eql s2.proofs 375)) 1 0)
+=/ ok2=@ud (?: (and (eql s2.hlen 14) (eql s2.hijak 0)) 1 0)
+=/ ok3=@ud (?: (and (eql s2.clean 1) (gth s2.digest 0)) 1 0)
+~| 'skate-federated-identity-bridge-state-mismatch'
+?> (and (eql ok1 1) (and (eql ok2 1) (and (eql ok3 1) (eql tot 0))))
+~| 'skate-federated-identity-bridge-title-zero'
+?> (gth title 0)
+=/ line=@bytes 'SKATE_SFID_OK a=375 b=375 c=14 d=0 ok=1 ref=5\n'
+=/ domain=@bytes 'grain-skate-federated-identity-bridge-1187-v1'
+=/ path=@bytes '/tmp/skate_federated_identity_bridge_1187.kyri'
+~| 'signed-receipt-write-failed'
+~%! rsign.write_signed_receipt 3 path line domain
+~% mio.write_stderr 1 line
+0
+--

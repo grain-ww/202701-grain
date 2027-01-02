@@ -1,0 +1,24 @@
+# 20261230.170928-est -- Witness for BION #1,273 (Orbit 14 Live Metal Gate):
+# Zero-`-lc` Bloom Curriculum, 62-Page Rune Lab, & 503/503 Mirror-Rye Gate.
+
+let rye = "./languages/rye/bin/rye"
+let src = "modules/tidyup/bloom_libraries_orbit_gate.rye"
+let pen = "tools/.build/bloom_libraries_orbit_gate_1273_pen"
+let bin = pen + "/bloom_libraries_orbit_gate"
+let rcp = "/tmp/bloom_libraries_orbit_gate_1273.kyri"
+
+let mk = "rm -rf " + pen + " " + rcp + " && mkdir -p " + pen
+assert (run ["sh" "-c" mk]).ok else "mk"
+let b = run [rye "build" src ("-femit-bin=" + bin)]
+assert b.ok else ("build failed: " + b.err + b.out)
+let r = run [bin]
+assert r.ok else ("run failed: " + r.err + r.out)
+let out = r.out + r.err
+let want = "BLOOM_LAB_GATE_OK bion=1273 twins=503 chaps=14 pages=62 zero=1 det=1"
+assert (out contains want) else ("bad out: " + out)
+
+let chk = "test -s " + rcp + " && grep -q 'sig ' " + rcp
+assert (run ["sh" "-c" chk]).ok else "missing signed receipt"
+assert (run ["rm" "-f" rcp]).ok else "rm receipt"
+let msg = "GREEN: bloom_libraries_orbit_gate -- #1,273 (1,449 Conf!) OK!"
+say msg

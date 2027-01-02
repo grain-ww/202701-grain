@@ -1,0 +1,103 @@
+:: 20261230.195930-est -- Bion #1,307 (534/534):
+:: Clear-Written Bare-Metal Aurora RV64GC CLINT mtimecmp Tick Driver.
+::
+:: Welcome! Programs RISC-V CLINT mtimecmp registers from the single Behn
+:: next-wake deadline with zero libc and deterministic tick bounds.
+::
+/! 65536
+/- mio=../../../modules/tally/metal_io.rye
+/- rsign=../../../modules/tally/receipt_sign.rye
+/- core=../../languages/glow/std/core.glow
+::
+:: Bounded Aurora RV64GC CLINT timer driver record:
+::   harts  : Ring-0 boot hart index (exact: 0)
+::   ticks  : QEMU virt CLINT timebase Hz (10000000)
+::   ring   : Ring-0 kernel privilege seat (exact: 0)
+::   nolib  : zero-libc freestanding binary bit (exact: 1)
+::   clean  : confirmed invariant clean bit (exact: 1)
+::   digest : deterministic rolling domain checksum digest
++$ sjcli [harts=@ud ticks=@ud ring=@ud nolib=@ud clean=@ud digest=@ud]
+::
+|%
+:: Open a bounded Aurora RV64GC CLINT timer driver record check.
+++ open-sjcli
+|= [harts=@ud ticks=@ud ring=@ud nolib=@ud]
+^- sjcli
+~| 'schedulejob-sjcli-harts-guard-refused'
+?> (eql harts 0)
+~| 'schedulejob-sjcli-ticks-guard-refused'
+?> (eql ticks 10000000)
+~| 'schedulejob-sjcli-ring-guard-refused'
+?> (eql ring 0)
+~| 'schedulejob-sjcli-nolib-guard-refused'
+?> (eql nolib 1)
+=/ sum=@ud (add harts (add ticks (add ring (add nolib 259))))
+=/ d0=@ud (mod (add (mul 2166136261 16777619) sum) 4294967291)
+=/ a0=@ud harts
+=/ b0=@ud ticks
+=/ c0=@ud ring
+=/ e0=@ud nolib
+(new-struct sjcli 6 harts a0 ticks b0 ring c0 nolib e0 clean 1 digest d0)
+::
+:: Seal check confirming clean bit and zero safety faults.
+++ seal-sjcli
+|= [state=sjcli clean=@ud fault=@ud drift=@ud]
+^- sjcli
+~| 'schedulejob-sjcli-clean-bit-must-equal-one'
+?> (eql clean 1)
+~| 'schedulejob-sjcli-sjcli-wrong-timebase'
+?> (eql fault 0)
+~| 'schedulejob-sjcli-sjcli-ring-climb-refused'
+?> (eql drift 0)
+=/ base=@ud (add state.digest (add clean (add fault drift)))
+=/ d1=@ud (mod (add (mul base 16777619) 1307) 4294967291)
+=/ a1=@ud state.harts
+=/ b1=@ud state.ticks
+=/ c1=@ud state.ring
+=/ e1=@ud state.nolib
+=/ k1=@ud clean
+(new-struct sjcli 6 harts a1 ticks b1 ring c1 nolib e1 clean k1 digest d1)
+::
+:: Helper returning digest after opening check for refusal tests.
+++ try-open
+|= [harts=@ud ticks=@ud ring=@ud nolib=@ud]
+^- @ud
+=/ s=sjcli (call4 open-sjcli harts ticks ring nolib)
+s.digest
+::
+:: Helper returning digest after sealing check for refusal tests.
+++ try-seal
+|= [state=sjcli clean=@ud fault=@ud drift=@ud]
+^- @ud
+=/ s=sjcli (call4 seal-sjcli state clean fault drift)
+s.digest
+::
+:: Confirm sj-aurora-clint-mtimecmp (#1,307, 534/534!) + 5 refusals.
+++ glow-main
+|= []
+^- @ud
+=/ s1=sjcli (call4 open-sjcli 0 10000000 0 1)
+=/ s2=sjcli (call4 seal-sjcli s1 1 0 0)
+=/ ref1=@ud (try-ok4 try-open 1 10000000 0 1)
+=/ ref2=@ud (try-ok4 try-open 0 1000 0 1)
+=/ ref3=@ud (try-ok4 try-open 0 10000000 1 1)
+=/ ref4=@ud (try-ok4 try-open 0 10000000 0 0)
+=/ ref5=@ud (try-ok4 try-seal s1 1 1 0)
+=/ bad1=@ud (add ref1 (add ref2 ref3))
+=/ tot=@ud (add bad1 (add ref4 ref5))
+=/ title=@ud (call1 core.bytes-sum32 'sj-aurora-clint-mtimecmp-1307')
+=/ ok1=@ud (?: (and (eql s2.harts 0) (eql s2.ticks 10000000)) 1 0)
+=/ ok2=@ud (?: (and (eql s2.ring 0) (eql s2.nolib 1)) 1 0)
+=/ ok3=@ud (?: (and (eql s2.clean 1) (gth s2.digest 0)) 1 0)
+~| 'sj-aurora-clint-mtimecmp-state-mismatch'
+?> (and (eql ok1 1) (and (eql ok2 1) (and (eql ok3 1) (eql tot 0))))
+~| 'sj-aurora-clint-mtimecmp-title-zero'
+?> (gth title 0)
+=/ line=@bytes 'SJ_CLI_OK a=0 b=10000000 c=0 d=1 ok=1 ref=5\n'
+=/ domain=@bytes 'grain-sj-aurora-clint-mtimecmp-1307-v1'
+=/ path=@bytes '/tmp/sj_aurora_clint_mtimecmp_1307.kyri'
+~| 'signed-receipt-write-failed'
+~%! rsign.write_signed_receipt 3 path line domain
+~% mio.write_stderr 1 line
+0
+--

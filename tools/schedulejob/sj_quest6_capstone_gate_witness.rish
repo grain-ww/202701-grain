@@ -1,0 +1,24 @@
+# 20261230.200036-est -- Witness for BION #1,313 (Orbit 18 Live Metal Gate):
+# Zero-`-lc` Live Quest 6 Capstone (schedulejob 375 Fleet & 539 Twins) Gate.
+
+let rye = "./languages/rye/bin/rye"
+let src = "modules/schedulejob/sj_quest6_capstone_gate.rye"
+let pen = "tools/.build/sj_quest6_capstone_gate_1313_pen"
+let bin = pen + "/sj_quest6_capstone_gate"
+let rcp = "/tmp/sj_quest6_capstone_gate_1313.kyri"
+
+let mk = "rm -rf " + pen + " " + rcp + " && mkdir -p " + pen
+assert (run ["sh" "-c" mk]).ok else "mk"
+let b = run [rye "build" src ("-femit-bin=" + bin)]
+assert b.ok else ("build failed: " + b.err + b.out)
+let r = run [bin]
+assert r.ok else ("run failed: " + r.err + r.out)
+let out = r.out + r.err
+let want = "SJ_QUEST6_CAPSTONE_GATE_1313_OK"
+assert (out contains want) else ("bad out: " + out)
+
+let chk = "test -s " + rcp + " && grep -q 'sig ' " + rcp
+assert (run ["sh" "-c" chk]).ok else "missing signed receipt"
+assert (run ["rm" "-f" rcp]).ok else "rm receipt"
+let msg = "GREEN: sj_quest6_capstone_gate -- #1,313 (1,489 Conf!) OK!"
+say msg

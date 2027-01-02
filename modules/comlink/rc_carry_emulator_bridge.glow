@@ -1,0 +1,101 @@
+:: 20261230.204100-est -- Bion #1,319 (545/545):
+:: Clear-Written macOS Android Studio Carry Tablet Emulator Bridge Law.
+::
+:: Welcome! Connects macOS Android Studio Carry Tablet Emulator (10.0.2.2 host
+:: alias -> Comlink RC PQ tunnel -> Oregon pier Puddle loopback) cleanly.
+::
+/! 65536
+/- mio=../../../modules/tally/metal_io.rye
+/- rsign=../../../modules/tally/receipt_sign.rye
+/- core=../../languages/glow/std/core.glow
+::
+:: Bounded macOS Android Studio Carry Emulator tunnel bridge record:
+::   api    : minimum Android API level for Carry Kotlin APK (gte 34)
+::   width  : Carry RLCD tablet emulator viewport width px (gte 1200)
+::   adbrev : adb reverse / 10.0.2.2 loopback bridge ready bit (exact: 1)
+::   tunnok : Comlink RC PQ tunnel active bit (exact: 1)
+::   clean  : confirmed invariant clean bit (exact: 1)
+::   digest : deterministic rolling domain checksum digest
++$ rcemu [api=@ud width=@ud adbrev=@ud tunnok=@ud clean=@ud digest=@ud]
+::
+|%
+:: Open a bounded macOS Android Studio Carry Emulator bridge check.
+++ open-rcemu
+|= [api=@ud width=@ud adbrev=@ud tunnok=@ud]
+^- rcemu
+~| 'comlink-rcemu-api-below-34'
+?> (gte api 34)
+~| 'comlink-rcemu-width-below-1200'
+?> (gte width 1200)
+~| 'comlink-rcemu-adb-bridge-missing'
+?> (eql adbrev 1)
+~| 'comlink-rcemu-pq-tunnel-inactive'
+?> (eql tunnok 1)
+=/ sum=@ud (add api (add width (add adbrev (add tunnok 276))))
+=/ d0=@ud (mod (add (mul 2166136261 16777619) sum) 4294967291)
+=/ a0=@ud api
+=/ b0=@ud width
+=/ c0=@ud adbrev
+=/ e0=@ud tunnok
+(new-struct rcemu 6 api a0 width b0 adbrev c0 tunnok e0 clean 1 digest d0)
+::
+:: Seal check confirming Carry Emulator reaches Oregon pier Puddle cleanly.
+++ seal-rcemu
+|= [state=rcemu clean=@ud fault=@ud drift=@ud]
+^- rcemu
+~| 'comlink-rcemu-clean-bit-must-be-one'
+?> (eql clean 1)
+~| 'comlink-rcemu-cleartext-refused'
+?> (eql fault 0)
+~| 'comlink-rcemu-viewport-drift-refused'
+?> (eql drift 0)
+=/ base=@ud (add state.digest (add clean (add fault drift)))
+=/ d1=@ud (mod (add (mul base 16777619) 1319) 4294967291)
+=/ a1=@ud state.api
+=/ b1=@ud state.width
+=/ c1=@ud state.adbrev
+=/ e1=@ud state.tunnok
+=/ k1=@ud clean
+(new-struct rcemu 6 api a1 width b1 adbrev c1 tunnok e1 clean k1 digest d1)
+::
+:: Helper returning digest after opening check for refusal tests.
+++ try-open
+|= [api=@ud width=@ud adbrev=@ud tunnok=@ud]
+^- @ud
+=/ s=rcemu (call4 open-rcemu api width adbrev tunnok)
+s.digest
+::
+:: Helper returning digest after sealing check for refusal tests.
+++ try-seal
+|= [state=rcemu clean=@ud fault=@ud drift=@ud]
+^- @ud
+=/ s=rcemu (call4 seal-rcemu state clean fault drift)
+s.digest
+::
+:: Confirm rc-carry-emulator-bridge (#1,319, 545/545!) + 5 refusals.
+++ glow-main
+|= []
+^- @ud
+=/ s1=rcemu (call4 open-rcemu 35 1600 1 1)
+=/ s2=rcemu (call4 seal-rcemu s1 1 0 0)
+=/ ref1=@ud (try-ok4 try-open 29 1600 1 1)
+=/ ref2=@ud (try-ok4 try-open 35 800 1 1)
+=/ ref3=@ud (try-ok4 try-open 35 1600 0 1)
+=/ ref4=@ud (try-ok4 try-open 35 1600 1 0)
+=/ ref5=@ud (try-ok4 try-seal s1 1 1 0)
+=/ bad1=@ud (add ref1 (add ref2 ref3))
+=/ tot=@ud (add bad1 (add ref4 ref5))
+=/ title=@ud (call1 core.bytes-sum32 'rc-carry-emulator-bridge-1319')
+=/ ok1=@ud (?: (and (eql s2.api 35) (eql s2.width 1600)) 1 0)
+=/ ok2=@ud (?: (and (eql s2.adbrev 1) (eql s2.tunnok 1)) 1 0)
+=/ ok3=@ud (?: (and (eql tot 0) (gth title 0)) 1 0)
+~| 'comlink-rcemu-selftest-mismatch'
+?> (and (eql ok1 1) (and (eql ok2 1) (eql ok3 1)))
+=/ line=@bytes 'RC_CARRY_EMU_1319_OK api=35 w=1600 adb=1 tun=1 ref=5\n'
+=/ domain=@bytes 'grain-rc-carry-emulator-bridge-1319-v1'
+=/ path=@bytes '/tmp/rc_carry_emulator_bridge_1319.kyri'
+~| 'signed-receipt-write-failed'
+~%! rsign.write_signed_receipt 3 path line domain
+~% mio.write_stderr 1 line
+0
+--

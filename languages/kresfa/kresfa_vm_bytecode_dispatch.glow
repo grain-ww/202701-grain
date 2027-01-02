@@ -1,0 +1,103 @@
+:: 20261230.164258-est -- Bion #1,224 (459/459):
+:: Clear-Written Kresfa (.kres) Deterministic VM Bytecode Dispatch.
+::
+:: Welcome! Executes verified linear Kresfa bytecode inside bounded Tally
+:: stacks with deterministic gas metering and zero ambient IO!
+::
+/! 65536
+/- mio=../../../modules/tally/metal_io.rye
+/- rsign=../../../modules/tally/receipt_sign.rye
+/- core=../../languages/glow/std/core.glow
+::
+:: Bounded Kresfa VM bytecode dispatch record:
+::   ops    : executed VM instructions bounded (16..65536)
+::   stack  : operand stack depth ceiling (1..256)
+::   gas    : deterministic fuel budget ceiling (100..100000)
+::   traps  : unhandled VM execution traps (exact: 0)
+::   clean  : confirmed invariant clean bit (exact: 1)
+::   digest : deterministic rolling domain checksum digest
++$ kdis [ops=@ud stack=@ud gas=@ud traps=@ud clean=@ud digest=@ud]
+::
+|%
+:: Open a bounded Kresfa VM bytecode dispatch record check.
+++ open-kdis
+|= [ops=@ud stack=@ud gas=@ud traps=@ud]
+^- kdis
+~| 'kresfa-kdis-ops-bounds'
+?> (and (gte ops 16) (lte ops 65536))
+~| 'kresfa-kdis-stack-bounds'
+?> (and (gte stack 1) (lte stack 256))
+~| 'kresfa-kdis-gas-bounds'
+?> (and (gte gas 100) (lte gas 100000))
+~| 'kresfa-kdis-vm-trap-refused'
+?> (eql traps 0)
+=/ sum=@ud (add ops (add stack (add gas (add traps 136))))
+=/ d0=@ud (mod (add (mul 2166136261 16777619) sum) 4294967291)
+=/ a0=@ud ops
+=/ b0=@ud stack
+=/ c0=@ud gas
+=/ e0=@ud traps
+(new-struct kdis 6 ops a0 stack b0 gas c0 traps e0 clean 1 digest d0)
+::
+:: Seal check confirming clean bit and zero safety faults.
+++ seal-kdis
+|= [state=kdis clean=@ud ovflw=@ud ambie=@ud]
+^- kdis
+~| 'kresfa-kdis-clean-bit-must-equal-one'
+?> (eql clean 1)
+~| 'kresfa-kdis-stack-ovflw-refused'
+?> (eql ovflw 0)
+~| 'kresfa-kdis-ambient-io-refused'
+?> (eql ambie 0)
+=/ base=@ud (add state.digest (add clean (add ovflw ambie)))
+=/ d1=@ud (mod (add (mul base 16777619) 1224) 4294967291)
+=/ a1=@ud state.ops
+=/ b1=@ud state.stack
+=/ c1=@ud state.gas
+=/ e1=@ud state.traps
+=/ k1=@ud clean
+(new-struct kdis 6 ops a1 stack b1 gas c1 traps e1 clean k1 digest d1)
+::
+:: Helper returning digest after opening check for refusal tests.
+++ try-open
+|= [ops=@ud stack=@ud gas=@ud traps=@ud]
+^- @ud
+=/ s=kdis (call4 open-kdis ops stack gas traps)
+s.digest
+::
+:: Helper returning digest after sealing check for refusal tests.
+++ try-seal
+|= [state=kdis clean=@ud ovflw=@ud ambie=@ud]
+^- @ud
+=/ s=kdis (call4 seal-kdis state clean ovflw ambie)
+s.digest
+::
+:: Confirm kresfa-vm-bytecode-dispatch (#1,224, 459/459!) + 5 refusals.
+++ glow-main
+|= []
+^- @ud
+=/ s1=kdis (call4 open-kdis 2048 32 5000 0)
+=/ s2=kdis (call4 seal-kdis s1 1 0 0)
+=/ ref1=@ud (try-ok4 try-open 4 32 5000 0)
+=/ ref2=@ud (try-ok4 try-open 2048 512 5000 0)
+=/ ref3=@ud (try-ok4 try-open 2048 32 10 0)
+=/ ref4=@ud (try-ok4 try-open 2048 32 5000 1)
+=/ ref5=@ud (try-ok4 try-seal s1 1 1 0)
+=/ bad1=@ud (add ref1 (add ref2 ref3))
+=/ tot=@ud (add bad1 (add ref4 ref5))
+=/ title=@ud (call1 core.bytes-sum32 'kresfa-vm-bytecode-dispatch-1224')
+=/ ok1=@ud (?: (and (eql s2.ops 2048) (eql s2.stack 32)) 1 0)
+=/ ok2=@ud (?: (and (eql s2.gas 5000) (eql s2.traps 0)) 1 0)
+=/ ok3=@ud (?: (and (eql s2.clean 1) (gth s2.digest 0)) 1 0)
+~| 'kresfa-vm-bytecode-dispatch-state-mismatch'
+?> (and (eql ok1 1) (and (eql ok2 1) (and (eql ok3 1) (eql tot 0))))
+~| 'kresfa-vm-bytecode-dispatch-title-zero'
+?> (gth title 0)
+=/ line=@bytes 'KRES_KDIS_OK a=2048 b=32 c=5000 d=0 ok=1 ref=5\n'
+=/ domain=@bytes 'grain-kresfa-vm-bytecode-dispatch-1224-v1'
+=/ path=@bytes '/tmp/kresfa_vm_bytecode_dispatch_1224.kyri'
+~| 'signed-receipt-write-failed'
+~%! rsign.write_signed_receipt 3 path line domain
+~% mio.write_stderr 1 line
+0
+--

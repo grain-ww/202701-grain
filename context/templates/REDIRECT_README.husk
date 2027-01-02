@@ -1,0 +1,12 @@
+{# context/templates/REDIRECT_README.husk | Husk source for /grain pointers #}# Grain -- Active Living Seed (`{{ tree_sprig }}`)
+
+**Active Public Seed:** [`{{ seed_repo }}`]({{ seed_https }})
+**Default Branch:** `{{ branch_push_default }}` (with `{{ branch_main }}` aligned)
+**Clone Command:**
+
+```sh
+git clone {{ seed_clone_https }} grain
+```
+
+This undated pointer repository redirects straight to the active immutable
+monthly Grain seed declared in `.brix` (`tree_sprig {{ tree_sprig }}`).

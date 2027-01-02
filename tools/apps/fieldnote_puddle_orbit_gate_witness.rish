@@ -1,0 +1,21 @@
+# 20261230.212312-est -- Witness for Bion #1,333 (Orbit 20 Live Loopback HTTP Server Gate):
+# Proves 9 Mirror-Rye twins + live loopback HTTP GET / + POST /note + GET /api/notes!
+
+let rye = "./languages/rye/bin/rye"
+let src = "modules/apps/fieldnote_puddle_orbit_gate.rye"
+let pen = "tools/.build/fieldnote_puddle_orbit_gate_1333_pen"
+let bin = pen + "/fieldnote_puddle_orbit_gate"
+let rcp = "/tmp/fieldnote_puddle_orbit_gate_1333.kyri"
+
+let mk = "rm -rf " + pen + " " + rcp + " && mkdir -p " + pen
+assert (run ["sh" "-c" mk]).ok else "mk"
+let b = run [rye "build" src ("-femit-bin=" + bin)]
+assert b.ok else ("build failed: " + b.err + b.out)
+let r = run [bin]
+assert r.ok else ("run failed: " + r.err + r.out)
+let out = r.out + r.err
+assert (out contains "FIELDNOTE_PUDDLE_ORBIT_GATE_1333_OK pillars=9 http=1 ref=3") else ("bad out: " + out)
+let chk = "test -s " + rcp + " && grep -q 'sig ' " + rcp
+assert (run ["sh" "-c" chk]).ok else "missing signed receipt"
+assert (run ["rm" "-f" rcp]).ok else "rm receipt"
+say "GREEN: fieldnote_puddle_orbit_gate -- #1,333 Live Loopback HTTP + 9 Pillars OK!"

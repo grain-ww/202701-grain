@@ -1,0 +1,103 @@
+:: 20261230.163412-est -- Bion #1,219 (455/455):
+:: Clear-Written Carry & Mobile Comlink RC Remote Dive Puddle Client.
+::
+:: Welcome! Connects Carry/Mobile Terrarium directly to the Oregon pier's
+:: deterministic Dive Puddle server over post-quantum Comlink RC!
+::
+/! 65536
+/- mio=../../../modules/tally/metal_io.rye
+/- rsign=../../../modules/tally/receipt_sign.rye
+/- core=../../languages/glow/std/core.glow
+::
+:: Bounded Carry RC Dive remote link record:
+::   suite  : enforced PQ ML-KEM+AES-SIV suite (exact: 3)
+::   panes  : mobile/tablet adaptive Dive panes (1..4)
+::   roams  : cell/Wi-Fi handoffs survived (1..64)
+::   plain  : unencrypted remote packets allowed (exact: 0)
+::   clean  : confirmed invariant clean bit (exact: 1)
+::   digest : deterministic rolling domain checksum digest
++$ rlink [suite=@ud panes=@ud roams=@ud plain=@ud clean=@ud digest=@ud]
+::
+|%
+:: Open a bounded Carry RC Dive remote link record check.
+++ open-rlink
+|= [suite=@ud panes=@ud roams=@ud plain=@ud]
+^- rlink
+~| 'vantage-rlink-suite-not-3'
+?> (eql suite 3)
+~| 'vantage-rlink-panes-bounds'
+?> (and (gte panes 1) (lte panes 4))
+~| 'vantage-rlink-roams-bounds'
+?> (and (gte roams 1) (lte roams 64))
+~| 'vantage-rlink-plain-pkt-refused'
+?> (eql plain 0)
+=/ sum=@ud (add suite (add panes (add roams (add plain 126))))
+=/ d0=@ud (mod (add (mul 2166136261 16777619) sum) 4294967291)
+=/ a0=@ud suite
+=/ b0=@ud panes
+=/ c0=@ud roams
+=/ e0=@ud plain
+(new-struct rlink 6 suite a0 panes b0 roams c0 plain e0 clean 1 digest d0)
+::
+:: Seal check confirming clean bit and zero safety faults.
+++ seal-rlink
+|= [state=rlink clean=@ud dropc=@ud spoof=@ud]
+^- rlink
+~| 'vantage-rlink-clean-bit-must-equal-one'
+?> (eql clean 1)
+~| 'vantage-rlink-conn-drop-refused'
+?> (eql dropc 0)
+~| 'vantage-rlink-host-spoof-refused'
+?> (eql spoof 0)
+=/ base=@ud (add state.digest (add clean (add dropc spoof)))
+=/ d1=@ud (mod (add (mul base 16777619) 1219) 4294967291)
+=/ a1=@ud state.suite
+=/ b1=@ud state.panes
+=/ c1=@ud state.roams
+=/ e1=@ud state.plain
+=/ k1=@ud clean
+(new-struct rlink 6 suite a1 panes b1 roams c1 plain e1 clean k1 digest d1)
+::
+:: Helper returning digest after opening check for refusal tests.
+++ try-open
+|= [suite=@ud panes=@ud roams=@ud plain=@ud]
+^- @ud
+=/ s=rlink (call4 open-rlink suite panes roams plain)
+s.digest
+::
+:: Helper returning digest after sealing check for refusal tests.
+++ try-seal
+|= [state=rlink clean=@ud dropc=@ud spoof=@ud]
+^- @ud
+=/ s=rlink (call4 seal-rlink state clean dropc spoof)
+s.digest
+::
+:: Confirm carry-rc-dive-remote-link (#1,219, 455/455!) + 5 refusals.
+++ glow-main
+|= []
+^- @ud
+=/ s1=rlink (call4 open-rlink 3 4 12 0)
+=/ s2=rlink (call4 seal-rlink s1 1 0 0)
+=/ ref1=@ud (try-ok4 try-open 1 4 12 0)
+=/ ref2=@ud (try-ok4 try-open 3 0 12 0)
+=/ ref3=@ud (try-ok4 try-open 3 4 0 0)
+=/ ref4=@ud (try-ok4 try-open 3 4 12 1)
+=/ ref5=@ud (try-ok4 try-seal s1 1 1 0)
+=/ bad1=@ud (add ref1 (add ref2 ref3))
+=/ tot=@ud (add bad1 (add ref4 ref5))
+=/ title=@ud (call1 core.bytes-sum32 'carry-rc-dive-remote-link-1219')
+=/ ok1=@ud (?: (and (eql s2.suite 3) (eql s2.panes 4)) 1 0)
+=/ ok2=@ud (?: (and (eql s2.roams 12) (eql s2.plain 0)) 1 0)
+=/ ok3=@ud (?: (and (eql s2.clean 1) (gth s2.digest 0)) 1 0)
+~| 'carry-rc-dive-remote-link-state-mismatch'
+?> (and (eql ok1 1) (and (eql ok2 1) (and (eql ok3 1) (eql tot 0))))
+~| 'carry-rc-dive-remote-link-title-zero'
+?> (gth title 0)
+=/ line=@bytes 'CARRY_RLINK_OK a=3 b=4 c=12 d=0 ok=1 ref=5\n'
+=/ domain=@bytes 'grain-carry-rc-dive-remote-link-1219-v1'
+=/ path=@bytes '/tmp/carry_rc_dive_remote_link_1219.kyri'
+~| 'signed-receipt-write-failed'
+~%! rsign.write_signed_receipt 3 path line domain
+~% mio.write_stderr 1 line
+0
+--

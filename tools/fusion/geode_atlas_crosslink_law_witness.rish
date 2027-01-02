@@ -1,0 +1,27 @@
+# 20261230.152504-est -- Witness for Bion #1,137 (381/381):
+# Clear-Written Docs Geode Atlas Cross-Link & Return-Home Law.
+
+let cli = "./tools/.build/grain-ww"
+let rye = "./languages/rye/bin/rye"
+let src = "modules/fusion/geode_atlas_crosslink_law.glow"
+let mir = "modules/fusion/rye/geode_atlas_crosslink_law.rye"
+let pen = "tools/.build/geode_atlas_crosslink_law_1137_pen"
+let bin = pen + "/geode_atlas_crosslink_law"
+let rcp = "/tmp/geode_atlas_crosslink_law_1137.kyri"
+
+assert (run [cli "tidyup" "check" src]).ok else "tidyup failed"
+assert (run [cli "glow" "lower" src "--check"]).ok else "mirror parity failed"
+let mk = "rm -rf " + pen + " " + rcp + " && mkdir -p " + pen
+assert (run ["sh" "-c" mk]).ok else "mk"
+let b = run [rye "build" mir ("-femit-bin=" + bin)]
+assert b.ok else ("build failed: " + b.err + b.out)
+let r = run [bin]
+assert r.ok else ("run failed: " + r.err + r.out)
+let out = r.out + r.err
+let want = "FUSION_GACL_OK gd=195 rn=62 eg=5094 hm=195 cl=1 ref=5"
+assert (out contains want) else ("bad out: " + out)
+let chk = "test -s " + rcp + " && grep -q 'sig ' " + rcp
+assert (run ["sh" "-c" chk]).ok else "missing signed receipt"
+assert (run ["rm" "-f" rcp]).ok else "rm receipt"
+let msg = "GREEN: geode_atlas_crosslink_law -- #1,137 (381/381!) OK!"
+say msg

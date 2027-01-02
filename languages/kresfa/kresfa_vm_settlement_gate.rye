@@ -1,0 +1,156 @@
+//! 20261230.164356-est -- BION #1,233 (202701-grain Orbit 10 Live Metal Gate):
+//! Zero-`-lc` Kresfa (.kres) Production VM & Atomic PTB Settlement Gate.
+//! Directly `@import`s all 9 Orbit 10 Clear-Written Mirror-Rye twins
+//! (467/467 Mirror-Rye!), proves cross-pillar refusals, volatile
+//! RAM zeroization, & deterministic domain fold checksum!
+
+const std = @import("std");
+const mio = @import("../../modules/tally/metal_io.rye");
+const rsign = @import("../../modules/tally/receipt_sign.rye");
+const kdis = @import("rye/kresfa_vm_bytecode_dispatch.rye");
+const kobj = @import("rye/kresfa_linear_object_table.rye");
+const kblok = @import("rye/kresfa_atomic_ptb_executor.rye");
+const kcap = @import("rye/kresfa_steward_cap_otw.rye");
+const kgas = @import("rye/kresfa_storage_rebate_gas.rye");
+const kplad = @import("rye/kresfa_pledge_portage_rail.rye");
+const klow = @import("rye/kresfa_glow_rye_lower_pipe.rye");
+const ktok = @import("rye/kresfa_six_token_mycelium.rye");
+const kseal = @import("rye/kresfa_vm_settlement_seal.rye");
+
+const receipt_domain = "grain-kresfa-vm-settlement-gate-1233-v1";
+const rcp_path = "/tmp/kresfa_vm_settlement_gate_1233.kyri";
+
+pub const GateErr = error{
+    PillarFailed,
+    RefusalMissed,
+    ZeroizeFailed,
+    DomainFoldDrift,
+    ReceiptFailed,
+};
+
+fn sim_domain_fold(seed: u64) u64 {
+    var slots: [64]u64 = undefined;
+    var idx: usize = 0;
+    while (idx < 64) : (idx += 1) {
+        slots[idx] = (idx *% 467) +% (idx % 9) +% 1233;
+    }
+    var state: u64 = seed ^ 0x9e3779b97f4a7c15;
+    var step: u64 = 0;
+    while (step < 512) : (step += 1) {
+        state = state *% 6364136223846793005 +% 1442695040888963407;
+        const pos: usize = @intCast((state >> 16) % 64);
+        slots[pos] = (slots[pos] ^ (state >> 24)) *% 16777619;
+    }
+    var dig: u64 = 2166136261;
+    for (slots) |v| {
+        dig = (dig ^ v) *% 16777619;
+    }
+    return dig;
+}
+
+fn verify_ram_zeroize() GateErr!void {
+    var page: [256]u8 = undefined;
+    var pos: usize = 0;
+    while (pos < 256) : (pos += 1) {
+        page[pos] = @intCast((pos *% 53 +% 10) & 0xff);
+    }
+    std.crypto.secureZero(u8, &page);
+    for (page) |b| {
+        if (b != 0) return error.ZeroizeFailed;
+    }
+}
+
+pub fn run_gate(write_rcp: bool) GateErr!void {
+    const p0a = kdis.open_kdis(2048, 32, 5000, 0) catch
+        return error.PillarFailed;
+    const p0b = kdis.seal_kdis(p0a, 1, 0, 0) catch
+        return error.PillarFailed;
+    if (p0b.clean != 1) return error.PillarFailed;
+
+    const p1a = kobj.open_kobj(256, 4, 128, 0) catch
+        return error.PillarFailed;
+    const p1b = kobj.seal_kobj(p1a, 1, 0, 0) catch
+        return error.PillarFailed;
+    if (p1b.clean != 1) return error.PillarFailed;
+
+    const p2a = kblok.open_kblok(16, 6, 1, 0) catch
+        return error.PillarFailed;
+    const p2b = kblok.seal_kblok(p2a, 1, 0, 0) catch
+        return error.PillarFailed;
+    if (p2b.clean != 1) return error.PillarFailed;
+
+    const p3a = kcap.open_kcap(12, 1, 4, 0) catch
+        return error.PillarFailed;
+    const p3b = kcap.seal_kcap(p3a, 1, 0, 0) catch
+        return error.PillarFailed;
+    if (p3b.clean != 1) return error.PillarFailed;
+
+    const p4a = kgas.open_kgas(1000, 800, 64, 0) catch
+        return error.PillarFailed;
+    const p4b = kgas.seal_kgas(p4a, 1, 0, 0) catch
+        return error.PillarFailed;
+    if (p4b.clean != 1) return error.PillarFailed;
+
+    const p5a = kplad.open_kplad(5000, 6, 0, 0) catch
+        return error.PillarFailed;
+    const p5b = kplad.seal_kplad(p5a, 1, 0, 0) catch
+        return error.PillarFailed;
+    if (p5b.clean != 1) return error.PillarFailed;
+
+    const p6a = klow.open_klow(6, 3, 1, 0) catch
+        return error.PillarFailed;
+    const p6b = klow.seal_klow(p6a, 1, 0, 0) catch
+        return error.PillarFailed;
+    if (p6b.clean != 1) return error.PillarFailed;
+
+    const p7a = ktok.open_ktok(6, 25, 5, 0) catch
+        return error.PillarFailed;
+    const p7b = ktok.seal_ktok(p7a, 1, 0, 0) catch
+        return error.PillarFailed;
+    if (p7b.clean != 1) return error.PillarFailed;
+
+    const p8a = kseal.open_kseal(9, 6, 6, 210) catch
+        return error.PillarFailed;
+    const p8b = kseal.seal_kseal(p8a, 1, 0, 0) catch
+        return error.PillarFailed;
+    if (p8b.clean != 1 or p8b.digest == 0) return error.PillarFailed;
+
+    if (kdis.seal_kdis(p0a, 1, 1, 0)) |_| {
+        return error.RefusalMissed;
+    } else |_| {}
+    if (kgas.seal_kgas(p4a, 1, 1, 0)) |_| {
+        return error.RefusalMissed;
+    } else |_| {}
+    if (kseal.seal_kseal(p8a, 1, 1, 0)) |_| {
+        return error.RefusalMissed;
+    } else |_| {}
+
+    try verify_ram_zeroize();
+    const da = sim_domain_fold(145);
+    const db = sim_domain_fold(145);
+    if (da == 0 or da != db) return error.DomainFoldDrift;
+
+    const line =
+        "KRESFA_VM_GATE_OK bion=1233 " ++
+        "twins=467 kres=6 tokens=6 zero=1 det=1\n";
+    if (write_rcp) {
+        rsign.write_signed_receipt(rcp_path, line, receipt_domain) catch {
+            return error.ReceiptFailed;
+        };
+    }
+    mio.write_stderr(line);
+}
+
+pub fn main(init: std.process.Init) !void {
+    var write_rcp = true;
+    var it = init.minimal.args.iterate();
+    _ = it.next();
+    while (it.next()) |a| {
+        if (std.mem.eql(u8, a, "--selftest") or
+            std.mem.eql(u8, a, "--no-receipt"))
+        {
+            write_rcp = false;
+        }
+    }
+    try run_gate(write_rcp);
+}

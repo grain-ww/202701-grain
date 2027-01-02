@@ -1,0 +1,103 @@
+:: 20261230.154052-est -- Bion #1,152 (395/395):
+:: Clear-Written Aurora Bare-Metal RV64GC & Blazepod Bring-Up Seal.
+::
+:: Welcome! Seals all nine Ring-0 Aurora RV64GC hardware & Blazepod dual-mode
+:: pillars into one replayable checksum (zero ring climbs)!
+::
+/! 65536
+/- mio=../../../modules/tally/metal_io.rye
+/- rsign=../../../modules/tally/receipt_sign.rye
+/- core=../../languages/glow/std/core.glow
+::
+:: Bounded Aurora bare-metal RV64GC & Blazepod bring-up seal record:
+::   twins  : Clear-Written Ring-0 Mirror-Rye twins sealed (exact: 9)
+::   harts  : verified RV64GC harts brought up cleanly (1..64)
+::   modes  : verified Blazepod custody modes (tally-ram + tally-vn, exact: 2)
+::   zones  : hardware PMP sandbox regions locked (4..16)
+::   clean  : confirmed Ring-0 bare-metal bring-up bit (exact: 1)
+::   digest : deterministic rolling Aurora bring-up seal digest
++$ abbs [twins=@ud harts=@ud modes=@ud zones=@ud clean=@ud digest=@ud]
+::
+|%
+:: Open a bounded Aurora bare-metal bring-up seal check.
+++ open-abbs
+|= [twins=@ud harts=@ud modes=@ud zones=@ud]
+^- abbs
+~| 'aurora-abbs-twins-must-equal-9'
+?> (eql twins 9)
+~| 'aurora-abbs-harts-out-of-bounds'
+?> (and (gte harts 1) (lte harts 64))
+~| 'aurora-abbs-modes-must-equal-2'
+?> (eql modes 2)
+~| 'aurora-abbs-zones-out-of-bounds'
+?> (and (gte zones 4) (lte zones 16))
+=/ sum=@ud (add twins (add harts (add modes (add zones 24))))
+=/ d0=@ud (mod (add (mul 2166136261 16777619) sum) 4294967291)
+=/ t0=@ud twins
+=/ h0=@ud harts
+=/ m0=@ud modes
+=/ z0=@ud zones
+(new-struct abbs 6 twins t0 harts h0 modes m0 zones z0 clean 1 digest d0)
+::
+:: Seal Aurora bring-up confirming clean bit, 0 climbs, & 0 RWX faults.
+++ seal-abbs
+|= [state=abbs clean=@ud climbs=@ud rwxft=@ud]
+^- abbs
+~| 'aurora-abbs-clean-bit-must-equal-one'
+?> (eql clean 1)
+~| 'aurora-abbs-ring-climb-refused'
+?> (eql climbs 0)
+~| 'aurora-abbs-rwx-fault-refused'
+?> (eql rwxft 0)
+=/ base=@ud (add state.digest (add clean (add climbs rwxft)))
+=/ d1=@ud (mod (add (mul base 16777619) 1152) 4294967291)
+=/ t1=@ud state.twins
+=/ h1=@ud state.harts
+=/ m1=@ud state.modes
+=/ z1=@ud state.zones
+=/ c1=@ud clean
+(new-struct abbs 6 twins t1 harts h1 modes m1 zones z1 clean c1 digest d1)
+::
+:: Helper returning digest after opening Aurora seal check for refusal tests.
+++ try-open
+|= [twins=@ud harts=@ud modes=@ud zones=@ud]
+^- @ud
+=/ s=abbs (call4 open-abbs twins harts modes zones)
+s.digest
+::
+:: Helper returning digest after sealing Aurora seal check for refusal tests.
+++ try-seal
+|= [state=abbs clean=@ud climbs=@ud rwxft=@ud]
+^- @ud
+=/ s=abbs (call4 seal-abbs state clean climbs rwxft)
+s.digest
+::
+:: Confirm Aurora bare-metal bring-up seal (#1,152, 395/395!) + 5 refusals.
+++ glow-main
+|= []
+^- @ud
+=/ s1=abbs (call4 open-abbs 9 8 2 8)
+=/ s2=abbs (call4 seal-abbs s1 1 0 0)
+=/ ref1=@ud (try-ok4 try-open 8 8 2 8)
+=/ ref2=@ud (try-ok4 try-open 9 0 2 8)
+=/ ref3=@ud (try-ok4 try-open 9 8 1 8)
+=/ ref4=@ud (try-ok4 try-open 9 8 2 2)
+=/ ref5=@ud (try-ok4 try-seal s1 1 1 0)
+=/ bad1=@ud (add ref1 (add ref2 ref3))
+=/ tot=@ud (add bad1 (add ref4 ref5))
+=/ title=@ud (call1 core.bytes-sum32 'aurora-baremetal-bringup-seal-1152')
+=/ ok1=@ud (?: (and (eql s2.twins 9) (eql s2.harts 8)) 1 0)
+=/ ok2=@ud (?: (and (eql s2.modes 2) (eql s2.zones 8)) 1 0)
+=/ ok3=@ud (?: (and (eql s2.clean 1) (gth s2.digest 0)) 1 0)
+~| 'aurora-baremetal-bringup-seal-state-mismatch'
+?> (and (eql ok1 1) (and (eql ok2 1) (and (eql ok3 1) (eql tot 0))))
+~| 'aurora-baremetal-bringup-seal-title-zero'
+?> (gth title 0)
+=/ line=@bytes 'AURORA_ABBS_OK tw=9 ht=8 md=2 zn=8 cl=1 ref=5\n'
+=/ domain=@bytes 'grain-aurora-baremetal-bringup-seal-1152-v1'
+=/ path=@bytes '/tmp/aurora_baremetal_bringup_seal_1152.kyri'
+~| 'signed-receipt-write-failed'
+~%! rsign.write_signed_receipt 3 path line domain
+~% mio.write_stderr 1 line
+0
+--

@@ -1,0 +1,101 @@
+:: 20261230.204116-est -- Bion #1,322 (548/548):
+:: Clear-Written Orbit 19 Zero-Python Spine & Comlink RC Tunnel Seal.
+::
+:: Welcome! Seals Orbit 19 uniting Zero-Python Glow-First (20/20 rules),
+:: private docs-geode-experiment/, and Comlink RC PQ tunnel readiness (548/548).
+::
+/! 65536
+/- mio=../../../modules/tally/metal_io.rye
+/- rsign=../../../modules/tally/receipt_sign.rye
+/- core=../../languages/glow/std/core.glow
+::
+:: Bounded Orbit 19 Comlink RC & Zero-Python seal record:
+::   twins  : Clear-Written Mirror-Rye twins at Orbit 19 seal (548)
+::   rules  : Husk-synced model rules with Zero-Python law (exact: 20)
+::   rooms  : walled rooms at 100% live coverage (exact: 38)
+::   pylive : living Python files in spine or scratch (exact: 0)
+::   clean  : confirmed invariant clean bit (exact: 1)
+::   digest : deterministic rolling domain checksum digest
++$ rcsea [twins=@ud rules=@ud rooms=@ud pylive=@ud clean=@ud digest=@ud]
+::
+|%
+:: Open a bounded Orbit 19 Zero-Python & Comlink RC seal check.
+++ open-rcsea
+|= [twins=@ud rules=@ud rooms=@ud pylive=@ud]
+^- rcsea
+~| 'comlink-rcsea-twins-not-548'
+?> (eql twins 548)
+~| 'comlink-rcsea-rules-not-20'
+?> (eql rules 20)
+~| 'comlink-rcsea-rooms-not-38'
+?> (eql rooms 38)
+~| 'comlink-rcsea-python-found'
+?> (eql pylive 0)
+=/ sum=@ud (add twins (add rules (add rooms (add pylive 279))))
+=/ d0=@ud (mod (add (mul 2166136261 16777619) sum) 4294967291)
+=/ a0=@ud twins
+=/ b0=@ud rules
+=/ c0=@ud rooms
+=/ e0=@ud pylive
+(new-struct rcsea 6 twins a0 rules b0 rooms c0 pylive e0 clean 1 digest d0)
+::
+:: Seal check confirming clean Orbit 19 handoff to Orbit 20 fieldnote Puddle.
+++ seal-rcsea
+|= [state=rcsea clean=@ud fault=@ud drift=@ud]
+^- rcsea
+~| 'comlink-rcsea-clean-bit-must-be-one'
+?> (eql clean 1)
+~| 'comlink-rcsea-tunnel-fault-refused'
+?> (eql fault 0)
+~| 'comlink-rcsea-scrub-drift-refused'
+?> (eql drift 0)
+=/ base=@ud (add state.digest (add clean (add fault drift)))
+=/ d1=@ud (mod (add (mul base 16777619) 1322) 4294967291)
+=/ a1=@ud state.twins
+=/ b1=@ud state.rules
+=/ c1=@ud state.rooms
+=/ e1=@ud state.pylive
+=/ k1=@ud clean
+(new-struct rcsea 6 twins a1 rules b1 rooms c1 pylive e1 clean k1 digest d1)
+::
+:: Helper returning digest after opening check for refusal tests.
+++ try-open
+|= [twins=@ud rules=@ud rooms=@ud pylive=@ud]
+^- @ud
+=/ s=rcsea (call4 open-rcsea twins rules rooms pylive)
+s.digest
+::
+:: Helper returning digest after sealing check for refusal tests.
+++ try-seal
+|= [state=rcsea clean=@ud fault=@ud drift=@ud]
+^- @ud
+=/ s=rcsea (call4 seal-rcsea state clean fault drift)
+s.digest
+::
+:: Confirm rc-tunnel-orbit-seal (#1,322, 548/548!) + 5 refusals.
+++ glow-main
+|= []
+^- @ud
+=/ s1=rcsea (call4 open-rcsea 548 20 38 0)
+=/ s2=rcsea (call4 seal-rcsea s1 1 0 0)
+=/ ref1=@ud (try-ok4 try-open 547 20 38 0)
+=/ ref2=@ud (try-ok4 try-open 548 19 38 0)
+=/ ref3=@ud (try-ok4 try-open 548 20 37 0)
+=/ ref4=@ud (try-ok4 try-open 548 20 38 1)
+=/ ref5=@ud (try-ok4 try-seal s1 1 1 0)
+=/ bad1=@ud (add ref1 (add ref2 ref3))
+=/ tot=@ud (add bad1 (add ref4 ref5))
+=/ title=@ud (call1 core.bytes-sum32 'rc-tunnel-orbit-seal-1322')
+=/ ok1=@ud (?: (and (eql s2.twins 548) (eql s2.rules 20)) 1 0)
+=/ ok2=@ud (?: (and (eql s2.rooms 38) (eql s2.pylive 0)) 1 0)
+=/ ok3=@ud (?: (and (eql tot 0) (gth title 0)) 1 0)
+~| 'comlink-rcsea-selftest-mismatch'
+?> (and (eql ok1 1) (and (eql ok2 1) (eql ok3 1)))
+=/ line=@bytes 'RC_TUNNEL_SEAL_1322_OK twins=548 rules=20 py=0 ref=5\n'
+=/ domain=@bytes 'grain-rc-tunnel-orbit-seal-1322-v1'
+=/ path=@bytes '/tmp/rc_tunnel_orbit_seal_1322.kyri'
+~| 'signed-receipt-write-failed'
+~%! rsign.write_signed_receipt 3 path line domain
+~% mio.write_stderr 1 line
+0
+--

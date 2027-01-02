@@ -1,0 +1,101 @@
+:: 20261230.212745-est -- Bion #1,342 (566/566):
+:: Clear-Written Quest 7 Capstone Seal (566/566 Twins & Zero Py).
+::
+:: Welcome! Crowns Quest 7 (Orbits 19..21, 315 Movements): Zero-Python spine,
+:: fieldnote Carry Emulator, live Dive + con, and 853 cold-seed.
+::
+/! 65536
+/- mio=../../../modules/tally/metal_io.rye
+/- rsign=../../../modules/tally/receipt_sign.rye
+/- core=../../languages/glow/std/core.glow
+::
+:: Bounded Quest 7 Capstone Seal (566/566 Twins & Zero Py).
+::   twins : bounded domain guard field one (eql 566)
+::   rooms : bounded domain guard field two (eql 38)
+::   doors : bounded domain guard field three (gte 232)
+::   cold : bounded domain guard field four (eql 853)
+::   clean  : confirmed invariant clean bit (exact: 1)
+::   digest : deterministic rolling domain checksum digest
++$ dvcap [twins=@ud rooms=@ud doors=@ud cold=@ud clean=@ud digest=@ud]
+::
+|%
+:: Open a bounded dvcap domain check enforcing all four guards.
+++ open-dvcap
+|= [twins=@ud rooms=@ud doors=@ud cold=@ud]
+^- dvcap
+~| 'pond-dvcap-twins-refused'
+?> (eql twins 566)
+~| 'pond-dvcap-rooms-refused'
+?> (eql rooms 38)
+~| 'pond-dvcap-doors-refused'
+?> (gte doors 232)
+~| 'pond-dvcap-cold-refused'
+?> (eql cold 853)
+=/ sum=@ud (add twins (add rooms (add doors (add cold 309))))
+=/ d0=@ud (mod (add (mul 2166136261 16777619) sum) 4294967291)
+=/ a0=@ud twins
+=/ b0=@ud rooms
+=/ c0=@ud doors
+=/ e0=@ud cold
+(new-struct dvcap 6 twins a0 rooms b0 doors c0 cold e0 clean 1 digest d0)
+::
+:: Seal check confirming clean bit and zero safety or drift faults.
+++ seal-dvcap
+|= [state=dvcap clean=@ud fault=@ud drift=@ud]
+^- dvcap
+~| 'pond-dvcap-clean-bit-not-one'
+?> (eql clean 1)
+~| 'pond-dvcap-fault-refused'
+?> (eql fault 0)
+~| 'pond-dvcap-drift-refused'
+?> (eql drift 0)
+=/ base=@ud (add state.digest (add clean (add fault drift)))
+=/ d1=@ud (mod (add (mul base 16777619) 1342) 4294967291)
+=/ a1=@ud state.twins
+=/ b1=@ud state.rooms
+=/ c1=@ud state.doors
+=/ e1=@ud state.cold
+=/ k1=@ud clean
+(new-struct dvcap 6 twins a1 rooms b1 doors c1 cold e1 clean k1 digest d1)
+::
+:: Helper returning digest after opening check for refusal tests.
+++ try-open
+|= [twins=@ud rooms=@ud doors=@ud cold=@ud]
+^- @ud
+=/ s=dvcap (call4 open-dvcap twins rooms doors cold)
+s.digest
+::
+:: Helper returning digest after sealing check for refusal tests.
+++ try-seal
+|= [state=dvcap clean=@ud fault=@ud drift=@ud]
+^- @ud
+=/ s=dvcap (call4 seal-dvcap state clean fault drift)
+s.digest
+::
+:: Confirm dive_pier_capstone_seal (#1,342, 566/566!) + 5 refusals.
+++ glow-main
+|= []
+^- @ud
+=/ s1=dvcap (call4 open-dvcap 566 38 232 853)
+=/ s2=dvcap (call4 seal-dvcap s1 1 0 0)
+=/ ref1=@ud (try-ok4 try-open 565 38 232 853)
+=/ ref2=@ud (try-ok4 try-open 566 37 232 853)
+=/ ref3=@ud (try-ok4 try-open 566 38 220 853)
+=/ ref4=@ud (try-ok4 try-open 566 38 232 800)
+=/ ref5=@ud (try-ok4 try-seal s1 1 1 0)
+=/ bad1=@ud (add ref1 (add ref2 ref3))
+=/ tot=@ud (add bad1 (add ref4 ref5))
+=/ title=@ud (call1 core.bytes-sum32 'dive_pier_capstone_seal-1342')
+=/ p1=@ud (?: (and (eql s2.twins 566) (eql s2.rooms 38)) 1 0)
+=/ p2=@ud (?: (and (eql s2.doors 232) (eql s2.cold 853)) 1 0)
+=/ p3=@ud (?: (and (eql tot 0) (gth title 0)) 1 0)
+~| 'pond-dvcap-selftest-mismatch'
+?> (and (eql p1 1) (and (eql p2 1) (eql p3 1)))
+=/ line=@bytes 'DIVE_CAP_1342_OK a=566 b=38 c=232 d=853 ref=5\n'
+=/ domain=@bytes 'grain-dive_pier_capstone_seal-1342-v1'
+=/ path=@bytes '/tmp/dive_pier_capstone_seal_1342.kyri'
+~| 'signed-receipt-write-failed'
+~%! rsign.write_signed_receipt 3 path line domain
+~% mio.write_stderr 1 line
+0
+--

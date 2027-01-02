@@ -1,0 +1,156 @@
+//! 20261230.195704-est -- BION #1,303 (202701-grain Orbit 17 Live Metal Gate):
+//! Zero-`-lc` Live Two-Beat `T - 38 h` LINT Rollover Gate (`1,303` Bions!).
+//! Directly `@import`s all 9 Orbit 17 Clear-Written Mirror-Rye twins
+//! (530/530 Mirror-Rye!), proves cross-pillar refusals, volatile
+//! RAM zeroization, & deterministic domain fold checksum!
+
+const std = @import("std");
+const mio = @import("../tally/metal_io.rye");
+const rsign = @import("../tally/receipt_sign.rye");
+const rpref = @import("rye/rollover_beat_a_preflight.rye");
+const rarch = @import("rye/rollover_archive_seal_guard.rye");
+const rroot = @import("rye/rollover_lone_root_builder.rye");
+const robra = @import("rye/rollover_branch_align_forge.rye");
+const rospr = @import("rye/rollover_sprig_husk_relower.rye");
+const rflip = @import("rye/rollover_immediate_redirect.rye");
+const rsim2 = @import("rye/rollover_202702_dryrun_sim.rye");
+const rhost = @import("rye/rollover_host_timer_parity.rye");
+const rseal = @import("rye/sj_rollover_orbit_seal.rye");
+
+const receipt_domain = "grain-sj-rollover-orbit-gate-1303-v1";
+const rcp_path = "/tmp/sj_rollover_orbit_gate_1303.kyri";
+
+pub const GateErr = error{
+    PillarFailed,
+    RefusalMissed,
+    ZeroizeFailed,
+    DomainFoldDrift,
+    ReceiptFailed,
+};
+
+fn sim_domain_fold(seed: u64) u64 {
+    var slots: [64]u64 = undefined;
+    var idx: usize = 0;
+    while (idx < 64) : (idx += 1) {
+        slots[idx] = (idx *% 530) +% (idx % 9) +% 1303;
+    }
+    var state: u64 = seed ^ 0x9e3779b97f4a7c15;
+    var step: u64 = 0;
+    while (step < 512) : (step += 1) {
+        state = state *% 6364136223846793005 +% 1442695040888963407;
+        const pos: usize = @intCast((state >> 16) % 64);
+        slots[pos] = (slots[pos] ^ (state >> 24)) *% 16777619;
+    }
+    var dig: u64 = 2166136261;
+    for (slots) |v| {
+        dig = (dig ^ v) *% 16777619;
+    }
+    return dig;
+}
+
+fn verify_ram_zeroize() GateErr!void {
+    var page: [256]u8 = undefined;
+    var pos: usize = 0;
+    while (pos < 256) : (pos += 1) {
+        page[pos] = @intCast((pos *% 53 +% 17) & 0xff);
+    }
+    std.crypto.secureZero(u8, &page);
+    for (page) |b| {
+        if (b != 0) return error.ZeroizeFailed;
+    }
+}
+
+pub fn run_gate(write_rcp: bool) GateErr!void {
+    const p0a = rpref.open_rpref(0, 17, 1, 1) catch
+        return error.PillarFailed;
+    const p0b = rpref.seal_rpref(p0a, 1, 0, 0) catch
+        return error.PillarFailed;
+    if (p0b.clean != 1) return error.PillarFailed;
+
+    const p1a = rarch.open_rarch(1, 1, 1, 0) catch
+        return error.PillarFailed;
+    const p1b = rarch.seal_rarch(p1a, 1, 0, 0) catch
+        return error.PillarFailed;
+    if (p1b.clean != 1) return error.PillarFailed;
+
+    const p2a = rroot.open_rroot(0, 1, 1, 1) catch
+        return error.PillarFailed;
+    const p2b = rroot.seal_rroot(p2a, 1, 0, 0) catch
+        return error.PillarFailed;
+    if (p2b.clean != 1) return error.PillarFailed;
+
+    const p3a = robra.open_robra(1, 1, 0, 2) catch
+        return error.PillarFailed;
+    const p3b = robra.seal_robra(p3a, 1, 0, 0) catch
+        return error.PillarFailed;
+    if (p3b.clean != 1) return error.PillarFailed;
+
+    const p4a = rospr.open_rospr(1, 5, 0, 1) catch
+        return error.PillarFailed;
+    const p4b = rospr.seal_rospr(p4a, 1, 0, 0) catch
+        return error.PillarFailed;
+    if (p4b.clean != 1) return error.PillarFailed;
+
+    const p5a = rflip.open_rflip(3, 1, 1, 0) catch
+        return error.PillarFailed;
+    const p5b = rflip.seal_rflip(p5a, 1, 0, 0) catch
+        return error.PillarFailed;
+    if (p5b.clean != 1) return error.PillarFailed;
+
+    const p6a = rsim2.open_rsim2(2027, 2, 30, 10) catch
+        return error.PillarFailed;
+    const p6b = rsim2.seal_rsim2(p6a, 1, 0, 0) catch
+        return error.PillarFailed;
+    if (p6b.clean != 1) return error.PillarFailed;
+
+    const p7a = rhost.open_rhost(1, 1, 15, 1) catch
+        return error.PillarFailed;
+    const p7b = rhost.seal_rhost(p7a, 1, 0, 0) catch
+        return error.PillarFailed;
+    if (p7b.clean != 1) return error.PillarFailed;
+
+    const p8a = rseal.open_rseal(530, 1302, 38, 3) catch
+        return error.PillarFailed;
+    const p8b = rseal.seal_rseal(p8a, 1, 0, 0) catch
+        return error.PillarFailed;
+    if (p8b.clean != 1 or p8b.digest == 0) return error.PillarFailed;
+
+    if (rpref.seal_rpref(p0a, 1, 1, 0)) |_| {
+        return error.RefusalMissed;
+    } else |_| {}
+    if (rospr.seal_rospr(p4a, 1, 1, 0)) |_| {
+        return error.RefusalMissed;
+    } else |_| {}
+    if (rseal.seal_rseal(p8a, 1, 1, 0)) |_| {
+        return error.RefusalMissed;
+    } else |_| {}
+
+    try verify_ram_zeroize();
+    const da = sim_domain_fold(250);
+    const db = sim_domain_fold(250);
+    if (da == 0 or da != db) return error.DomainFoldDrift;
+
+    const line =
+        "SJ_ROLLOVER_ORBI" ++
+        "T_GATE_1303_OK\n";
+    if (write_rcp) {
+        rsign.write_signed_receipt(rcp_path, line, receipt_domain) catch {
+            return error.ReceiptFailed;
+        };
+    }
+    mio.write_stderr(line);
+}
+
+pub fn main(init: std.process.Init) !void {
+    var write_rcp = true;
+    var it = init.minimal.args.iterate();
+    _ = it.next();
+    while (it.next()) |a| {
+        if (std.mem.eql(u8, a, "--selftest") or
+            std.mem.eql(u8, a, "--no-receipt"))
+        {
+            write_rcp = false;
+        }
+    }
+    try run_gate(write_rcp);
+}

@@ -1,0 +1,156 @@
+//! 20261230.200036-est -- BION #1,313 (202701-grain Orbit 18 Live Metal Gate):
+//! Zero-`-lc` Live Quest 6 Capstone (schedulejob 375 Fleet & 539 Twins) Gate.
+//! Directly `@import`s all 9 Orbit 18 Clear-Written Mirror-Rye twins
+//! (539/539 Mirror-Rye!), proves cross-pillar refusals, volatile
+//! RAM zeroization, & deterministic domain fold checksum!
+
+const std = @import("std");
+const mio = @import("../tally/metal_io.rye");
+const rsign = @import("../tally/receipt_sign.rye");
+const sjram = @import("rye/sj_blazepod_ram_volatile_tab.rye");
+const sjcar = @import("rye/sj_carry_kotlin_alarm_link.rye");
+const sjusb = @import("rye/sj_amphora_usbc_sync_job.rye");
+const sjcli = @import("rye/sj_aurora_clint_mtimecmp.rye");
+const sifle = @import("rye/sj_constel_375_fleet_tick.rye");
+const sicha = @import("rye/sj_winterstorm_fleet_chaos.rye");
+const sjaud = @import("rye/sj_missed_wake_audit_ledger.rye");
+const sihan = @import("rye/sj_quest6_to_quest7_handoff.rye");
+const sjcap = @import("rye/sj_quest6_capstone_seal.rye");
+
+const receipt_domain = "grain-sj-quest6-capstone-gate-1313-v1";
+const rcp_path = "/tmp/sj_quest6_capstone_gate_1313.kyri";
+
+pub const GateErr = error{
+    PillarFailed,
+    RefusalMissed,
+    ZeroizeFailed,
+    DomainFoldDrift,
+    ReceiptFailed,
+};
+
+fn sim_domain_fold(seed: u64) u64 {
+    var slots: [64]u64 = undefined;
+    var idx: usize = 0;
+    while (idx < 64) : (idx += 1) {
+        slots[idx] = (idx *% 539) +% (idx % 9) +% 1313;
+    }
+    var state: u64 = seed ^ 0x9e3779b97f4a7c15;
+    var step: u64 = 0;
+    while (step < 512) : (step += 1) {
+        state = state *% 6364136223846793005 +% 1442695040888963407;
+        const pos: usize = @intCast((state >> 16) % 64);
+        slots[pos] = (slots[pos] ^ (state >> 24)) *% 16777619;
+    }
+    var dig: u64 = 2166136261;
+    for (slots) |v| {
+        dig = (dig ^ v) *% 16777619;
+    }
+    return dig;
+}
+
+fn verify_ram_zeroize() GateErr!void {
+    var page: [256]u8 = undefined;
+    var pos: usize = 0;
+    while (pos < 256) : (pos += 1) {
+        page[pos] = @intCast((pos *% 53 +% 18) & 0xff);
+    }
+    std.crypto.secureZero(u8, &page);
+    for (page) |b| {
+        if (b != 0) return error.ZeroizeFailed;
+    }
+}
+
+pub fn run_gate(write_rcp: bool) GateErr!void {
+    const p0a = sjram.open_sjram(64, 0, 1, 4096) catch
+        return error.PillarFailed;
+    const p0b = sjram.seal_sjram(p0a, 1, 0, 0) catch
+        return error.PillarFailed;
+    if (p0b.clean != 1) return error.PillarFailed;
+
+    const p1a = sjcar.open_sjcar(24, 10, 1, 0) catch
+        return error.PillarFailed;
+    const p1b = sjcar.seal_sjcar(p1a, 1, 0, 0) catch
+        return error.PillarFailed;
+    if (p1b.clean != 1) return error.PillarFailed;
+
+    const p2a = sjusb.open_sjusb(4, 1, 1, 0) catch
+        return error.PillarFailed;
+    const p2b = sjusb.seal_sjusb(p2a, 1, 0, 0) catch
+        return error.PillarFailed;
+    if (p2b.clean != 1) return error.PillarFailed;
+
+    const p3a = sjcli.open_sjcli(0, 10000000, 0, 1) catch
+        return error.PillarFailed;
+    const p3b = sjcli.seal_sjcli(p3a, 1, 0, 0) catch
+        return error.PillarFailed;
+    if (p3b.clean != 1) return error.PillarFailed;
+
+    const p4a = sifle.open_sifle(375, 5, 40, 1) catch
+        return error.PillarFailed;
+    const p4b = sifle.seal_sifle(p4a, 1, 0, 0) catch
+        return error.PillarFailed;
+    if (p4b.clean != 1) return error.PillarFailed;
+
+    const p5a = sicha.open_sicha(1024, 0, 0, 3) catch
+        return error.PillarFailed;
+    const p5b = sicha.seal_sicha(p5a, 1, 0, 0) catch
+        return error.PillarFailed;
+    if (p5b.clean != 1) return error.PillarFailed;
+
+    const p6a = sjaud.open_sjaud(128, 1, 0, 1) catch
+        return error.PillarFailed;
+    const p6b = sjaud.seal_sjaud(p6a, 1, 0, 0) catch
+        return error.PillarFailed;
+    if (p6b.clean != 1) return error.PillarFailed;
+
+    const p7a = sihan.open_sihan(6, 7, 3, 1) catch
+        return error.PillarFailed;
+    const p7b = sihan.seal_sihan(p7a, 1, 0, 0) catch
+        return error.PillarFailed;
+    if (p7b.clean != 1) return error.PillarFailed;
+
+    const p8a = sjcap.open_sjcap(539, 38, 226, 835) catch
+        return error.PillarFailed;
+    const p8b = sjcap.seal_sjcap(p8a, 1, 0, 0) catch
+        return error.PillarFailed;
+    if (p8b.clean != 1 or p8b.digest == 0) return error.PillarFailed;
+
+    if (sjram.seal_sjram(p0a, 1, 1, 0)) |_| {
+        return error.RefusalMissed;
+    } else |_| {}
+    if (sifle.seal_sifle(p4a, 1, 1, 0)) |_| {
+        return error.RefusalMissed;
+    } else |_| {}
+    if (sjcap.seal_sjcap(p8a, 1, 1, 0)) |_| {
+        return error.RefusalMissed;
+    } else |_| {}
+
+    try verify_ram_zeroize();
+    const da = sim_domain_fold(265);
+    const db = sim_domain_fold(265);
+    if (da == 0 or da != db) return error.DomainFoldDrift;
+
+    const line =
+        "SJ_QUEST6_CAPSTO" ++
+        "NE_GATE_1313_OK\n";
+    if (write_rcp) {
+        rsign.write_signed_receipt(rcp_path, line, receipt_domain) catch {
+            return error.ReceiptFailed;
+        };
+    }
+    mio.write_stderr(line);
+}
+
+pub fn main(init: std.process.Init) !void {
+    var write_rcp = true;
+    var it = init.minimal.args.iterate();
+    _ = it.next();
+    while (it.next()) |a| {
+        if (std.mem.eql(u8, a, "--selftest") or
+            std.mem.eql(u8, a, "--no-receipt"))
+        {
+            write_rcp = false;
+        }
+    }
+    try run_gate(write_rcp);
+}

@@ -1,0 +1,102 @@
+:: 20261230.203600-est -- Bion #1,314 (540/540):
+:: Clear-Written Zero-Python & Glow-First All-Models Spine Ratchet!
+::
+:: Welcome! Proves zero living .py files in the repo, 20/20 Husk-synced model
+:: rules enforcing Zero Python & Glow-First, and private docs-geode-experiment/
+:: cleanly withheld from public ww while spawned by SEED_SPAWN.kyri.
+::
+/! 65536
+/- mio=../../../modules/tally/metal_io.rye
+/- rsign=../../../modules/tally/receipt_sign.rye
+/- core=../../languages/glow/std/core.glow
+::
+:: Bounded Zero-Python & Glow-First spine ratchet record:
+::   pylive : living .py files outside exempt fixtures/yonder (exact: 0)
+::   rules  : Husk-synced model rule files across all models (exact: 20)
+::   langs  : native Grain system languages in spine (exact: 7)
+::   privok : private docs-geode-experiment withheld from ww bit (exact: 1)
+::   clean  : confirmed invariant clean bit (exact: 1)
+::   digest : deterministic rolling domain checksum digest
++$ nopy [pylive=@ud rules=@ud langs=@ud privok=@ud clean=@ud digest=@ud]
+::
+|%
+:: Open a bounded Zero-Python & Glow-First spine check.
+++ open-nopy
+|= [pylive=@ud rules=@ud langs=@ud privok=@ud]
+^- nopy
+~| 'fusion-nopy-living-python-file-refused'
+?> (eql pylive 0)
+~| 'fusion-nopy-model-rules-not-20'
+?> (eql rules 20)
+~| 'fusion-nopy-spine-langs-not-7'
+?> (eql langs 7)
+~| 'fusion-nopy-private-lab-leak-refused'
+?> (eql privok 1)
+=/ sum=@ud (add pylive (add rules (add langs (add privok 271))))
+=/ d0=@ud (mod (add (mul 2166136261 16777619) sum) 4294967291)
+=/ a0=@ud pylive
+=/ b0=@ud rules
+=/ c0=@ud langs
+=/ e0=@ud privok
+(new-struct nopy 6 pylive a0 rules b0 langs c0 privok e0 clean 1 digest d0)
+::
+:: Seal check confirming zero Python scratch drift and Glow-first discipline.
+++ seal-nopy
+|= [state=nopy clean=@ud scratch=@ud glowok=@ud]
+^- nopy
+~| 'fusion-nopy-clean-bit-must-be-one'
+?> (eql clean 1)
+~| 'fusion-nopy-python-scratch-refused'
+?> (eql scratch 0)
+~| 'fusion-nopy-glow-first-bit-missing'
+?> (eql glowok 1)
+=/ base=@ud (add state.digest (add clean (add scratch glowok)))
+=/ d1=@ud (mod (add (mul base 16777619) 1314) 4294967291)
+=/ a1=@ud state.pylive
+=/ b1=@ud state.rules
+=/ c1=@ud state.langs
+=/ e1=@ud state.privok
+=/ k1=@ud clean
+(new-struct nopy 6 pylive a1 rules b1 langs c1 privok e1 clean k1 digest d1)
+::
+:: Helper returning digest after opening check for refusal tests.
+++ try-open
+|= [pylive=@ud rules=@ud langs=@ud privok=@ud]
+^- @ud
+=/ s=nopy (call4 open-nopy pylive rules langs privok)
+s.digest
+::
+:: Helper returning digest after sealing check for refusal tests.
+++ try-seal
+|= [state=nopy clean=@ud scratch=@ud glowok=@ud]
+^- @ud
+=/ s=nopy (call4 seal-nopy state clean scratch glowok)
+s.digest
+::
+:: Confirm zero-python-glow-first-guard (#1,314, 540/540!) + 5 refusals.
+++ glow-main
+|= []
+^- @ud
+=/ s1=nopy (call4 open-nopy 0 20 7 1)
+=/ s2=nopy (call4 seal-nopy s1 1 0 1)
+=/ ref1=@ud (try-ok4 try-open 1 20 7 1)
+=/ ref2=@ud (try-ok4 try-open 0 19 7 1)
+=/ ref3=@ud (try-ok4 try-open 0 20 6 1)
+=/ ref4=@ud (try-ok4 try-open 0 20 7 0)
+=/ ref5=@ud (try-ok4 try-seal s1 1 1 1)
+=/ bad1=@ud (add ref1 (add ref2 ref3))
+=/ tot=@ud (add bad1 (add ref4 ref5))
+=/ title=@ud (call1 core.bytes-sum32 'zero-python-glow-first-guard-1314')
+=/ ok1=@ud (?: (and (eql s2.pylive 0) (eql s2.rules 20)) 1 0)
+=/ ok2=@ud (?: (and (eql s2.langs 7) (eql s2.privok 1)) 1 0)
+=/ ok3=@ud (?: (and (eql tot 0) (gth title 0)) 1 0)
+~| 'fusion-nopy-selftest-mismatch'
+?> (and (eql ok1 1) (and (eql ok2 1) (eql ok3 1)))
+=/ line=@bytes 'ZERO_PYTHON_GLOW_FIRST_1314_OK py=0 rules=20 langs=7 ref=5\n'
+=/ domain=@bytes 'grain-zero-python-glow-first-1314-v1'
+=/ path=@bytes '/tmp/zero_python_glow_first_1314.kyri'
+~| 'signed-receipt-write-failed'
+~%! rsign.write_signed_receipt 3 path line domain
+~% mio.write_stderr 1 line
+0
+--

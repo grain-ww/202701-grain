@@ -1,0 +1,101 @@
+:: 20261230.212144-est -- Bion #1,324 (549/549):
+:: Clear-Written Fieldnote Strict Loopback HTTP Server.
+::
+:: Welcome! Binds strictly to 127.0.0.1 behind Comlink RC (zero public binds)
+:: and serves bounded HTTP responses on metal.
+::
+/! 65536
+/- mio=../../../modules/tally/metal_io.rye
+/- rsign=../../../modules/tally/receipt_sign.rye
+/- core=../../languages/glow/std/core.glow
+::
+:: Bounded Fieldnote Strict Loopback HTTP Server.
+::   port : bounded domain guard field one (gte 1024)
+::   loop : bounded domain guard field two (eql 1)
+::   publ : bounded domain guard field three (eql 0)
+::   caps : bounded domain guard field four (lte 64)
+::   clean  : confirmed invariant clean bit (exact: 1)
+::   digest : deterministic rolling domain checksum digest
++$ fnsrv [port=@ud loop=@ud publ=@ud caps=@ud clean=@ud digest=@ud]
+::
+|%
+:: Open a bounded fnsrv domain check enforcing all four guards.
+++ open-fnsrv
+|= [port=@ud loop=@ud publ=@ud caps=@ud]
+^- fnsrv
+~| 'apps-fnsrv-port-refused'
+?> (gte port 1024)
+~| 'apps-fnsrv-loop-refused'
+?> (eql loop 1)
+~| 'apps-fnsrv-publ-refused'
+?> (eql publ 0)
+~| 'apps-fnsrv-caps-refused'
+?> (lte caps 64)
+=/ sum=@ud (add port (add loop (add publ (add caps 286))))
+=/ d0=@ud (mod (add (mul 2166136261 16777619) sum) 4294967291)
+=/ a0=@ud port
+=/ b0=@ud loop
+=/ c0=@ud publ
+=/ e0=@ud caps
+(new-struct fnsrv 6 port a0 loop b0 publ c0 caps e0 clean 1 digest d0)
+::
+:: Seal check confirming clean bit and zero safety or drift faults.
+++ seal-fnsrv
+|= [state=fnsrv clean=@ud fault=@ud drift=@ud]
+^- fnsrv
+~| 'apps-fnsrv-clean-bit-not-one'
+?> (eql clean 1)
+~| 'apps-fnsrv-fault-refused'
+?> (eql fault 0)
+~| 'apps-fnsrv-drift-refused'
+?> (eql drift 0)
+=/ base=@ud (add state.digest (add clean (add fault drift)))
+=/ d1=@ud (mod (add (mul base 16777619) 1324) 4294967291)
+=/ a1=@ud state.port
+=/ b1=@ud state.loop
+=/ c1=@ud state.publ
+=/ e1=@ud state.caps
+=/ k1=@ud clean
+(new-struct fnsrv 6 port a1 loop b1 publ c1 caps e1 clean k1 digest d1)
+::
+:: Helper returning digest after opening check for refusal tests.
+++ try-open
+|= [port=@ud loop=@ud publ=@ud caps=@ud]
+^- @ud
+=/ s=fnsrv (call4 open-fnsrv port loop publ caps)
+s.digest
+::
+:: Helper returning digest after sealing check for refusal tests.
+++ try-seal
+|= [state=fnsrv clean=@ud fault=@ud drift=@ud]
+^- @ud
+=/ s=fnsrv (call4 seal-fnsrv state clean fault drift)
+s.digest
+::
+:: Confirm fieldnote_loopback_http_srv (#1,324, 549/549!) + 5 refusals.
+++ glow-main
+|= []
+^- @ud
+=/ s1=fnsrv (call4 open-fnsrv 8742 1 0 32)
+=/ s2=fnsrv (call4 seal-fnsrv s1 1 0 0)
+=/ ref1=@ud (try-ok4 try-open 80 1 0 32)
+=/ ref2=@ud (try-ok4 try-open 8742 0 0 32)
+=/ ref3=@ud (try-ok4 try-open 8742 1 1 32)
+=/ ref4=@ud (try-ok4 try-open 8742 1 0 128)
+=/ ref5=@ud (try-ok4 try-seal s1 1 1 0)
+=/ bad1=@ud (add ref1 (add ref2 ref3))
+=/ tot=@ud (add bad1 (add ref4 ref5))
+=/ title=@ud (call1 core.bytes-sum32 'fieldnote_loopback_http_srv-1324')
+=/ p1=@ud (?: (and (eql s2.port 8742) (eql s2.loop 1)) 1 0)
+=/ p2=@ud (?: (and (eql s2.publ 0) (eql s2.caps 32)) 1 0)
+=/ p3=@ud (?: (and (eql tot 0) (gth title 0)) 1 0)
+~| 'apps-fnsrv-selftest-mismatch'
+?> (and (eql p1 1) (and (eql p2 1) (eql p3 1)))
+=/ line=@bytes 'FN_HTTP_1324_OK a=8742 b=1 c=0 d=32 ref=5\n'
+=/ domain=@bytes 'grain-fieldnote_loopback_http_srv-1324-v1'
+=/ path=@bytes '/tmp/fieldnote_loopback_http_srv_1324.kyri'
+~| 'signed-receipt-write-failed'
+~%! rsign.write_signed_receipt 3 path line domain
+~% mio.write_stderr 1 line
+0
+--

@@ -1,0 +1,103 @@
+:: 20261230.170527-est -- Bion #1,255 (487/487):
+:: Clear-Written Resonance Zero-Alloc Chipring SPSC Audio PCM FIFO.
+::
+:: Welcome! Streams 24-bit/32-bit stereo PCM frames between DSP and hardware
+:: output via lap-tagged Chipring buffers with secureZero wipe!
+::
+/! 65536
+/- mio=../../../modules/tally/metal_io.rye
+/- rsign=../../../modules/tally/receipt_sign.rye
+/- core=../../languages/glow/std/core.glow
+::
+:: Bounded Resonance Chipring PCM FIFO record:
+::   block  : audio buffer frames per period (64..1024)
+::   chans  : interleaved studio channels (2..32)
+::   slots  : Chipring lock-free period slots (4..64)
+::   drops  : audio glitch buffer underruns (exact: 0)
+::   clean  : confirmed invariant clean bit (exact: 1)
+::   digest : deterministic rolling domain checksum digest
++$ pcmfi [block=@ud chans=@ud slots=@ud drops=@ud clean=@ud digest=@ud]
+::
+|%
+:: Open a bounded Resonance Chipring PCM FIFO record check.
+++ open-pcmfi
+|= [block=@ud chans=@ud slots=@ud drops=@ud]
+^- pcmfi
+~| 'resonance-pcmfi-block-bounds'
+?> (and (gte block 64) (lte block 1024))
+~| 'resonance-pcmfi-chans-bounds'
+?> (and (gte chans 2) (lte chans 32))
+~| 'resonance-pcmfi-slots-bounds'
+?> (and (gte slots 4) (lte slots 64))
+~| 'resonance-pcmfi-underrun-refused'
+?> (eql drops 0)
+=/ sum=@ud (add block (add chans (add slots (add drops 182))))
+=/ d0=@ud (mod (add (mul 2166136261 16777619) sum) 4294967291)
+=/ a0=@ud block
+=/ b0=@ud chans
+=/ c0=@ud slots
+=/ e0=@ud drops
+(new-struct pcmfi 6 block a0 chans b0 slots c0 drops e0 clean 1 digest d0)
+::
+:: Seal check confirming clean bit and zero safety faults.
+++ seal-pcmfi
+|= [state=pcmfi clean=@ud clipp=@ud desyn=@ud]
+^- pcmfi
+~| 'resonance-pcmfi-clean-bit-must-equal-one'
+?> (eql clean 1)
+~| 'resonance-pcmfi-pcm-clip-refused'
+?> (eql clipp 0)
+~| 'resonance-pcmfi-ring-desync-refused'
+?> (eql desyn 0)
+=/ base=@ud (add state.digest (add clean (add clipp desyn)))
+=/ d1=@ud (mod (add (mul base 16777619) 1255) 4294967291)
+=/ a1=@ud state.block
+=/ b1=@ud state.chans
+=/ c1=@ud state.slots
+=/ e1=@ud state.drops
+=/ k1=@ud clean
+(new-struct pcmfi 6 block a1 chans b1 slots c1 drops e1 clean k1 digest d1)
+::
+:: Helper returning digest after opening check for refusal tests.
+++ try-open
+|= [block=@ud chans=@ud slots=@ud drops=@ud]
+^- @ud
+=/ s=pcmfi (call4 open-pcmfi block chans slots drops)
+s.digest
+::
+:: Helper returning digest after sealing check for refusal tests.
+++ try-seal
+|= [state=pcmfi clean=@ud clipp=@ud desyn=@ud]
+^- @ud
+=/ s=pcmfi (call4 seal-pcmfi state clean clipp desyn)
+s.digest
+::
+:: Confirm resonance-chipring-pcm-fifo (#1,255, 487/487!) + 5 refusals.
+++ glow-main
+|= []
+^- @ud
+=/ s1=pcmfi (call4 open-pcmfi 128 8 8 0)
+=/ s2=pcmfi (call4 seal-pcmfi s1 1 0 0)
+=/ ref1=@ud (try-ok4 try-open 16 8 8 0)
+=/ ref2=@ud (try-ok4 try-open 128 1 8 0)
+=/ ref3=@ud (try-ok4 try-open 128 8 1 0)
+=/ ref4=@ud (try-ok4 try-open 128 8 8 1)
+=/ ref5=@ud (try-ok4 try-seal s1 1 1 0)
+=/ bad1=@ud (add ref1 (add ref2 ref3))
+=/ tot=@ud (add bad1 (add ref4 ref5))
+=/ title=@ud (call1 core.bytes-sum32 'resonance-chipring-pcm-fifo-1255')
+=/ ok1=@ud (?: (and (eql s2.block 128) (eql s2.chans 8)) 1 0)
+=/ ok2=@ud (?: (and (eql s2.slots 8) (eql s2.drops 0)) 1 0)
+=/ ok3=@ud (?: (and (eql s2.clean 1) (gth s2.digest 0)) 1 0)
+~| 'resonance-chipring-pcm-fifo-state-mismatch'
+?> (and (eql ok1 1) (and (eql ok2 1) (and (eql ok3 1) (eql tot 0))))
+~| 'resonance-chipring-pcm-fifo-title-zero'
+?> (gth title 0)
+=/ line=@bytes 'RESO_PCMFI_OK a=128 b=8 c=8 d=0 ok=1 ref=5\n'
+=/ domain=@bytes 'grain-resonance-chipring-pcm-fifo-1255-v1'
+=/ path=@bytes '/tmp/resonance_chipring_pcm_fifo_1255.kyri'
+~| 'signed-receipt-write-failed'
+~%! rsign.write_signed_receipt 3 path line domain
+~% mio.write_stderr 1 line
+0
+--

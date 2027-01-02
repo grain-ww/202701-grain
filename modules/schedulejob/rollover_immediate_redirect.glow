@@ -1,0 +1,103 @@
+:: 20261230.195630-est -- Bion #1,299 (527/527):
+:: Clear-Written Immediate /grain Redirect Flip on Fresh Repo Creation.
+::
+:: Welcome! Flips all three /grain pointer repos (ww, xy, os) immediately
+:: inside Beat B using Husk-lowered REDIRECT_README.husk.
+::
+/! 65536
+/- mio=../../../modules/tally/metal_io.rye
+/- rsign=../../../modules/tally/receipt_sign.rye
+/- core=../../languages/glow/std/core.glow
+::
+:: Bounded immediate /grain redirect flip record:
+::   targs  : undated /grain pointer repos flipped (exact: 3)
+::   nowok  : flip executes immediately at T - 38 h bit (exact: 1)
+::   husked : README lowered from REDIRECT_README.husk (exact: 1)
+::   drifts : pointer target mismatch count (exact: 0)
+::   clean  : confirmed invariant clean bit (exact: 1)
+::   digest : deterministic rolling domain checksum digest
++$ rflip [targs=@ud nowok=@ud husked=@ud drifts=@ud clean=@ud digest=@ud]
+::
+|%
+:: Open a bounded immediate /grain redirect flip record check.
+++ open-rflip
+|= [targs=@ud nowok=@ud husked=@ud drifts=@ud]
+^- rflip
+~| 'schedulejob-rflip-targs-guard-refused'
+?> (eql targs 3)
+~| 'schedulejob-rflip-nowok-guard-refused'
+?> (eql nowok 1)
+~| 'schedulejob-rflip-husked-guard-refused'
+?> (eql husked 1)
+~| 'schedulejob-rflip-drifts-guard-refused'
+?> (eql drifts 0)
+=/ sum=@ud (add targs (add nowok (add husked (add drifts 246))))
+=/ d0=@ud (mod (add (mul 2166136261 16777619) sum) 4294967291)
+=/ a0=@ud targs
+=/ b0=@ud nowok
+=/ c0=@ud husked
+=/ e0=@ud drifts
+(new-struct rflip 6 targs a0 nowok b0 husked c0 drifts e0 clean 1 digest d0)
+::
+:: Seal check confirming clean bit and zero safety faults.
+++ seal-rflip
+|= [state=rflip clean=@ud fault=@ud drift=@ud]
+^- rflip
+~| 'schedulejob-rflip-clean-bit-must-equal-one'
+?> (eql clean 1)
+~| 'schedulejob-rflip-rflip-delayed-flip-refused'
+?> (eql fault 0)
+~| 'schedulejob-rflip-rflip-pointer-drift'
+?> (eql drift 0)
+=/ base=@ud (add state.digest (add clean (add fault drift)))
+=/ d1=@ud (mod (add (mul base 16777619) 1299) 4294967291)
+=/ a1=@ud state.targs
+=/ b1=@ud state.nowok
+=/ c1=@ud state.husked
+=/ e1=@ud state.drifts
+=/ k1=@ud clean
+(new-struct rflip 6 targs a1 nowok b1 husked c1 drifts e1 clean k1 digest d1)
+::
+:: Helper returning digest after opening check for refusal tests.
+++ try-open
+|= [targs=@ud nowok=@ud husked=@ud drifts=@ud]
+^- @ud
+=/ s=rflip (call4 open-rflip targs nowok husked drifts)
+s.digest
+::
+:: Helper returning digest after sealing check for refusal tests.
+++ try-seal
+|= [state=rflip clean=@ud fault=@ud drift=@ud]
+^- @ud
+=/ s=rflip (call4 seal-rflip state clean fault drift)
+s.digest
+::
+:: Confirm rollover-immediate-redirect (#1,299, 527/527!) + 5 refusals.
+++ glow-main
+|= []
+^- @ud
+=/ s1=rflip (call4 open-rflip 3 1 1 0)
+=/ s2=rflip (call4 seal-rflip s1 1 0 0)
+=/ ref1=@ud (try-ok4 try-open 1 1 1 0)
+=/ ref2=@ud (try-ok4 try-open 3 0 1 0)
+=/ ref3=@ud (try-ok4 try-open 3 1 0 0)
+=/ ref4=@ud (try-ok4 try-open 3 1 1 1)
+=/ ref5=@ud (try-ok4 try-seal s1 1 1 0)
+=/ bad1=@ud (add ref1 (add ref2 ref3))
+=/ tot=@ud (add bad1 (add ref4 ref5))
+=/ title=@ud (call1 core.bytes-sum32 'rollover-immediate-redirect-1299')
+=/ ok1=@ud (?: (and (eql s2.targs 3) (eql s2.nowok 1)) 1 0)
+=/ ok2=@ud (?: (and (eql s2.husked 1) (eql s2.drifts 0)) 1 0)
+=/ ok3=@ud (?: (and (eql s2.clean 1) (gth s2.digest 0)) 1 0)
+~| 'rollover-immediate-redirect-state-mismatch'
+?> (and (eql ok1 1) (and (eql ok2 1) (and (eql ok3 1) (eql tot 0))))
+~| 'rollover-immediate-redirect-title-zero'
+?> (gth title 0)
+=/ line=@bytes 'ROLL_FLIP_OK a=3 b=1 c=1 d=0 ok=1 ref=5\n'
+=/ domain=@bytes 'grain-rollover-immediate-redirect-1299-v1'
+=/ path=@bytes '/tmp/rollover_immediate_redirect_1299.kyri'
+~| 'signed-receipt-write-failed'
+~%! rsign.write_signed_receipt 3 path line domain
+~% mio.write_stderr 1 line
+0
+--

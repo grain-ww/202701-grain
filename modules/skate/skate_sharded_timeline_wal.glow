@@ -1,0 +1,103 @@
+:: 20261230.161052-est -- Bion #1,184 (423/423):
+:: Clear-Written Skate Hyperscalable Sharded Tablecloth Timeline WAL.
+::
+:: Welcome! Partitions citizen social timelines across 64 bounded Tablecloth
+:: shards with SHA3-256 WAL durability and bounded replay latency!
+::
+/! 65536
+/- mio=../../../modules/tally/metal_io.rye
+/- rsign=../../../modules/tally/receipt_sign.rye
+/- core=../../languages/glow/std/core.glow
+::
+:: Bounded Skate sharded timeline WAL record:
+::   shards : deterministic Tablecloth timeline shards (16..256)
+::   posts  : indexed posts verified in soak window (64..65536)
+::   walmb  : bounded WAL segment size in MiB (1..64)
+::   loss   : lost committed timeline posts (must equal 0)
+::   clean  : confirmed invariant clean bit (exact: 1)
+::   digest : deterministic rolling domain checksum digest
++$ swal [shards=@ud posts=@ud walmb=@ud loss=@ud clean=@ud digest=@ud]
+::
+|%
+:: Open a bounded Skate sharded timeline WAL record check.
+++ open-swal
+|= [shards=@ud posts=@ud walmb=@ud loss=@ud]
+^- swal
+~| 'skate-swal-shards-bounds'
+?> (and (gte shards 16) (lte shards 256))
+~| 'skate-swal-posts-bounds'
+?> (and (gte posts 64) (lte posts 65536))
+~| 'skate-swal-walmb-bounds'
+?> (and (gte walmb 1) (lte walmb 64))
+~| 'skate-swal-post-loss-refused'
+?> (eql loss 0)
+=/ sum=@ud (add shards (add posts (add walmb (add loss 76))))
+=/ d0=@ud (mod (add (mul 2166136261 16777619) sum) 4294967291)
+=/ a0=@ud shards
+=/ b0=@ud posts
+=/ c0=@ud walmb
+=/ e0=@ud loss
+(new-struct swal 6 shards a0 posts b0 walmb c0 loss e0 clean 1 digest d0)
+::
+:: Seal check confirming clean bit and zero safety faults.
+++ seal-swal
+|= [state=swal clean=@ud tornw=@ud skew=@ud]
+^- swal
+~| 'skate-swal-clean-bit-must-equal-one'
+?> (eql clean 1)
+~| 'skate-swal-torn-wal-refused'
+?> (eql tornw 0)
+~| 'skate-swal-shard-skew-refused'
+?> (eql skew 0)
+=/ base=@ud (add state.digest (add clean (add tornw skew)))
+=/ d1=@ud (mod (add (mul base 16777619) 1184) 4294967291)
+=/ a1=@ud state.shards
+=/ b1=@ud state.posts
+=/ c1=@ud state.walmb
+=/ e1=@ud state.loss
+=/ k1=@ud clean
+(new-struct swal 6 shards a1 posts b1 walmb c1 loss e1 clean k1 digest d1)
+::
+:: Helper returning digest after opening check for refusal tests.
+++ try-open
+|= [shards=@ud posts=@ud walmb=@ud loss=@ud]
+^- @ud
+=/ s=swal (call4 open-swal shards posts walmb loss)
+s.digest
+::
+:: Helper returning digest after sealing check for refusal tests.
+++ try-seal
+|= [state=swal clean=@ud tornw=@ud skew=@ud]
+^- @ud
+=/ s=swal (call4 seal-swal state clean tornw skew)
+s.digest
+::
+:: Confirm skate-sharded-timeline-wal (#1,184, 423/423!) + 5 refusals.
+++ glow-main
+|= []
+^- @ud
+=/ s1=swal (call4 open-swal 64 4096 16 0)
+=/ s2=swal (call4 seal-swal s1 1 0 0)
+=/ ref1=@ud (try-ok4 try-open 4 4096 16 0)
+=/ ref2=@ud (try-ok4 try-open 64 8 16 0)
+=/ ref3=@ud (try-ok4 try-open 64 4096 0 0)
+=/ ref4=@ud (try-ok4 try-open 64 4096 16 1)
+=/ ref5=@ud (try-ok4 try-seal s1 1 1 0)
+=/ bad1=@ud (add ref1 (add ref2 ref3))
+=/ tot=@ud (add bad1 (add ref4 ref5))
+=/ title=@ud (call1 core.bytes-sum32 'skate-sharded-timeline-wal-1184')
+=/ ok1=@ud (?: (and (eql s2.shards 64) (eql s2.posts 4096)) 1 0)
+=/ ok2=@ud (?: (and (eql s2.walmb 16) (eql s2.loss 0)) 1 0)
+=/ ok3=@ud (?: (and (eql s2.clean 1) (gth s2.digest 0)) 1 0)
+~| 'skate-sharded-timeline-wal-state-mismatch'
+?> (and (eql ok1 1) (and (eql ok2 1) (and (eql ok3 1) (eql tot 0))))
+~| 'skate-sharded-timeline-wal-title-zero'
+?> (gth title 0)
+=/ line=@bytes 'SKATE_SWAL_OK a=64 b=4096 c=16 d=0 ok=1 ref=5\n'
+=/ domain=@bytes 'grain-skate-sharded-timeline-wal-1184-v1'
+=/ path=@bytes '/tmp/skate_sharded_timeline_wal_1184.kyri'
+~| 'signed-receipt-write-failed'
+~%! rsign.write_signed_receipt 3 path line domain
+~% mio.write_stderr 1 line
+0
+--

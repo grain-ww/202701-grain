@@ -1,0 +1,103 @@
+:: 20261230.164628-est -- Bion #1,239 (473/473):
+:: Clear-Written Loom Witness-Backed Civic Escrow Milestone Release.
+::
+:: Welcome! Releases pooled civic project grants only when deterministic metal
+:: witnesses confirm delivery, keeping funds safely custodied!
+::
+/! 65536
+/- mio=../../../modules/tally/metal_io.rye
+/- rsign=../../../modules/tally/receipt_sign.rye
+/- core=../../languages/glow/std/core.glow
+::
+:: Bounded Loom civic escrow release record:
+::   pool   : escrowed civic grant in bucs (100..10000000)
+::   gates  : required metal witness confirmations (1..16)
+::   passd  : verified passing witnesses (== gates)
+::   skims  : hidden intermediary take-rate (exact: 0)
+::   clean  : confirmed invariant clean bit (exact: 1)
+::   digest : deterministic rolling domain checksum digest
++$ loom [pool=@ud gates=@ud passd=@ud skims=@ud clean=@ud digest=@ud]
+::
+|%
+:: Open a bounded Loom civic escrow release record check.
+++ open-loom
+|= [pool=@ud gates=@ud passd=@ud skims=@ud]
+^- loom
+~| 'market-loom-pool-bounds'
+?> (and (gte pool 100) (lte pool 10000000))
+~| 'market-loom-gates-bounds'
+?> (and (gte gates 1) (lte gates 16))
+~| 'market-loom-gates-unmet'
+?> (eql passd gates)
+~| 'market-loom-skim-fee-refused'
+?> (eql skims 0)
+=/ sum=@ud (add pool (add gates (add passd (add skims 156))))
+=/ d0=@ud (mod (add (mul 2166136261 16777619) sum) 4294967291)
+=/ a0=@ud pool
+=/ b0=@ud gates
+=/ c0=@ud passd
+=/ e0=@ud skims
+(new-struct loom 6 pool a0 gates b0 passd c0 skims e0 clean 1 digest d0)
+::
+:: Seal check confirming clean bit and zero safety faults.
+++ seal-loom
+|= [state=loom clean=@ud early=@ud dupl=@ud]
+^- loom
+~| 'market-loom-clean-bit-must-equal-one'
+?> (eql clean 1)
+~| 'market-loom-early-release-refused'
+?> (eql early 0)
+~| 'market-loom-double-payout-refused'
+?> (eql dupl 0)
+=/ base=@ud (add state.digest (add clean (add early dupl)))
+=/ d1=@ud (mod (add (mul base 16777619) 1239) 4294967291)
+=/ a1=@ud state.pool
+=/ b1=@ud state.gates
+=/ c1=@ud state.passd
+=/ e1=@ud state.skims
+=/ k1=@ud clean
+(new-struct loom 6 pool a1 gates b1 passd c1 skims e1 clean k1 digest d1)
+::
+:: Helper returning digest after opening check for refusal tests.
+++ try-open
+|= [pool=@ud gates=@ud passd=@ud skims=@ud]
+^- @ud
+=/ s=loom (call4 open-loom pool gates passd skims)
+s.digest
+::
+:: Helper returning digest after sealing check for refusal tests.
+++ try-seal
+|= [state=loom clean=@ud early=@ud dupl=@ud]
+^- @ud
+=/ s=loom (call4 seal-loom state clean early dupl)
+s.digest
+::
+:: Confirm loom-escrow-milestone-release (#1,239, 473/473!) + 5 refusals.
+++ glow-main
+|= []
+^- @ud
+=/ s1=loom (call4 open-loom 25000 5 5 0)
+=/ s2=loom (call4 seal-loom s1 1 0 0)
+=/ ref1=@ud (try-ok4 try-open 10 5 5 0)
+=/ ref2=@ud (try-ok4 try-open 25000 0 5 0)
+=/ ref3=@ud (try-ok4 try-open 25000 5 3 0)
+=/ ref4=@ud (try-ok4 try-open 25000 5 5 1)
+=/ ref5=@ud (try-ok4 try-seal s1 1 1 0)
+=/ bad1=@ud (add ref1 (add ref2 ref3))
+=/ tot=@ud (add bad1 (add ref4 ref5))
+=/ title=@ud (call1 core.bytes-sum32 'loom-escrow-milestone-release-1239')
+=/ ok1=@ud (?: (and (eql s2.pool 25000) (eql s2.gates 5)) 1 0)
+=/ ok2=@ud (?: (and (eql s2.passd 5) (eql s2.skims 0)) 1 0)
+=/ ok3=@ud (?: (and (eql s2.clean 1) (gth s2.digest 0)) 1 0)
+~| 'loom-escrow-milestone-release-state-mismatch'
+?> (and (eql ok1 1) (and (eql ok2 1) (and (eql ok3 1) (eql tot 0))))
+~| 'loom-escrow-milestone-release-title-zero'
+?> (gth title 0)
+=/ line=@bytes 'MKT_LOOM_OK a=25000 b=5 c=5 d=0 ok=1 ref=5\n'
+=/ domain=@bytes 'grain-loom-escrow-milestone-release-1239-v1'
+=/ path=@bytes '/tmp/loom_escrow_milestone_release_1239.kyri'
+~| 'signed-receipt-write-failed'
+~%! rsign.write_signed_receipt 3 path line domain
+~% mio.write_stderr 1 line
+0
+--

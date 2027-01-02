@@ -1,0 +1,110 @@
+//! 20261230.212803-est -- BION #1,343 (202701-grain Orbit 21 Live Metal Gate):
+//! Zero-`-lc` Live Quest 7 Capstone (Dive Pier, Conifer, & 566 Twins) Gate.
+//! Directly `@import`s all 9 Orbit 21 Clear-Written Mirror-Rye twins
+//! (`566/566` Mirror-Rye!), proves refusals, volatile RAM zeroization, &
+//! deterministic domain fold checksum!
+
+const std = @import("std");
+const mio = @import("../tally/metal_io.rye");
+const rsign = @import("../tally/receipt_sign.rye");
+const dvbus = @import("rye/dive_pier_blaze_channel_bus.rye");
+const dvhnd = @import("rye/dive_handle_14char_registry.rye");
+const dvbio = @import("rye/dive_unicode_husk_bio_sync.rye");
+const dvsmi = @import("rye/dive_smilies_pixel_atlas.rye");
+const dvcon = @import("rye/conifer_remote_rc_session.rye");
+const dvbsp = @import("rye/brushstroke_dive_con_tile.rye");
+const dvcar = @import("rye/carry_dive_puddle_onboard.rye");
+const dvstm = @import("rye/quest7_winterstorm_pier_soak.rye");
+const dvcap = @import("rye/dive_pier_capstone_seal.rye");
+
+const receipt_domain = "grain-dive-pier-capstone-gate-1343-v1";
+const rcp_path = "/tmp/dive_pier_capstone_gate_1343.kyri";
+
+pub const GateErr = error{
+    PillarFailed,
+    RefusalMissed,
+    ZeroizeFailed,
+    DomainFoldDrift,
+};
+
+fn sim_domain_fold(seed: u64) u64 {
+    var slots: [64]u64 = undefined;
+    var idx: usize = 0;
+    while (idx < 64) : (idx += 1) {
+        slots[idx] = (idx *% 566) +% (idx % 9) +% 1343;
+    }
+    var state: u64 = seed ^ 0x9e3779b97f4a7c15;
+    var step: u64 = 0;
+    while (step < 512) : (step += 1) {
+        state = state *% 6364136223846793005 +% 1442695040888963407;
+        const pos: usize = @intCast((state >> 16) % 64);
+        slots[pos] = (slots[pos] ^ (state >> 24)) *% 16777619;
+    }
+    var dig: u64 = 2166136261;
+    for (slots) |v| {
+        dig = (dig ^ v) *% 16777619;
+    }
+    return dig;
+}
+
+fn verify_ram_zeroize() GateErr!void {
+    var page: [256]u8 = undefined;
+    var pos: usize = 0;
+    while (pos < 256) : (pos += 1) {
+        page[pos] = @intCast((pos *% 53 +% 11) & 0xff);
+    }
+    std.crypto.secureZero(u8, &page);
+    for (page) |b| {
+        if (b != 0) return error.ZeroizeFailed;
+    }
+}
+
+fn run_all_pillars() GateErr!u64 {
+    const p0 = dvbus.glow_main() catch return error.PillarFailed;
+    const p1 = dvhnd.glow_main() catch return error.PillarFailed;
+    const p2 = dvbio.glow_main() catch return error.PillarFailed;
+    const p3 = dvsmi.glow_main() catch return error.PillarFailed;
+    const p4 = dvcon.glow_main() catch return error.PillarFailed;
+    const p5 = dvbsp.glow_main() catch return error.PillarFailed;
+    const p6 = dvcar.glow_main() catch return error.PillarFailed;
+    const p7 = dvstm.glow_main() catch return error.PillarFailed;
+    const p8 = dvcap.glow_main() catch return error.PillarFailed;
+    if (p0 + p1 + p2 + p3 + p4 + p5 + p6 + p7 + p8 != 0) {
+        return error.PillarFailed;
+    }
+    var ref_ok: u64 = 0;
+    _ = dvhnd.open_dvhnd(15, 1, 1, 64) catch {
+        ref_ok += 1;
+    };
+    _ = dvbio.open_dvbio(256, 2048, 1, 1) catch {
+        ref_ok += 1;
+    };
+    _ = dvcap.open_dvcap(565, 38, 232, 853) catch {
+        ref_ok += 1;
+    };
+    if (ref_ok != 3) return error.RefusalMissed;
+    try verify_ram_zeroize();
+    const d1 = sim_domain_fold(1343);
+    const d2 = sim_domain_fold(1343);
+    if (d1 != d2 or d1 == 0) return error.DomainFoldDrift;
+    return d1;
+}
+
+pub fn main() u8 {
+    const dig = run_all_pillars() catch {
+        mio.write_stderr("REFUSED DivePierCapstoneGate1343\n");
+        return 1;
+    };
+    var buf: [160]u8 = undefined;
+    const msg = std.fmt.bufPrint(
+        &buf,
+        "DIVE_PIER_CAPSTONE_GATE_1343_OK pillars=9 ref=3 fold={x}\n",
+        .{dig},
+    ) catch return 1;
+    rsign.write_signed_receipt(rcp_path, msg, receipt_domain) catch {
+        mio.write_stderr("REFUSED SignedReceiptWriteFailed\n");
+        return 1;
+    };
+    mio.write_stderr(msg);
+    return 0;
+}

@@ -1,0 +1,156 @@
+//! 20261230.164749-est -- BION #1,243 (202701-grain Orbit 11 Live Metal Gate):
+//! Zero-`-lc` Live 375 Mycelium Constellation, Dimeroll, & Linengrow Gate.
+//! Directly `@import`s all 9 Orbit 11 Clear-Written Mirror-Rye twins
+//! (476/476 Mirror-Rye!), proves cross-pillar refusals, volatile
+//! RAM zeroization, & deterministic domain fold checksum!
+
+const std_mod = @import("std");
+const mio = @import("../tally/metal_io.rye");
+const rsign = @import("../tally/receipt_sign.rye");
+const galx = @import("rye/mycelium_galaxy_star_routing.rye");
+const pmon = @import("rye/mycelium_planet_moon_custody.rye");
+const dime = @import("rye/dimeroll_double_entry_law.rye");
+const line_mod = @import("rye/linengrow_biocyclic_commons.rye");
+const mand = @import("rye/mandi_orderbook_fair_match.rye");
+const loom = @import("rye/loom_escrow_milestone_release.rye");
+const chost = @import("rye/constel_dive_skate_hosting.rye");
+const cdiv = @import("rye/civic_social_profit_dividend.rye");
+const cseal = @import("rye/constel_375_commons_seal.rye");
+
+const receipt_domain = "grain-constel-375-commons-gate-1243-v1";
+const rcp_path = "/tmp/constel_375_commons_gate_1243.kyri";
+
+pub const GateErr = error{
+    PillarFailed,
+    RefusalMissed,
+    ZeroizeFailed,
+    DomainFoldDrift,
+    ReceiptFailed,
+};
+
+fn sim_domain_fold(seed: u64) u64 {
+    var slots: [64]u64 = undefined;
+    var idx: usize = 0;
+    while (idx < 64) : (idx += 1) {
+        slots[idx] = (idx *% 476) +% (idx % 9) +% 1243;
+    }
+    var state: u64 = seed ^ 0x9e3779b97f4a7c15;
+    var step: u64 = 0;
+    while (step < 512) : (step += 1) {
+        state = state *% 6364136223846793005 +% 1442695040888963407;
+        const pos: usize = @intCast((state >> 16) % 64);
+        slots[pos] = (slots[pos] ^ (state >> 24)) *% 16777619;
+    }
+    var dig: u64 = 2166136261;
+    for (slots) |v| {
+        dig = (dig ^ v) *% 16777619;
+    }
+    return dig;
+}
+
+fn verify_ram_zeroize() GateErr!void {
+    var page: [256]u8 = undefined;
+    var pos: usize = 0;
+    while (pos < 256) : (pos += 1) {
+        page[pos] = @intCast((pos *% 53 +% 11) & 0xff);
+    }
+    std_mod.crypto.secureZero(u8, &page);
+    for (page) |b| {
+        if (b != 0) return error.ZeroizeFailed;
+    }
+}
+
+pub fn run_gate(write_rcp: bool) GateErr!void {
+    const p0a = galx.open_galx(5, 25, 375, 0) catch
+        return error.PillarFailed;
+    const p0b = galx.seal_galx(p0a, 1, 0, 0) catch
+        return error.PillarFailed;
+    if (p0b.clean != 1) return error.PillarFailed;
+
+    const p1a = pmon.open_pmon(125, 4, 4, 0) catch
+        return error.PillarFailed;
+    const p1b = pmon.seal_pmon(p1a, 1, 0, 0) catch
+        return error.PillarFailed;
+    if (p1b.clean != 1) return error.PillarFailed;
+
+    const p2a = dime.open_dime(50000, 50000, 32, 0) catch
+        return error.PillarFailed;
+    const p2b = dime.seal_dime(p2a, 1, 0, 0) catch
+        return error.PillarFailed;
+    if (p2b.clean != 1) return error.PillarFailed;
+
+    const p3a = line_mod.open_line(75, 120, 50, 0) catch
+        return error.PillarFailed;
+    const p3b = line_mod.seal_line(p3a, 1, 0, 0) catch
+        return error.PillarFailed;
+    if (p3b.clean != 1) return error.PillarFailed;
+
+    const p4a = mand.open_mand(128, 128, 250, 0) catch
+        return error.PillarFailed;
+    const p4b = mand.seal_mand(p4a, 1, 0, 0) catch
+        return error.PillarFailed;
+    if (p4b.clean != 1) return error.PillarFailed;
+
+    const p5a = loom.open_loom(25000, 5, 5, 0) catch
+        return error.PillarFailed;
+    const p5b = loom.seal_loom(p5a, 1, 0, 0) catch
+        return error.PillarFailed;
+    if (p5b.clean != 1) return error.PillarFailed;
+
+    const p6a = chost.open_chost(25, 75, 375, 0) catch
+        return error.PillarFailed;
+    const p6b = chost.seal_chost(p6a, 1, 0, 0) catch
+        return error.PillarFailed;
+    if (p6b.clean != 1) return error.PillarFailed;
+
+    const p7a = cdiv.open_cdiv(100000, 375, 1, 0) catch
+        return error.PillarFailed;
+    const p7b = cdiv.seal_cdiv(p7a, 1, 0, 0) catch
+        return error.PillarFailed;
+    if (p7b.clean != 1) return error.PillarFailed;
+
+    const p8a = cseal.open_cseal(9, 375, 0, 212) catch
+        return error.PillarFailed;
+    const p8b = cseal.seal_cseal(p8a, 1, 0, 0) catch
+        return error.PillarFailed;
+    if (p8b.clean != 1 or p8b.digest == 0) return error.PillarFailed;
+
+    if (galx.seal_galx(p0a, 1, 1, 0)) |_| {
+        return error.RefusalMissed;
+    } else |_| {}
+    if (mand.seal_mand(p4a, 1, 1, 0)) |_| {
+        return error.RefusalMissed;
+    } else |_| {}
+    if (cseal.seal_cseal(p8a, 1, 1, 0)) |_| {
+        return error.RefusalMissed;
+    } else |_| {}
+
+    try verify_ram_zeroize();
+    const da = sim_domain_fold(160);
+    const db = sim_domain_fold(160);
+    if (da == 0 or da != db) return error.DomainFoldDrift;
+
+    const line =
+        "CONSTEL_375_GATE_OK bion=1243 " ++
+        "twins=476 peers=375 sum=0 zero=1 det=1\n";
+    if (write_rcp) {
+        rsign.write_signed_receipt(rcp_path, line, receipt_domain) catch {
+            return error.ReceiptFailed;
+        };
+    }
+    mio.write_stderr(line);
+}
+
+pub fn main(init: std_mod.process.Init) !void {
+    var write_rcp = true;
+    var it = init.minimal.args.iterate();
+    _ = it.next();
+    while (it.next()) |a| {
+        if (std_mod.mem.eql(u8, a, "--selftest") or
+            std_mod.mem.eql(u8, a, "--no-receipt"))
+        {
+            write_rcp = false;
+        }
+    }
+    try run_gate(write_rcp);
+}

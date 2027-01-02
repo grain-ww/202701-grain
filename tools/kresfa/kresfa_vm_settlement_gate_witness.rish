@@ -1,0 +1,24 @@
+# 20261230.164356-est -- Witness for BION #1,233 (Orbit 10 Live Metal Gate):
+# Zero-`-lc` Kresfa (.kres) Production VM & Atomic PTB Settlement Gate.
+
+let rye = "./languages/rye/bin/rye"
+let src = "languages/kresfa/kresfa_vm_settlement_gate.rye"
+let pen = "tools/.build/kresfa_vm_settlement_gate_1233_pen"
+let bin = pen + "/kresfa_vm_settlement_gate"
+let rcp = "/tmp/kresfa_vm_settlement_gate_1233.kyri"
+
+let mk = "rm -rf " + pen + " " + rcp + " && mkdir -p " + pen
+assert (run ["sh" "-c" mk]).ok else "mk"
+let b = run [rye "build" src ("-femit-bin=" + bin)]
+assert b.ok else ("build failed: " + b.err + b.out)
+let r = run [bin]
+assert r.ok else ("run failed: " + r.err + r.out)
+let out = r.out + r.err
+let want = "KRESFA_VM_GATE_OK bion=1233 twins=467 kres=6 tokens=6 zero=1 det=1"
+assert (out contains want) else ("bad out: " + out)
+
+let chk = "test -s " + rcp + " && grep -q 'sig ' " + rcp
+assert (run ["sh" "-c" chk]).ok else "missing signed receipt"
+assert (run ["rm" "-f" rcp]).ok else "rm receipt"
+let msg = "GREEN: kresfa_vm_settlement_gate -- #1,233 (1,409 Conf!) OK!"
+say msg

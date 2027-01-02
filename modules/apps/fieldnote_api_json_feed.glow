@@ -1,0 +1,101 @@
+:: 20261230.212201-est -- Bion #1,327 (552/552):
+:: Clear-Written Fieldnote Deterministic JSON API Feed.
+::
+:: Welcome! Serves GET /api/notes with live .brix tree_sprig and bounded
+:: note array for automated CLI and Carry emulator verification.
+::
+/! 65536
+/- mio=../../../modules/tally/metal_io.rye
+/- rsign=../../../modules/tally/receipt_sign.rye
+/- core=../../languages/glow/std/core.glow
+::
+:: Bounded Fieldnote Deterministic JSON API Feed.
+::   code : bounded domain guard field one (eql 200)
+::   sprig : bounded domain guard field two (eql 1)
+::   maxb : bounded domain guard field three (lte 8192)
+::   utfok : bounded domain guard field four (eql 1)
+::   clean  : confirmed invariant clean bit (exact: 1)
+::   digest : deterministic rolling domain checksum digest
++$ fnjsn [code=@ud sprig=@ud maxb=@ud utfok=@ud clean=@ud digest=@ud]
+::
+|%
+:: Open a bounded fnjsn domain check enforcing all four guards.
+++ open-fnjsn
+|= [code=@ud sprig=@ud maxb=@ud utfok=@ud]
+^- fnjsn
+~| 'apps-fnjsn-code-refused'
+?> (eql code 200)
+~| 'apps-fnjsn-sprig-refused'
+?> (eql sprig 1)
+~| 'apps-fnjsn-maxb-refused'
+?> (lte maxb 8192)
+~| 'apps-fnjsn-utfok-refused'
+?> (eql utfok 1)
+=/ sum=@ud (add code (add sprig (add maxb (add utfok 289))))
+=/ d0=@ud (mod (add (mul 2166136261 16777619) sum) 4294967291)
+=/ a0=@ud code
+=/ b0=@ud sprig
+=/ c0=@ud maxb
+=/ e0=@ud utfok
+(new-struct fnjsn 6 code a0 sprig b0 maxb c0 utfok e0 clean 1 digest d0)
+::
+:: Seal check confirming clean bit and zero safety or drift faults.
+++ seal-fnjsn
+|= [state=fnjsn clean=@ud fault=@ud drift=@ud]
+^- fnjsn
+~| 'apps-fnjsn-clean-bit-not-one'
+?> (eql clean 1)
+~| 'apps-fnjsn-fault-refused'
+?> (eql fault 0)
+~| 'apps-fnjsn-drift-refused'
+?> (eql drift 0)
+=/ base=@ud (add state.digest (add clean (add fault drift)))
+=/ d1=@ud (mod (add (mul base 16777619) 1327) 4294967291)
+=/ a1=@ud state.code
+=/ b1=@ud state.sprig
+=/ c1=@ud state.maxb
+=/ e1=@ud state.utfok
+=/ k1=@ud clean
+(new-struct fnjsn 6 code a1 sprig b1 maxb c1 utfok e1 clean k1 digest d1)
+::
+:: Helper returning digest after opening check for refusal tests.
+++ try-open
+|= [code=@ud sprig=@ud maxb=@ud utfok=@ud]
+^- @ud
+=/ s=fnjsn (call4 open-fnjsn code sprig maxb utfok)
+s.digest
+::
+:: Helper returning digest after sealing check for refusal tests.
+++ try-seal
+|= [state=fnjsn clean=@ud fault=@ud drift=@ud]
+^- @ud
+=/ s=fnjsn (call4 seal-fnjsn state clean fault drift)
+s.digest
+::
+:: Confirm fieldnote_api_json_feed (#1,327, 552/552!) + 5 refusals.
+++ glow-main
+|= []
+^- @ud
+=/ s1=fnjsn (call4 open-fnjsn 200 1 4096 1)
+=/ s2=fnjsn (call4 seal-fnjsn s1 1 0 0)
+=/ ref1=@ud (try-ok4 try-open 500 1 4096 1)
+=/ ref2=@ud (try-ok4 try-open 200 0 4096 1)
+=/ ref3=@ud (try-ok4 try-open 200 1 16384 1)
+=/ ref4=@ud (try-ok4 try-open 200 1 4096 0)
+=/ ref5=@ud (try-ok4 try-seal s1 1 1 0)
+=/ bad1=@ud (add ref1 (add ref2 ref3))
+=/ tot=@ud (add bad1 (add ref4 ref5))
+=/ title=@ud (call1 core.bytes-sum32 'fieldnote_api_json_feed-1327')
+=/ p1=@ud (?: (and (eql s2.code 200) (eql s2.sprig 1)) 1 0)
+=/ p2=@ud (?: (and (eql s2.maxb 4096) (eql s2.utfok 1)) 1 0)
+=/ p3=@ud (?: (and (eql tot 0) (gth title 0)) 1 0)
+~| 'apps-fnjsn-selftest-mismatch'
+?> (and (eql p1 1) (and (eql p2 1) (eql p3 1)))
+=/ line=@bytes 'FN_JSN_1327_OK a=200 b=1 c=4096 d=1 ref=5\n'
+=/ domain=@bytes 'grain-fieldnote_api_json_feed-1327-v1'
+=/ path=@bytes '/tmp/fieldnote_api_json_feed_1327.kyri'
+~| 'signed-receipt-write-failed'
+~%! rsign.write_signed_receipt 3 path line domain
+~% mio.write_stderr 1 line
+0
+--

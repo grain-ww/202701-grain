@@ -1,0 +1,27 @@
+# 20261230.170844-est -- Witness for Bion #1,267 (498/498):
+# Clear-Written Civil Engineering Permeable Works & Timber Craft Parcel.
+
+let cli = "./tools/.build/grain-ww"
+let rye = "./languages/rye/bin/rye"
+let src = "modules/tidyup/civil_eng_timber_watershed.glow"
+let mir = "modules/tidyup/rye/civil_eng_timber_watershed.rye"
+let pen = "tools/.build/civil_eng_timber_watershed_1267_pen"
+let bin = pen + "/civil_eng_timber_watershed"
+let rcp = "/tmp/civil_eng_timber_watershed_1267.kyri"
+
+assert (run [cli "tidyup" "check" src]).ok else "tidyup failed"
+assert (run [cli "glow" "lower" src "--check"]).ok else "mirror parity failed"
+let mk = "rm -rf " + pen + " " + rcp + " && mkdir -p " + pen
+assert (run ["sh" "-c" mk]).ok else "mk"
+let b = run [rye "build" mir ("-femit-bin=" + bin)]
+assert b.ok else ("build failed: " + b.err + b.out)
+let r = run [bin]
+assert r.ok else ("run failed: " + r.err + r.out)
+let out = r.out + r.err
+let want = "LIB_CENG_OK a=12 b=30 c=90 d=0 ok=1 ref=5"
+assert (out contains want) else ("bad out: " + out)
+let chk = "test -s " + rcp + " && grep -q 'sig ' " + rcp
+assert (run ["sh" "-c" chk]).ok else "missing signed receipt"
+assert (run ["rm" "-f" rcp]).ok else "rm receipt"
+let msg = "GREEN: civil_eng_timber_watershed -- #1,267 (498/498!) OK!"
+say msg

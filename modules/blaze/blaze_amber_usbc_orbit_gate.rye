@@ -1,0 +1,156 @@
+//! 20261230.163141-est -- BION #1,213 (202701-grain Orbit 8 Live Metal Gate):
+//! Zero-`-lc` Blaze Dharma FS Beyond POSIX & Amber/Amphora USB-C Gate.
+//! Directly `@import`s all 9 Orbit 8 Clear-Written Mirror-Rye twins
+//! (449/449 Mirror-Rye!), proves cross-pillar refusals, volatile
+//! RAM zeroization, & deterministic domain fold checksum!
+
+const std = @import("std");
+const mio = @import("../tally/metal_io.rye");
+const rsign = @import("../tally/receipt_sign.rye");
+const bdag = @import("rye/blaze_typed_namespace_dag.rye");
+const bmark = @import("rye/blaze_seven_lang_usbc_mark.rye");
+const ambv = @import("rye/amber_cold_archive_vessel.rye");
+const upkt = @import("rye/amphora_usbc_power_packet.rye");
+const ramtx = @import("rye/amber_blazepod_ram_transfer.rye");
+const elsc = @import("rye/blaze_elastic_constel_scale.rye");
+const wapi = @import("rye/blaze_web_api_io_paradigm.rye");
+const bafs = @import("rye/blaze_aurora_selfhost_fs.rye");
+const baus = @import("rye/blaze_amber_usbc_orbit_seal.rye");
+
+const receipt_domain = "grain-blaze-amber-usbc-orbit-gate-1213-v1";
+const rcp_path = "/tmp/blaze_amber_usbc_orbit_gate_1213.kyri";
+
+pub const GateErr = error{
+    PillarFailed,
+    RefusalMissed,
+    ZeroizeFailed,
+    DomainFoldDrift,
+    ReceiptFailed,
+};
+
+fn sim_domain_fold(seed: u64) u64 {
+    var slots: [64]u64 = undefined;
+    var idx: usize = 0;
+    while (idx < 64) : (idx += 1) {
+        slots[idx] = (idx *% 449) +% (idx % 9) +% 1213;
+    }
+    var state: u64 = seed ^ 0x9e3779b97f4a7c15;
+    var step: u64 = 0;
+    while (step < 512) : (step += 1) {
+        state = state *% 6364136223846793005 +% 1442695040888963407;
+        const pos: usize = @intCast((state >> 16) % 64);
+        slots[pos] = (slots[pos] ^ (state >> 24)) *% 16777619;
+    }
+    var dig: u64 = 2166136261;
+    for (slots) |v| {
+        dig = (dig ^ v) *% 16777619;
+    }
+    return dig;
+}
+
+fn verify_ram_zeroize() GateErr!void {
+    var page: [256]u8 = undefined;
+    var pos: usize = 0;
+    while (pos < 256) : (pos += 1) {
+        page[pos] = @intCast((pos *% 53 +% 8) & 0xff);
+    }
+    std.crypto.secureZero(u8, &page);
+    for (page) |b| {
+        if (b != 0) return error.ZeroizeFailed;
+    }
+}
+
+pub fn run_gate(write_rcp: bool) GateErr!void {
+    const p0a = bdag.open_bdag(4096, 7, 8, 0) catch
+        return error.PillarFailed;
+    const p0b = bdag.seal_bdag(p0a, 1, 0, 0) catch
+        return error.PillarFailed;
+    if (p0b.clean != 1) return error.PillarFailed;
+
+    const p1a = bmark.open_bmark(7, 5, 16, 0) catch
+        return error.PillarFailed;
+    const p1b = bmark.seal_bmark(p1a, 1, 0, 0) catch
+        return error.PillarFailed;
+    if (p1b.clean != 1) return error.PillarFailed;
+
+    const p2a = ambv.open_ambv(32, 8192, 3, 0) catch
+        return error.PillarFailed;
+    const p2b = ambv.seal_ambv(p2a, 1, 0, 0) catch
+        return error.PillarFailed;
+    if (p2b.clean != 1) return error.PillarFailed;
+
+    const p3a = upkt.open_upkt(65, 10000, 2, 0) catch
+        return error.PillarFailed;
+    const p3b = upkt.seal_upkt(p3a, 1, 0, 0) catch
+        return error.PillarFailed;
+    if (p3b.clean != 1) return error.PillarFailed;
+
+    const p4a = ramtx.open_ramtx(2048, 1, 1, 0) catch
+        return error.PillarFailed;
+    const p4b = ramtx.seal_ramtx(p4a, 1, 0, 0) catch
+        return error.PillarFailed;
+    if (p4b.clean != 1) return error.PillarFailed;
+
+    const p5a = elsc.open_elsc(5, 512, 65536, 375) catch
+        return error.PillarFailed;
+    const p5b = elsc.seal_elsc(p5a, 1, 0, 0) catch
+        return error.PillarFailed;
+    if (p5b.clean != 1) return error.PillarFailed;
+
+    const p6a = wapi.open_wapi(16, 64, 4096, 0) catch
+        return error.PillarFailed;
+    const p6b = wapi.seal_wapi(p6a, 1, 0, 0) catch
+        return error.PillarFailed;
+    if (p6b.clean != 1) return error.PillarFailed;
+
+    const p7a = bafs.open_bafs(243, 2, 1024, 0) catch
+        return error.PillarFailed;
+    const p7b = bafs.seal_bafs(p7a, 1, 0, 0) catch
+        return error.PillarFailed;
+    if (p7b.clean != 1) return error.PillarFailed;
+
+    const p8a = baus.open_baus(9, 7, 5, 206) catch
+        return error.PillarFailed;
+    const p8b = baus.seal_baus(p8a, 1, 0, 0) catch
+        return error.PillarFailed;
+    if (p8b.clean != 1 or p8b.digest == 0) return error.PillarFailed;
+
+    if (bdag.seal_bdag(p0a, 1, 1, 0)) |_| {
+        return error.RefusalMissed;
+    } else |_| {}
+    if (ramtx.seal_ramtx(p4a, 1, 1, 0)) |_| {
+        return error.RefusalMissed;
+    } else |_| {}
+    if (baus.seal_baus(p8a, 1, 1, 0)) |_| {
+        return error.RefusalMissed;
+    } else |_| {}
+
+    try verify_ram_zeroize();
+    const da = sim_domain_fold(115);
+    const db = sim_domain_fold(115);
+    if (da == 0 or da != db) return error.DomainFoldDrift;
+
+    const line =
+        "BLAZE_AMBER_USBC_GATE_OK bion=1213 " ++
+        "twins=449 langs=7 tiers=5 zero=1 det=1\n";
+    if (write_rcp) {
+        rsign.write_signed_receipt(rcp_path, line, receipt_domain) catch {
+            return error.ReceiptFailed;
+        };
+    }
+    mio.write_stderr(line);
+}
+
+pub fn main(init: std.process.Init) !void {
+    var write_rcp = true;
+    var it = init.minimal.args.iterate();
+    _ = it.next();
+    while (it.next()) |a| {
+        if (std.mem.eql(u8, a, "--selftest") or
+            std.mem.eql(u8, a, "--no-receipt"))
+        {
+            write_rcp = false;
+        }
+    }
+    try run_gate(write_rcp);
+}

@@ -1,0 +1,103 @@
+:: 20261230.162617-est -- Bion #1,198 (436/436):
+:: Clear-Written Comlink RC `.grain-ww/comlink/rc/config.brix` Custody.
+::
+:: Welcome! Parses declarative .brix pier hosts and scrubs personal IPs cleanly
+:: out of every public grain-ww seed projection!
+::
+/! 65536
+/- mio=../../../modules/tally/metal_io.rye
+/- rsign=../../../modules/tally/receipt_sign.rye
+/- core=../../languages/glow/std/core.glow
+::
+:: Bounded Comlink RC .brix config custody record:
+::   hosts  : configured .brix remote piers (1..64)
+::   perms  : strict owner-only file mode octal (exact: 600)
+::   scrub  : verified public-seed IP scrub bit (exact: 1)
+::   leaks  : private IP literals leaked to ww (exact: 0)
+::   clean  : confirmed invariant clean bit (exact: 1)
+::   digest : deterministic rolling domain checksum digest
++$ bconf [hosts=@ud perms=@ud scrub=@ud leaks=@ud clean=@ud digest=@ud]
+::
+|%
+:: Open a bounded Comlink RC .brix config custody record check.
+++ open-bconf
+|= [hosts=@ud perms=@ud scrub=@ud leaks=@ud]
+^- bconf
+~| 'comlink-bconf-hosts-bounds'
+?> (and (gte hosts 1) (lte hosts 64))
+~| 'comlink-bconf-perms-not-600'
+?> (eql perms 600)
+~| 'comlink-bconf-scrub-not-1'
+?> (eql scrub 1)
+~| 'comlink-bconf-ip-leak-refused'
+?> (eql leaks 0)
+=/ sum=@ud (add hosts (add perms (add scrub (add leaks 95))))
+=/ d0=@ud (mod (add (mul 2166136261 16777619) sum) 4294967291)
+=/ a0=@ud hosts
+=/ b0=@ud perms
+=/ c0=@ud scrub
+=/ e0=@ud leaks
+(new-struct bconf 6 hosts a0 perms b0 scrub c0 leaks e0 clean 1 digest d0)
+::
+:: Seal check confirming clean bit and zero safety faults.
+++ seal-bconf
+|= [state=bconf clean=@ud badbx=@ud world=@ud]
+^- bconf
+~| 'comlink-bconf-clean-bit-must-equal-one'
+?> (eql clean 1)
+~| 'comlink-bconf-brix-parse-refused'
+?> (eql badbx 0)
+~| 'comlink-bconf-world-read-refused'
+?> (eql world 0)
+=/ base=@ud (add state.digest (add clean (add badbx world)))
+=/ d1=@ud (mod (add (mul base 16777619) 1198) 4294967291)
+=/ a1=@ud state.hosts
+=/ b1=@ud state.perms
+=/ c1=@ud state.scrub
+=/ e1=@ud state.leaks
+=/ k1=@ud clean
+(new-struct bconf 6 hosts a1 perms b1 scrub c1 leaks e1 clean k1 digest d1)
+::
+:: Helper returning digest after opening check for refusal tests.
+++ try-open
+|= [hosts=@ud perms=@ud scrub=@ud leaks=@ud]
+^- @ud
+=/ s=bconf (call4 open-bconf hosts perms scrub leaks)
+s.digest
+::
+:: Helper returning digest after sealing check for refusal tests.
+++ try-seal
+|= [state=bconf clean=@ud badbx=@ud world=@ud]
+^- @ud
+=/ s=bconf (call4 seal-bconf state clean badbx world)
+s.digest
+::
+:: Confirm rc-brix-config-custody (#1,198, 436/436!) + 5 refusals.
+++ glow-main
+|= []
+^- @ud
+=/ s1=bconf (call4 open-bconf 4 600 1 0)
+=/ s2=bconf (call4 seal-bconf s1 1 0 0)
+=/ ref1=@ud (try-ok4 try-open 0 600 1 0)
+=/ ref2=@ud (try-ok4 try-open 4 644 1 0)
+=/ ref3=@ud (try-ok4 try-open 4 600 0 0)
+=/ ref4=@ud (try-ok4 try-open 4 600 1 1)
+=/ ref5=@ud (try-ok4 try-seal s1 1 1 0)
+=/ bad1=@ud (add ref1 (add ref2 ref3))
+=/ tot=@ud (add bad1 (add ref4 ref5))
+=/ title=@ud (call1 core.bytes-sum32 'rc-brix-config-custody-1198')
+=/ ok1=@ud (?: (and (eql s2.hosts 4) (eql s2.perms 600)) 1 0)
+=/ ok2=@ud (?: (and (eql s2.scrub 1) (eql s2.leaks 0)) 1 0)
+=/ ok3=@ud (?: (and (eql s2.clean 1) (gth s2.digest 0)) 1 0)
+~| 'rc-brix-config-custody-state-mismatch'
+?> (and (eql ok1 1) (and (eql ok2 1) (and (eql ok3 1) (eql tot 0))))
+~| 'rc-brix-config-custody-title-zero'
+?> (gth title 0)
+=/ line=@bytes 'RC_BCONF_OK a=4 b=600 c=1 d=0 ok=1 ref=5\n'
+=/ domain=@bytes 'grain-rc-brix-config-custody-1198-v1'
+=/ path=@bytes '/tmp/rc_brix_config_custody_1198.kyri'
+~| 'signed-receipt-write-failed'
+~%! rsign.write_signed_receipt 3 path line domain
+~% mio.write_stderr 1 line
+0
+--

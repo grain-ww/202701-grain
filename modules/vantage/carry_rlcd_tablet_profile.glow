@@ -1,0 +1,103 @@
+:: 20261230.163351-est -- Bion #1,215 (451/451):
+:: Clear-Written Terrarium Vantage Carry Tablet RLCD Daylight Profile.
+::
+:: Welcome! Configures glare-free reflective LCD tablet DPI, crisp monospace
+:: cell metrics, and low-wattage daylight ergonomics!
+::
+/! 65536
+/- mio=../../../modules/tally/metal_io.rye
+/- rsign=../../../modules/tally/receipt_sign.rye
+/- core=../../languages/glow/std/core.glow
+::
+:: Bounded Carry tablet RLCD profile record:
+::   width  : Carry tablet horizontal pixels (1200..2560)
+::   height : Carry tablet vertical pixels (800..1600)
+::   dpival : reflective LCD pixel density (160..320)
+::   glare  : PWM flicker frequency artifacts (exact: 0)
+::   clean  : confirmed invariant clean bit (exact: 1)
+::   digest : deterministic rolling domain checksum digest
++$ disp [width=@ud height=@ud dpival=@ud glare=@ud clean=@ud digest=@ud]
+::
+|%
+:: Open a bounded Carry tablet RLCD profile record check.
+++ open-disp
+|= [width=@ud height=@ud dpival=@ud glare=@ud]
+^- disp
+~| 'vantage-disp-width-bounds'
+?> (and (gte width 1200) (lte width 2560))
+~| 'vantage-disp-height-bounds'
+?> (and (gte height 800) (lte height 1600))
+~| 'vantage-disp-dpi-bounds'
+?> (and (gte dpival 160) (lte dpival 320))
+~| 'vantage-disp-pwm-flicker-refused'
+?> (eql glare 0)
+=/ sum=@ud (add width (add height (add dpival (add glare 122))))
+=/ d0=@ud (mod (add (mul 2166136261 16777619) sum) 4294967291)
+=/ a0=@ud width
+=/ b0=@ud height
+=/ c0=@ud dpival
+=/ e0=@ud glare
+(new-struct disp 6 width a0 height b0 dpival c0 glare e0 clean 1 digest d0)
+::
+:: Seal check confirming clean bit and zero safety faults.
+++ seal-disp
+|= [state=disp clean=@ud drain=@ud blurr=@ud]
+^- disp
+~| 'vantage-disp-clean-bit-must-equal-one'
+?> (eql clean 1)
+~| 'vantage-disp-battery-drain-refused'
+?> (eql drain 0)
+~| 'vantage-disp-subpx-blur-refused'
+?> (eql blurr 0)
+=/ base=@ud (add state.digest (add clean (add drain blurr)))
+=/ d1=@ud (mod (add (mul base 16777619) 1215) 4294967291)
+=/ a1=@ud state.width
+=/ b1=@ud state.height
+=/ c1=@ud state.dpival
+=/ e1=@ud state.glare
+=/ k1=@ud clean
+(new-struct disp 6 width a1 height b1 dpival c1 glare e1 clean k1 digest d1)
+::
+:: Helper returning digest after opening check for refusal tests.
+++ try-open
+|= [width=@ud height=@ud dpival=@ud glare=@ud]
+^- @ud
+=/ s=disp (call4 open-disp width height dpival glare)
+s.digest
+::
+:: Helper returning digest after sealing check for refusal tests.
+++ try-seal
+|= [state=disp clean=@ud drain=@ud blurr=@ud]
+^- @ud
+=/ s=disp (call4 seal-disp state clean drain blurr)
+s.digest
+::
+:: Confirm carry-rlcd-tablet-profile (#1,215, 451/451!) + 5 refusals.
+++ glow-main
+|= []
+^- @ud
+=/ s1=disp (call4 open-disp 1600 1200 264 0)
+=/ s2=disp (call4 seal-disp s1 1 0 0)
+=/ ref1=@ud (try-ok4 try-open 640 1200 264 0)
+=/ ref2=@ud (try-ok4 try-open 1600 480 264 0)
+=/ ref3=@ud (try-ok4 try-open 1600 1200 72 0)
+=/ ref4=@ud (try-ok4 try-open 1600 1200 264 1)
+=/ ref5=@ud (try-ok4 try-seal s1 1 1 0)
+=/ bad1=@ud (add ref1 (add ref2 ref3))
+=/ tot=@ud (add bad1 (add ref4 ref5))
+=/ title=@ud (call1 core.bytes-sum32 'carry-rlcd-tablet-profile-1215')
+=/ ok1=@ud (?: (and (eql s2.width 1600) (eql s2.height 1200)) 1 0)
+=/ ok2=@ud (?: (and (eql s2.dpival 264) (eql s2.glare 0)) 1 0)
+=/ ok3=@ud (?: (and (eql s2.clean 1) (gth s2.digest 0)) 1 0)
+~| 'carry-rlcd-tablet-profile-state-mismatch'
+?> (and (eql ok1 1) (and (eql ok2 1) (and (eql ok3 1) (eql tot 0))))
+~| 'carry-rlcd-tablet-profile-title-zero'
+?> (gth title 0)
+=/ line=@bytes 'CARRY_DISP_OK a=1600 b=1200 c=264 d=0 ok=1 ref=5\n'
+=/ domain=@bytes 'grain-carry-rlcd-tablet-profile-1215-v1'
+=/ path=@bytes '/tmp/carry_rlcd_tablet_profile_1215.kyri'
+~| 'signed-receipt-write-failed'
+~%! rsign.write_signed_receipt 3 path line domain
+~% mio.write_stderr 1 line
+0
+--

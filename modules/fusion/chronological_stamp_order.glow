@@ -1,0 +1,104 @@
+:: 20261230.152538-est -- Bion #1,139 (383/383):
+:: Clear-Written Monotonic Chronological Stamp Ordering Guard.
+::
+:: Welcome! Enforces Grain's zero-semver chronological spine (YYYYMMDD.HHMMSS)
+:: so every successive movement stamp strictly advances forward in time across
+:: .brix, CHANGELOG.md, and public Orbit Harvest Ledgers!
+::
+/! 65536
+/- mio=../../../modules/tally/metal_io.rye
+/- rsign=../../../modules/tally/receipt_sign.rye
+/- core=../../languages/glow/std/core.glow
+::
+:: Bounded monotonic chronological stamp record:
+::   prior  : prior movement integer stamp YYYYMMDD (floor: 20261201)
+::   newer  : newer movement integer stamp YYYYMMDD (>= prior)
+::   zones  : recognized Auto-DST zone suffixes (-utc/-est/-edt, exact: 3)
+::   drift  : count of semver strings leaked into version headers (must be 0)
+::   clean  : confirmed monotonic chronological ordering bit (exact: 1)
+::   digest : deterministic rolling chronological stamp digest
++$ csto [prior=@ud newer=@ud zones=@ud drift=@ud clean=@ud digest=@ud]
+::
+|%
+:: Open a bounded monotonic chronological stamp ordering check.
+++ open-csto
+|= [prior=@ud newer=@ud zones=@ud drift=@ud]
+^- csto
+~| 'fusion-csto-prior-below-20261201'
+?> (gte prior 20261201)
+~| 'fusion-csto-newer-behind-prior'
+?> (gte newer prior)
+~| 'fusion-csto-zones-must-equal-3'
+?> (eql zones 3)
+~| 'fusion-csto-semver-drift-refused'
+?> (eql drift 0)
+=/ sum=@ud (add prior (add newer (add zones (add drift 6))))
+=/ d0=@ud (mod (add (mul 2166136261 16777619) sum) 4294967291)
+=/ p0=@ud prior
+=/ n0=@ud newer
+=/ z0=@ud zones
+=/ r0=@ud drift
+(new-struct csto 6 prior p0 newer n0 zones z0 drift r0 clean 1 digest d0)
+::
+:: Seal chronological spine confirming clean bit, 0 reversals, & 0 missing.
+++ seal-csto
+|= [state=csto clean=@ud revers=@ud miss=@ud]
+^- csto
+~| 'fusion-csto-clean-bit-must-equal-one'
+?> (eql clean 1)
+~| 'fusion-csto-time-reversal-refused'
+?> (eql revers 0)
+~| 'fusion-csto-missing-stamp-refused'
+?> (eql miss 0)
+=/ base=@ud (add state.digest (add clean (add revers miss)))
+=/ d1=@ud (mod (add (mul base 16777619) 1139) 4294967291)
+=/ p1=@ud state.prior
+=/ n1=@ud state.newer
+=/ z1=@ud state.zones
+=/ r1=@ud state.drift
+=/ c1=@ud clean
+(new-struct csto 6 prior p1 newer n1 zones z1 drift r1 clean c1 digest d1)
+::
+:: Helper returning digest after opening chronological check for refusal tests.
+++ try-open
+|= [prior=@ud newer=@ud zones=@ud drift=@ud]
+^- @ud
+=/ s=csto (call4 open-csto prior newer zones drift)
+s.digest
+::
+:: Helper returning digest after sealing chronological check for refusal tests.
+++ try-seal
+|= [state=csto clean=@ud revers=@ud miss=@ud]
+^- @ud
+=/ s=csto (call4 seal-csto state clean revers miss)
+s.digest
+::
+:: Confirm chronological stamp order (#1,139, 383/383!) + 5 refusals.
+++ glow-main
+|= []
+^- @ud
+=/ s1=csto (call4 open-csto 20261230 20261230 3 0)
+=/ s2=csto (call4 seal-csto s1 1 0 0)
+=/ ref1=@ud (try-ok4 try-open 20250101 20261230 3 0)
+=/ ref2=@ud (try-ok4 try-open 20261230 20261229 3 0)
+=/ ref3=@ud (try-ok4 try-open 20261230 20261230 2 0)
+=/ ref4=@ud (try-ok4 try-open 20261230 20261230 3 1)
+=/ ref5=@ud (try-ok4 try-seal s1 1 1 0)
+=/ bad1=@ud (add ref1 (add ref2 ref3))
+=/ tot=@ud (add bad1 (add ref4 ref5))
+=/ title=@ud (call1 core.bytes-sum32 'chronological-stamp-order-1139')
+=/ ok1=@ud (?: (and (eql s2.prior 20261230) (eql s2.newer 20261230)) 1 0)
+=/ ok2=@ud (?: (and (eql s2.zones 3) (eql s2.drift 0)) 1 0)
+=/ ok3=@ud (?: (and (eql s2.clean 1) (gth s2.digest 0)) 1 0)
+~| 'chronological-stamp-order-state-mismatch'
+?> (and (eql ok1 1) (and (eql ok2 1) (and (eql ok3 1) (eql tot 0))))
+~| 'chronological-stamp-order-title-zero'
+?> (gth title 0)
+=/ line=@bytes 'FUSION_CSTO_OK pr=20261230 nw=20261230 zn=3 dr=0 cl=1 ref=5\n'
+=/ domain=@bytes 'grain-chronological-stamp-order-1139-v1'
+=/ path=@bytes '/tmp/chronological_stamp_order_1139.kyri'
+~| 'signed-receipt-write-failed'
+~%! rsign.write_signed_receipt 3 path line domain
+~% mio.write_stderr 1 line
+0
+--

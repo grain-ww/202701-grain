@@ -1,0 +1,27 @@
+# 20261230.195625-est -- Witness for Bion #1,298 (526/526):
+# Clear-Written Atomic .brix tree_sprig Bump & Whole-Tree Husk Relower.
+
+let cli = "./tools/.build/grain-ww"
+let rye = "./languages/rye/bin/rye"
+let src = "modules/schedulejob/rollover_sprig_husk_relower.glow"
+let mir = "modules/schedulejob/rye/rollover_sprig_husk_relower.rye"
+let pen = "tools/.build/rollover_sprig_husk_relower_1298_pen"
+let bin = pen + "/rollover_sprig_husk_relower"
+let rcp = "/tmp/rollover_sprig_husk_relower_1298.kyri"
+
+assert (run [cli "tidyup" "check" src]).ok else "tidyup failed"
+assert (run [cli "glow" "lower" src "--check"]).ok else "mirror parity failed"
+let mk = "rm -rf " + pen + " " + rcp + " && mkdir -p " + pen
+assert (run ["sh" "-c" mk]).ok else "mk"
+let b = run [rye "build" mir ("-femit-bin=" + bin)]
+assert b.ok else ("build failed: " + b.err + b.out)
+let r = run [bin]
+assert r.ok else ("run failed: " + r.err + r.out)
+let out = r.out + r.err
+let want = "ROLL_SPRG_OK a=1 b=5 c=0 d=1 ok=1 ref=5"
+assert (out contains want) else ("bad out: " + out)
+let chk = "test -s " + rcp + " && grep -q 'sig ' " + rcp
+assert (run ["sh" "-c" chk]).ok else "missing signed receipt"
+assert (run ["rm" "-f" rcp]).ok else "rm receipt"
+let msg = "GREEN: rollover_sprig_husk_relower -- #1,298 (526/526!) OK!"
+say msg

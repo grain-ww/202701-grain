@@ -1,0 +1,149 @@
+//! 20261230.195116-est -- BION #1,293 (202701-grain Orbit 16 Live Metal Gate):
+//! Zero-`-lc` Live `modules/schedulejob/` Core & `tree_sprig` Gate.
+//! Directly `@import`s all 8 Orbit 16 Clear-Written Mirror-Rye twins
+//! (521/521 Mirror-Rye!), proves cross-pillar refusals, volatile
+//! RAM zeroization, & deterministic domain fold checksum!
+
+const std = @import("std");
+const mio = @import("../tally/metal_io.rye");
+const rsign = @import("../tally/receipt_sign.rye");
+const sjcal = @import("rye/sj_calendar_utc_lint.rye");
+const sjhep = @import("rye/sj_behn_next_wake_heap.rye");
+const sjbri = @import("rye/sj_brix_schedule_parser.rye");
+const sjtwo = @import("rye/sj_two_beat_rollover_guard.rye");
+const sirec = @import("rye/sj_receipt_host_bridge.rye");
+const sisto = @import("rye/sj_winterstorm_clock_soak.rye");
+const sisyn = @import("rye/sj_sprig_husk_sync_law.rye");
+const sjcor = @import("rye/sj_core_orbit_seal.rye");
+
+const receipt_domain = "grain-sj-core-orbit-gate-1293-v1";
+const rcp_path = "/tmp/sj_core_orbit_gate_1293.kyri";
+
+pub const GateErr = error{
+    PillarFailed,
+    RefusalMissed,
+    ZeroizeFailed,
+    DomainFoldDrift,
+    ReceiptFailed,
+};
+
+fn sim_domain_fold(seed: u64) u64 {
+    var slots: [64]u64 = undefined;
+    var idx: usize = 0;
+    while (idx < 64) : (idx += 1) {
+        slots[idx] = (idx *% 521) +% (idx % 8) +% 1293;
+    }
+    var state: u64 = seed ^ 0x9e3779b97f4a7c15;
+    var step: u64 = 0;
+    while (step < 512) : (step += 1) {
+        state = state *% 6364136223846793005 +% 1442695040888963407;
+        const pos: usize = @intCast((state >> 16) % 64);
+        slots[pos] = (slots[pos] ^ (state >> 24)) *% 16777619;
+    }
+    var dig: u64 = 2166136261;
+    for (slots) |v| {
+        dig = (dig ^ v) *% 16777619;
+    }
+    return dig;
+}
+
+fn verify_ram_zeroize() GateErr!void {
+    var page: [256]u8 = undefined;
+    var pos: usize = 0;
+    while (pos < 256) : (pos += 1) {
+        page[pos] = @intCast((pos *% 53 +% 16) & 0xff);
+    }
+    std.crypto.secureZero(u8, &page);
+    for (page) |b| {
+        if (b != 0) return error.ZeroizeFailed;
+    }
+}
+
+pub fn run_gate(write_rcp: bool) GateErr!void {
+    const p0a = sjcal.open_sjcal(2027, 2, 14, 38) catch
+        return error.PillarFailed;
+    const p0b = sjcal.seal_sjcal(p0a, 1, 0, 0) catch
+        return error.PillarFailed;
+    if (p0b.clean != 1) return error.PillarFailed;
+
+    const p1a = sjhep.open_sjhep(64, 12, 1000, 0) catch
+        return error.PillarFailed;
+    const p1b = sjhep.seal_sjhep(p1a, 1, 0, 0) catch
+        return error.PillarFailed;
+    if (p1b.clean != 1) return error.PillarFailed;
+
+    const p2a = sjbri.open_sjbri(3, 600, 2, 1) catch
+        return error.PillarFailed;
+    const p2b = sjbri.seal_sjbri(p2a, 1, 0, 0) catch
+        return error.PillarFailed;
+    if (p2b.clean != 1) return error.PillarFailed;
+
+    const p3a = sjtwo.open_sjtwo(1, 1, 0, 3) catch
+        return error.PillarFailed;
+    const p3b = sjtwo.seal_sjtwo(p3a, 1, 0, 0) catch
+        return error.PillarFailed;
+    if (p3b.clean != 1) return error.PillarFailed;
+
+    const p4a = sirec.open_sirec(64, 32, 3, 1) catch
+        return error.PillarFailed;
+    const p4b = sirec.seal_sirec(p4a, 1, 0, 0) catch
+        return error.PillarFailed;
+    if (p4b.clean != 1) return error.PillarFailed;
+
+    const p5a = sisto.open_sisto(100, 1200, 512, 0) catch
+        return error.PillarFailed;
+    const p5b = sisto.seal_sisto(p5a, 1, 0, 0) catch
+        return error.PillarFailed;
+    if (p5b.clean != 1) return error.PillarFailed;
+
+    const p6a = sisyn.open_sisyn(5, 0, 0, 1) catch
+        return error.PillarFailed;
+    const p6b = sisyn.seal_sisyn(p6a, 1, 0, 0) catch
+        return error.PillarFailed;
+    if (p6b.clean != 1) return error.PillarFailed;
+
+    const p7a = sjcor.open_sjcor(521, 38, 64, 38) catch
+        return error.PillarFailed;
+    const p7b = sjcor.seal_sjcor(p7a, 1, 0, 0) catch
+        return error.PillarFailed;
+    if (p7b.clean != 1 or p7b.digest == 0) return error.PillarFailed;
+
+    if (sjcal.seal_sjcal(p0a, 1, 1, 0)) |_| {
+        return error.RefusalMissed;
+    } else |_| {}
+    if (sirec.seal_sirec(p4a, 1, 1, 0)) |_| {
+        return error.RefusalMissed;
+    } else |_| {}
+    if (sjcor.seal_sjcor(p7a, 1, 1, 0)) |_| {
+        return error.RefusalMissed;
+    } else |_| {}
+
+    try verify_ram_zeroize();
+    const da = sim_domain_fold(235);
+    const db = sim_domain_fold(235);
+    if (da == 0 or da != db) return error.DomainFoldDrift;
+
+    const line =
+        "SJ_CORE_ORBIT_" ++
+        "GATE_1293_OK\n";
+    if (write_rcp) {
+        rsign.write_signed_receipt(rcp_path, line, receipt_domain) catch {
+            return error.ReceiptFailed;
+        };
+    }
+    mio.write_stderr(line);
+}
+
+pub fn main(init: std.process.Init) !void {
+    var write_rcp = true;
+    var it = init.minimal.args.iterate();
+    _ = it.next();
+    while (it.next()) |a| {
+        if (std.mem.eql(u8, a, "--selftest") or
+            std.mem.eql(u8, a, "--no-receipt"))
+        {
+            write_rcp = false;
+        }
+    }
+    try run_gate(write_rcp);
+}

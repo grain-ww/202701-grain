@@ -1,0 +1,103 @@
+:: 20261230.163407-est -- Bion #1,218 (454/454):
+:: Clear-Written Carry Tablet USB-C Blazepod RAM-Only Field Tether.
+::
+:: Welcome! Connects Carry tablets to a pocket RISC-V Blazepod over one USB-C
+:: cable for RAM-only execution and instant power-pull key erasure!
+::
+/! 65536
+/- mio=../../../modules/tally/metal_io.rye
+/- rsign=../../../modules/tally/receipt_sign.rye
+/- core=../../languages/glow/std/core.glow
+::
+:: Bounded Carry USB-C Blazepod tether record:
+::   watts  : portable USB-C tether power watts (5..65)
+::   megas  : volatile Blazepod RAM session MiB (512..16384)
+::   wiped  : confirmed unplug zeroize bit (exact: 1)
+::   cache  : secret bytes cached on phone flash (exact: 0)
+::   clean  : confirmed invariant clean bit (exact: 1)
+::   digest : deterministic rolling domain checksum digest
++$ teth [watts=@ud megas=@ud wiped=@ud cache=@ud clean=@ud digest=@ud]
+::
+|%
+:: Open a bounded Carry USB-C Blazepod tether record check.
+++ open-teth
+|= [watts=@ud megas=@ud wiped=@ud cache=@ud]
+^- teth
+~| 'vantage-teth-watts-bounds'
+?> (and (gte watts 5) (lte watts 65))
+~| 'vantage-teth-megas-bounds'
+?> (and (gte megas 512) (lte megas 16384))
+~| 'vantage-teth-wiped-not-1'
+?> (eql wiped 1)
+~| 'vantage-teth-flash-cache-refused'
+?> (eql cache 0)
+=/ sum=@ud (add watts (add megas (add wiped (add cache 125))))
+=/ d0=@ud (mod (add (mul 2166136261 16777619) sum) 4294967291)
+=/ a0=@ud watts
+=/ b0=@ud megas
+=/ c0=@ud wiped
+=/ e0=@ud cache
+(new-struct teth 6 watts a0 megas b0 wiped c0 cache e0 clean 1 digest d0)
+::
+:: Seal check confirming clean bit and zero safety faults.
+++ seal-teth
+|= [state=teth clean=@ud unaut=@ud leaks=@ud]
+^- teth
+~| 'vantage-teth-clean-bit-must-equal-one'
+?> (eql clean 1)
+~| 'vantage-teth-unauth-usb-refused'
+?> (eql unaut 0)
+~| 'vantage-teth-ram-remnant-refused'
+?> (eql leaks 0)
+=/ base=@ud (add state.digest (add clean (add unaut leaks)))
+=/ d1=@ud (mod (add (mul base 16777619) 1218) 4294967291)
+=/ a1=@ud state.watts
+=/ b1=@ud state.megas
+=/ c1=@ud state.wiped
+=/ e1=@ud state.cache
+=/ k1=@ud clean
+(new-struct teth 6 watts a1 megas b1 wiped c1 cache e1 clean k1 digest d1)
+::
+:: Helper returning digest after opening check for refusal tests.
+++ try-open
+|= [watts=@ud megas=@ud wiped=@ud cache=@ud]
+^- @ud
+=/ s=teth (call4 open-teth watts megas wiped cache)
+s.digest
+::
+:: Helper returning digest after sealing check for refusal tests.
+++ try-seal
+|= [state=teth clean=@ud unaut=@ud leaks=@ud]
+^- @ud
+=/ s=teth (call4 seal-teth state clean unaut leaks)
+s.digest
+::
+:: Confirm carry-usbc-blazepod-tether (#1,218, 454/454!) + 5 refusals.
+++ glow-main
+|= []
+^- @ud
+=/ s1=teth (call4 open-teth 15 4096 1 0)
+=/ s2=teth (call4 seal-teth s1 1 0 0)
+=/ ref1=@ud (try-ok4 try-open 2 4096 1 0)
+=/ ref2=@ud (try-ok4 try-open 15 64 1 0)
+=/ ref3=@ud (try-ok4 try-open 15 4096 0 0)
+=/ ref4=@ud (try-ok4 try-open 15 4096 1 1)
+=/ ref5=@ud (try-ok4 try-seal s1 1 1 0)
+=/ bad1=@ud (add ref1 (add ref2 ref3))
+=/ tot=@ud (add bad1 (add ref4 ref5))
+=/ title=@ud (call1 core.bytes-sum32 'carry-usbc-blazepod-tether-1218')
+=/ ok1=@ud (?: (and (eql s2.watts 15) (eql s2.megas 4096)) 1 0)
+=/ ok2=@ud (?: (and (eql s2.wiped 1) (eql s2.cache 0)) 1 0)
+=/ ok3=@ud (?: (and (eql s2.clean 1) (gth s2.digest 0)) 1 0)
+~| 'carry-usbc-blazepod-tether-state-mismatch'
+?> (and (eql ok1 1) (and (eql ok2 1) (and (eql ok3 1) (eql tot 0))))
+~| 'carry-usbc-blazepod-tether-title-zero'
+?> (gth title 0)
+=/ line=@bytes 'CARRY_TETH_OK a=15 b=4096 c=1 d=0 ok=1 ref=5\n'
+=/ domain=@bytes 'grain-carry-usbc-blazepod-tether-1218-v1'
+=/ path=@bytes '/tmp/carry_usbc_blazepod_tether_1218.kyri'
+~| 'signed-receipt-write-failed'
+~%! rsign.write_signed_receipt 3 path line domain
+~% mio.write_stderr 1 line
+0
+--

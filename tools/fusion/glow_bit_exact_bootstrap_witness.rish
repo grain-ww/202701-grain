@@ -1,0 +1,27 @@
+# 20261230.154620-est -- Witness for Bion #1,157 (399/399):
+# Clear-Written Glow Bit-Identical Stage-1 == Stage-2 == Stage-3 Bootstrap.
+
+let cli = "./tools/.build/grain-ww"
+let rye = "./languages/rye/bin/rye"
+let src = "modules/fusion/glow_bit_exact_bootstrap.glow"
+let mir = "modules/fusion/rye/glow_bit_exact_bootstrap.rye"
+let pen = "tools/.build/glow_bit_exact_bootstrap_1157_pen"
+let bin = pen + "/glow_bit_exact_bootstrap"
+let rcp = "/tmp/glow_bit_exact_bootstrap_1157.kyri"
+
+assert (run [cli "tidyup" "check" src]).ok else "tidyup failed"
+assert (run [cli "glow" "lower" src "--check"]).ok else "mirror parity failed"
+let mk = "rm -rf " + pen + " " + rcp + " && mkdir -p " + pen
+assert (run ["sh" "-c" mk]).ok else "mk"
+let b = run [rye "build" mir ("-femit-bin=" + bin)]
+assert b.ok else ("build failed: " + b.err + b.out)
+let r = run [bin]
+assert r.ok else ("run failed: " + r.err + r.out)
+let out = r.out + r.err
+let want = "GLOW_BOOT_OK a=40961 b=40961 c=40961 d=0 ok=1 ref=5"
+assert (out contains want) else ("bad out: " + out)
+let chk = "test -s " + rcp + " && grep -q 'sig ' " + rcp
+assert (run ["sh" "-c" chk]).ok else "missing signed receipt"
+assert (run ["rm" "-f" rcp]).ok else "rm receipt"
+let msg = "GREEN: glow_bit_exact_bootstrap -- #1,157 (399/399!) OK!"
+say msg

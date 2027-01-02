@@ -1,0 +1,27 @@
+# 20261230.154042-est -- Witness for Bion #1,150 (393/393):
+# Clear-Written Blazepod tally-vn SHA3-256 WAL & A/B Superblock Guard.
+
+let cli = "./tools/.build/grain-ww"
+let rye = "./languages/rye/bin/rye"
+let src = "modules/aurora/aurora_tally_vn_superblock.glow"
+let mir = "modules/aurora/rye/aurora_tally_vn_superblock.rye"
+let pen = "tools/.build/aurora_tally_vn_superblock_1150_pen"
+let bin = pen + "/aurora_tally_vn_superblock"
+let rcp = "/tmp/aurora_tally_vn_superblock_1150.kyri"
+
+assert (run [cli "tidyup" "check" src]).ok else "tidyup failed"
+assert (run [cli "glow" "lower" src "--check"]).ok else "mirror parity failed"
+let mk = "rm -rf " + pen + " " + rcp + " && mkdir -p " + pen
+assert (run ["sh" "-c" mk]).ok else "mk"
+let b = run [rye "build" mir ("-femit-bin=" + bin)]
+assert b.ok else ("build failed: " + b.err + b.out)
+let r = run [bin]
+assert r.ok else ("run failed: " + r.err + r.out)
+let out = r.out + r.err
+let want = "AURORA_TVNS_OK sl=4096 wl=12 pr=2 cr=1 cl=1 ref=5"
+assert (out contains want) else ("bad out: " + out)
+let chk = "test -s " + rcp + " && grep -q 'sig ' " + rcp
+assert (run ["sh" "-c" chk]).ok else "missing signed receipt"
+assert (run ["rm" "-f" rcp]).ok else "rm receipt"
+let msg = "GREEN: aurora_tally_vn_superblock -- #1,150 (393/393!) OK!"
+say msg

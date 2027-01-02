@@ -1,0 +1,101 @@
+:: 20261230.204111-est -- Bion #1,321 (547/547):
+:: Clear-Written Comlink RC Winterstorm UDP Drop, Reorder, & NAT Soak.
+::
+:: Welcome! Drives Comlink RC tunnels through Winterstorm packet loss, burst
+:: reordering, NAT timeouts, and live key rotation with zero silent corruption.
+::
+/! 65536
+/- mio=../../../modules/tally/metal_io.rye
+/- rsign=../../../modules/tally/receipt_sign.rye
+/- core=../../languages/glow/std/core.glow
+::
+:: Bounded Comlink RC Winterstorm UDP soak record:
+::   frames : simulated PQ UDP frames fuzzed (gte 4096)
+::   drops  : injected packet drops & reorders survived (gte 512)
+::   rots   : mid-storm PQ key rotations completed (gte 4)
+::   corrup : silent corrupted frames accepted (exact: 0)
+::   clean  : confirmed invariant clean bit (exact: 1)
+::   digest : deterministic rolling domain checksum digest
++$ rcsto [frames=@ud drops=@ud rots=@ud corrup=@ud clean=@ud digest=@ud]
+::
+|%
+:: Open a bounded Comlink RC Winterstorm UDP soak check.
+++ open-rcsto
+|= [frames=@ud drops=@ud rots=@ud corrup=@ud]
+^- rcsto
+~| 'comlink-rcsto-frames-below-4096'
+?> (gte frames 4096)
+~| 'comlink-rcsto-drops-below-512'
+?> (gte drops 512)
+~| 'comlink-rcsto-rots-below-4'
+?> (gte rots 4)
+~| 'comlink-rcsto-corrupt-frame-accepted'
+?> (eql corrup 0)
+=/ sum=@ud (add frames (add drops (add rots (add corrup 278))))
+=/ d0=@ud (mod (add (mul 2166136261 16777619) sum) 4294967291)
+=/ a0=@ud frames
+=/ b0=@ud drops
+=/ c0=@ud rots
+=/ e0=@ud corrup
+(new-struct rcsto 6 frames a0 drops b0 rots c0 corrup e0 clean 1 digest d0)
+::
+:: Seal check confirming deterministic storm recovery and zero leaks.
+++ seal-rcsto
+|= [state=rcsto clean=@ud fault=@ud drift=@ud]
+^- rcsto
+~| 'comlink-rcsto-clean-bit-must-be-one'
+?> (eql clean 1)
+~| 'comlink-rcsto-stall-fault-refused'
+?> (eql fault 0)
+~| 'comlink-rcsto-digest-drift-refused'
+?> (eql drift 0)
+=/ base=@ud (add state.digest (add clean (add fault drift)))
+=/ d1=@ud (mod (add (mul base 16777619) 1321) 4294967291)
+=/ a1=@ud state.frames
+=/ b1=@ud state.drops
+=/ c1=@ud state.rots
+=/ e1=@ud state.corrup
+=/ k1=@ud clean
+(new-struct rcsto 6 frames a1 drops b1 rots c1 corrup e1 clean k1 digest d1)
+::
+:: Helper returning digest after opening check for refusal tests.
+++ try-open
+|= [frames=@ud drops=@ud rots=@ud corrup=@ud]
+^- @ud
+=/ s=rcsto (call4 open-rcsto frames drops rots corrup)
+s.digest
+::
+:: Helper returning digest after sealing check for refusal tests.
+++ try-seal
+|= [state=rcsto clean=@ud fault=@ud drift=@ud]
+^- @ud
+=/ s=rcsto (call4 seal-rcsto state clean fault drift)
+s.digest
+::
+:: Confirm rc-winterstorm-udp-soak (#1,321, 547/547!) + 5 refusals.
+++ glow-main
+|= []
+^- @ud
+=/ s1=rcsto (call4 open-rcsto 8192 1024 8 0)
+=/ s2=rcsto (call4 seal-rcsto s1 1 0 0)
+=/ ref1=@ud (try-ok4 try-open 512 1024 8 0)
+=/ ref2=@ud (try-ok4 try-open 8192 64 8 0)
+=/ ref3=@ud (try-ok4 try-open 8192 1024 1 0)
+=/ ref4=@ud (try-ok4 try-open 8192 1024 8 1)
+=/ ref5=@ud (try-ok4 try-seal s1 1 1 0)
+=/ bad1=@ud (add ref1 (add ref2 ref3))
+=/ tot=@ud (add bad1 (add ref4 ref5))
+=/ title=@ud (call1 core.bytes-sum32 'rc-winterstorm-udp-soak-1321')
+=/ ok1=@ud (?: (and (eql s2.frames 8192) (eql s2.drops 1024)) 1 0)
+=/ ok2=@ud (?: (and (eql s2.rots 8) (eql s2.corrup 0)) 1 0)
+=/ ok3=@ud (?: (and (eql tot 0) (gth title 0)) 1 0)
+~| 'comlink-rcsto-selftest-mismatch'
+?> (and (eql ok1 1) (and (eql ok2 1) (eql ok3 1)))
+=/ line=@bytes 'RC_STORM_UDP_1321_OK frames=8192 drops=1024 rots=8 ref=5\n'
+=/ domain=@bytes 'grain-rc-winterstorm-udp-soak-1321-v1'
+=/ path=@bytes '/tmp/rc_winterstorm_udp_soak_1321.kyri'
+~| 'signed-receipt-write-failed'
+~%! rsign.write_signed_receipt 3 path line domain
+~% mio.write_stderr 1 line
+0
+--

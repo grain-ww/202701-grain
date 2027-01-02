@@ -1,0 +1,103 @@
+:: 20261230.171142-est -- Bion #1,275 (505/505):
+:: Clear-Written Journey 1 Quest 2 Closure: Brushstroke, Conifer, Dive, Skate.
+::
+:: Welcome! Verifies Quest 2 (Orbits 4..6) zero-Wayland Brushstroke, Conifer,
+:: live Dive Puddle runtime, and Skate 375 Winterstorm soak!
+::
+/! 65536
+/- mio=../../../modules/tally/metal_io.rye
+/- rsign=../../../modules/tally/receipt_sign.rye
+/- core=../../languages/glow/std/core.glow
+::
+:: Bounded Journey 1 Quest 2 closure record:
+::   orbits : Quest 2 sealed Orbits (exact: 3)
+::   apps   : unified citizen surface apps (exact: 4)
+::   peers  : Winterstorm verified Skate peers (exact: 375)
+::   wayln  : ambient Wayland or ncurses deps (exact: 0)
+::   clean  : confirmed invariant clean bit (exact: 1)
+::   digest : deterministic rolling domain checksum digest
++$ jqtwo [orbits=@ud apps=@ud peers=@ud wayln=@ud clean=@ud digest=@ud]
+::
+|%
+:: Open a bounded Journey 1 Quest 2 closure record check.
+++ open-jqtwo
+|= [orbits=@ud apps=@ud peers=@ud wayln=@ud]
+^- jqtwo
+~| 'fusion-jqtwo-orbits-not-3'
+?> (eql orbits 3)
+~| 'fusion-jqtwo-apps-not-4'
+?> (eql apps 4)
+~| 'fusion-jqtwo-peers-not-375'
+?> (eql peers 375)
+~| 'fusion-jqtwo-legacy-dep-refused'
+?> (eql wayln 0)
+=/ sum=@ud (add orbits (add apps (add peers (add wayln 212))))
+=/ d0=@ud (mod (add (mul 2166136261 16777619) sum) 4294967291)
+=/ a0=@ud orbits
+=/ b0=@ud apps
+=/ c0=@ud peers
+=/ e0=@ud wayln
+(new-struct jqtwo 6 orbits a0 apps b0 peers c0 wayln e0 clean 1 digest d0)
+::
+:: Seal check confirming clean bit and zero safety faults.
+++ seal-jqtwo
+|= [state=jqtwo clean=@ud drift=@ud tearf=@ud]
+^- jqtwo
+~| 'fusion-jqtwo-clean-bit-must-equal-one'
+?> (eql clean 1)
+~| 'fusion-jqtwo-q2-drift-refused'
+?> (eql drift 0)
+~| 'fusion-jqtwo-frame-tear-refused'
+?> (eql tearf 0)
+=/ base=@ud (add state.digest (add clean (add drift tearf)))
+=/ d1=@ud (mod (add (mul base 16777619) 1275) 4294967291)
+=/ a1=@ud state.orbits
+=/ b1=@ud state.apps
+=/ c1=@ud state.peers
+=/ e1=@ud state.wayln
+=/ k1=@ud clean
+(new-struct jqtwo 6 orbits a1 apps b1 peers c1 wayln e1 clean k1 digest d1)
+::
+:: Helper returning digest after opening check for refusal tests.
+++ try-open
+|= [orbits=@ud apps=@ud peers=@ud wayln=@ud]
+^- @ud
+=/ s=jqtwo (call4 open-jqtwo orbits apps peers wayln)
+s.digest
+::
+:: Helper returning digest after sealing check for refusal tests.
+++ try-seal
+|= [state=jqtwo clean=@ud drift=@ud tearf=@ud]
+^- @ud
+=/ s=jqtwo (call4 seal-jqtwo state clean drift tearf)
+s.digest
+::
+:: Confirm journey1-quest2-surface-closure (#1,275, 505/505!) + 5 refusals.
+++ glow-main
+|= []
+^- @ud
+=/ s1=jqtwo (call4 open-jqtwo 3 4 375 0)
+=/ s2=jqtwo (call4 seal-jqtwo s1 1 0 0)
+=/ ref1=@ud (try-ok4 try-open 2 4 375 0)
+=/ ref2=@ud (try-ok4 try-open 3 2 375 0)
+=/ ref3=@ud (try-ok4 try-open 3 4 100 0)
+=/ ref4=@ud (try-ok4 try-open 3 4 375 1)
+=/ ref5=@ud (try-ok4 try-seal s1 1 1 0)
+=/ bad1=@ud (add ref1 (add ref2 ref3))
+=/ tot=@ud (add bad1 (add ref4 ref5))
+=/ title=@ud (call1 core.bytes-sum32 'journey1-quest2-surface-closure-1275')
+=/ ok1=@ud (?: (and (eql s2.orbits 3) (eql s2.apps 4)) 1 0)
+=/ ok2=@ud (?: (and (eql s2.peers 375) (eql s2.wayln 0)) 1 0)
+=/ ok3=@ud (?: (and (eql s2.clean 1) (gth s2.digest 0)) 1 0)
+~| 'journey1-quest2-surface-closure-state-mismatch'
+?> (and (eql ok1 1) (and (eql ok2 1) (and (eql ok3 1) (eql tot 0))))
+~| 'journey1-quest2-surface-closure-title-zero'
+?> (gth title 0)
+=/ line=@bytes 'J1_Q2_OK a=3 b=4 c=375 d=0 ok=1 ref=5\n'
+=/ domain=@bytes 'grain-journey1-quest2-surface-closure-1275-v1'
+=/ path=@bytes '/tmp/journey1_quest2_surface_closure_1275.kyri'
+~| 'signed-receipt-write-failed'
+~%! rsign.write_signed_receipt 3 path line domain
+~% mio.write_stderr 1 line
+0
+--

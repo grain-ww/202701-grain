@@ -1,0 +1,27 @@
+# 20261230.204100-est -- Witness for Bion #1,319 (545/545):
+# Native Zero-Python verification of modules/comlink/rc_carry_emulator_bridge.glow.
+
+let cli = "./tools/.build/grain-ww"
+let rye = "./languages/rye/bin/rye"
+let src = "modules/comlink/rc_carry_emulator_bridge.glow"
+let mir = "modules/comlink/rye/rc_carry_emulator_bridge.rye"
+let pen = "tools/.build/rc_carry_emulator_bridge_1319_pen"
+let bin = pen + "/rc_carry_emulator_bridge"
+let rcp = "/tmp/rc_carry_emulator_bridge_1319.kyri"
+
+assert (run [cli "tidyup" "check" src]).ok else "tidyup failed"
+assert (run [cli "glow" "lower" src "--check"]).ok else "mirror parity failed"
+let mk = "rm -rf " + pen + " " + rcp + " && mkdir -p " + pen
+assert (run ["sh" "-c" mk]).ok else "mk"
+let b = run [rye "build" mir ("-femit-bin=" + bin)]
+assert b.ok else ("build failed: " + b.err + b.out)
+let r = run [bin]
+assert r.ok else ("run failed: " + r.err + r.out)
+let out = r.out + r.err
+let want = "RC_CARRY_EMU_1319_OK"
+assert (out contains want) else ("bad out: " + out)
+let chk = "test -s " + rcp + " && grep -q 'sig ' " + rcp
+assert (run ["sh" "-c" chk]).ok else "missing signed receipt"
+assert (run ["rm" "-f" rcp]).ok else "rm receipt"
+let msg = "GREEN: rc_carry_emulator_bridge -- #1,319 (545/545!) OK!"
+say msg

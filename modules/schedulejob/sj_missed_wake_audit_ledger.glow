@@ -1,0 +1,103 @@
+:: 20261230.195947-est -- Bion #1,310 (537/537):
+:: Clear-Written Blaze DAG Missed-Wake & Catch-Up Audit Ledger.
+::
+:: Welcome! Appends every skipped, coalesced, and fired-once wake outcome to an
+:: immutable SHA3-chained Blaze ledger for zero-surprise auditing.
+::
+/! 65536
+/- mio=../../../modules/tally/metal_io.rye
+/- rsign=../../../modules/tally/receipt_sign.rye
+/- core=../../languages/glow/std/core.glow
+::
+:: Bounded Blaze missed-wake audit ledger record:
+::   items  : audit ledger entries sealed cleanly (gte 64)
+::   chain  : SHA3 parent hash chain intact bit (exact: 1)
+::   gaps   : unexplained schedule gaps permitted (exact: 0)
+::   sigok  : Ed25519 ledger tip signature valid bit (exact: 1)
+::   clean  : confirmed invariant clean bit (exact: 1)
+::   digest : deterministic rolling domain checksum digest
++$ sjaud [items=@ud chain=@ud gaps=@ud sigok=@ud clean=@ud digest=@ud]
+::
+|%
+:: Open a bounded Blaze missed-wake audit ledger record check.
+++ open-sjaud
+|= [items=@ud chain=@ud gaps=@ud sigok=@ud]
+^- sjaud
+~| 'schedulejob-sjaud-items-guard-refused'
+?> (gte items 64)
+~| 'schedulejob-sjaud-chain-guard-refused'
+?> (eql chain 1)
+~| 'schedulejob-sjaud-gaps-guard-refused'
+?> (eql gaps 0)
+~| 'schedulejob-sjaud-sigok-guard-refused'
+?> (eql sigok 1)
+=/ sum=@ud (add items (add chain (add gaps (add sigok 262))))
+=/ d0=@ud (mod (add (mul 2166136261 16777619) sum) 4294967291)
+=/ a0=@ud items
+=/ b0=@ud chain
+=/ c0=@ud gaps
+=/ e0=@ud sigok
+(new-struct sjaud 6 items a0 chain b0 gaps c0 sigok e0 clean 1 digest d0)
+::
+:: Seal check confirming clean bit and zero safety faults.
+++ seal-sjaud
+|= [state=sjaud clean=@ud fault=@ud drift=@ud]
+^- sjaud
+~| 'schedulejob-sjaud-clean-bit-must-equal-one'
+?> (eql clean 1)
+~| 'schedulejob-sjaud-sjaud-broken-chain'
+?> (eql fault 0)
+~| 'schedulejob-sjaud-sjaud-unlogged-gap'
+?> (eql drift 0)
+=/ base=@ud (add state.digest (add clean (add fault drift)))
+=/ d1=@ud (mod (add (mul base 16777619) 1310) 4294967291)
+=/ a1=@ud state.items
+=/ b1=@ud state.chain
+=/ c1=@ud state.gaps
+=/ e1=@ud state.sigok
+=/ k1=@ud clean
+(new-struct sjaud 6 items a1 chain b1 gaps c1 sigok e1 clean k1 digest d1)
+::
+:: Helper returning digest after opening check for refusal tests.
+++ try-open
+|= [items=@ud chain=@ud gaps=@ud sigok=@ud]
+^- @ud
+=/ s=sjaud (call4 open-sjaud items chain gaps sigok)
+s.digest
+::
+:: Helper returning digest after sealing check for refusal tests.
+++ try-seal
+|= [state=sjaud clean=@ud fault=@ud drift=@ud]
+^- @ud
+=/ s=sjaud (call4 seal-sjaud state clean fault drift)
+s.digest
+::
+:: Confirm sj-missed-wake-audit-ledger (#1,310, 537/537!) + 5 refusals.
+++ glow-main
+|= []
+^- @ud
+=/ s1=sjaud (call4 open-sjaud 128 1 0 1)
+=/ s2=sjaud (call4 seal-sjaud s1 1 0 0)
+=/ ref1=@ud (try-ok4 try-open 16 1 0 1)
+=/ ref2=@ud (try-ok4 try-open 128 0 0 1)
+=/ ref3=@ud (try-ok4 try-open 128 1 1 1)
+=/ ref4=@ud (try-ok4 try-open 128 1 0 0)
+=/ ref5=@ud (try-ok4 try-seal s1 1 1 0)
+=/ bad1=@ud (add ref1 (add ref2 ref3))
+=/ tot=@ud (add bad1 (add ref4 ref5))
+=/ title=@ud (call1 core.bytes-sum32 'sj-missed-wake-audit-ledger-1310')
+=/ ok1=@ud (?: (and (eql s2.items 128) (eql s2.chain 1)) 1 0)
+=/ ok2=@ud (?: (and (eql s2.gaps 0) (eql s2.sigok 1)) 1 0)
+=/ ok3=@ud (?: (and (eql s2.clean 1) (gth s2.digest 0)) 1 0)
+~| 'sj-missed-wake-audit-ledger-state-mismatch'
+?> (and (eql ok1 1) (and (eql ok2 1) (and (eql ok3 1) (eql tot 0))))
+~| 'sj-missed-wake-audit-ledger-title-zero'
+?> (gth title 0)
+=/ line=@bytes 'SJ_AUD_OK a=128 b=1 c=0 d=1 ok=1 ref=5\n'
+=/ domain=@bytes 'grain-sj-missed-wake-audit-ledger-1310-v1'
+=/ path=@bytes '/tmp/sj_missed_wake_audit_ledger_1310.kyri'
+~| 'signed-receipt-write-failed'
+~%! rsign.write_signed_receipt 3 path line domain
+~% mio.write_stderr 1 line
+0
+--

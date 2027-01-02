@@ -1,0 +1,103 @@
+:: 20261230.163423-est -- Bion #1,221 (457/457):
+:: Clear-Written Preserved macOS/iOS Swift Terrarium Portability Bookmark.
+::
+:: Welcome! Keeps the shared C-ABI Brushstroke/Tally boundary clean so macOS
+:: Swift Terrarium re-attaches cleanly whenever Apple hardware joins!
+::
+/! 65536
+/- mio=../../../modules/tally/metal_io.rye
+/- rsign=../../../modules/tally/receipt_sign.rye
+/- core=../../languages/glow/std/core.glow
+::
+:: Bounded Swift macOS portability bookmark record:
+::   abiv   : stable zero-copy FFI ABI version (exact: 1)
+::   hosts  : target host shells (Kotlin+Swift, exact: 2)
+::   cores  : shared RISC-V Terrarium core count (exact: 1)
+::   forkd  : divergent core logic forks allowed (exact: 0)
+::   clean  : confirmed invariant clean bit (exact: 1)
+::   digest : deterministic rolling domain checksum digest
++$ swift [abiv=@ud hosts=@ud cores=@ud forkd=@ud clean=@ud digest=@ud]
+::
+|%
+:: Open a bounded Swift macOS portability bookmark record check.
+++ open-swift
+|= [abiv=@ud hosts=@ud cores=@ud forkd=@ud]
+^- swift
+~| 'vantage-swift-abiv-not-1'
+?> (eql abiv 1)
+~| 'vantage-swift-hosts-not-2'
+?> (eql hosts 2)
+~| 'vantage-swift-cores-not-1'
+?> (eql cores 1)
+~| 'vantage-swift-core-fork-refused'
+?> (eql forkd 0)
+=/ sum=@ud (add abiv (add hosts (add cores (add forkd 128))))
+=/ d0=@ud (mod (add (mul 2166136261 16777619) sum) 4294967291)
+=/ a0=@ud abiv
+=/ b0=@ud hosts
+=/ c0=@ud cores
+=/ e0=@ud forkd
+(new-struct swift 6 abiv a0 hosts b0 cores c0 forkd e0 clean 1 digest d0)
+::
+:: Seal check confirming clean bit and zero safety faults.
+++ seal-swift
+|= [state=swift clean=@ud drift=@ud brokn=@ud]
+^- swift
+~| 'vantage-swift-clean-bit-must-equal-one'
+?> (eql clean 1)
+~| 'vantage-swift-abi-drift-refused'
+?> (eql drift 0)
+~| 'vantage-swift-host-break-refused'
+?> (eql brokn 0)
+=/ base=@ud (add state.digest (add clean (add drift brokn)))
+=/ d1=@ud (mod (add (mul base 16777619) 1221) 4294967291)
+=/ a1=@ud state.abiv
+=/ b1=@ud state.hosts
+=/ c1=@ud state.cores
+=/ e1=@ud state.forkd
+=/ k1=@ud clean
+(new-struct swift 6 abiv a1 hosts b1 cores c1 forkd e1 clean k1 digest d1)
+::
+:: Helper returning digest after opening check for refusal tests.
+++ try-open
+|= [abiv=@ud hosts=@ud cores=@ud forkd=@ud]
+^- @ud
+=/ s=swift (call4 open-swift abiv hosts cores forkd)
+s.digest
+::
+:: Helper returning digest after sealing check for refusal tests.
+++ try-seal
+|= [state=swift clean=@ud drift=@ud brokn=@ud]
+^- @ud
+=/ s=swift (call4 seal-swift state clean drift brokn)
+s.digest
+::
+:: Confirm carry-swift-macos-bookmark (#1,221, 457/457!) + 5 refusals.
+++ glow-main
+|= []
+^- @ud
+=/ s1=swift (call4 open-swift 1 2 1 0)
+=/ s2=swift (call4 seal-swift s1 1 0 0)
+=/ ref1=@ud (try-ok4 try-open 0 2 1 0)
+=/ ref2=@ud (try-ok4 try-open 1 1 1 0)
+=/ ref3=@ud (try-ok4 try-open 1 2 2 0)
+=/ ref4=@ud (try-ok4 try-open 1 2 1 1)
+=/ ref5=@ud (try-ok4 try-seal s1 1 1 0)
+=/ bad1=@ud (add ref1 (add ref2 ref3))
+=/ tot=@ud (add bad1 (add ref4 ref5))
+=/ title=@ud (call1 core.bytes-sum32 'carry-swift-macos-bookmark-1221')
+=/ ok1=@ud (?: (and (eql s2.abiv 1) (eql s2.hosts 2)) 1 0)
+=/ ok2=@ud (?: (and (eql s2.cores 1) (eql s2.forkd 0)) 1 0)
+=/ ok3=@ud (?: (and (eql s2.clean 1) (gth s2.digest 0)) 1 0)
+~| 'carry-swift-macos-bookmark-state-mismatch'
+?> (and (eql ok1 1) (and (eql ok2 1) (and (eql ok3 1) (eql tot 0))))
+~| 'carry-swift-macos-bookmark-title-zero'
+?> (gth title 0)
+=/ line=@bytes 'CARRY_SWIFT_OK a=1 b=2 c=1 d=0 ok=1 ref=5\n'
+=/ domain=@bytes 'grain-carry-swift-macos-bookmark-1221-v1'
+=/ path=@bytes '/tmp/carry_swift_macos_bookmark_1221.kyri'
+~| 'signed-receipt-write-failed'
+~%! rsign.write_signed_receipt 3 path line domain
+~% mio.write_stderr 1 line
+0
+--

@@ -1,0 +1,103 @@
+:: 20261230.164602-est -- Bion #1,234 (468/468):
+:: Clear-Written Mycelium 375 Galaxy -> Star Constellation Routing.
+::
+:: Welcome! Routes sovereign federation traffic across 5 Galaxies and 25 Stars
+:: with bounded hop latency and zero single-operator chokepoints!
+::
+/! 65536
+/- mio=../../../modules/tally/metal_io.rye
+/- rsign=../../../modules/tally/receipt_sign.rye
+/- core=../../languages/glow/std/core.glow
+::
+:: Bounded Mycelium Galaxy->Star routing record:
+::   galax  : sovereign top-level Galaxies (exact: 5)
+::   stars  : federated routing Stars (exact: 25)
+::   peers  : total 5-rank constellation peers (exact: 375)
+::   choke  : single-provider monopoly chokepoints (exact: 0)
+::   clean  : confirmed invariant clean bit (exact: 1)
+::   digest : deterministic rolling domain checksum digest
++$ galx [galax=@ud stars=@ud peers=@ud choke=@ud clean=@ud digest=@ud]
+::
+|%
+:: Open a bounded Mycelium Galaxy->Star routing record check.
+++ open-galx
+|= [galax=@ud stars=@ud peers=@ud choke=@ud]
+^- galx
+~| 'market-galx-galax-not-5'
+?> (eql galax 5)
+~| 'market-galx-stars-not-25'
+?> (eql stars 25)
+~| 'market-galx-peers-not-375'
+?> (eql peers 375)
+~| 'market-galx-chokepoint-refused'
+?> (eql choke 0)
+=/ sum=@ud (add galax (add stars (add peers (add choke 151))))
+=/ d0=@ud (mod (add (mul 2166136261 16777619) sum) 4294967291)
+=/ a0=@ud galax
+=/ b0=@ud stars
+=/ c0=@ud peers
+=/ e0=@ud choke
+(new-struct galx 6 galax a0 stars b0 peers c0 choke e0 clean 1 digest d0)
+::
+:: Seal check confirming clean bit and zero safety faults.
+++ seal-galx
+|= [state=galx clean=@ud loopr=@ud black=@ud]
+^- galx
+~| 'market-galx-clean-bit-must-equal-one'
+?> (eql clean 1)
+~| 'market-galx-route-loop-refused'
+?> (eql loopr 0)
+~| 'market-galx-blackhole-refused'
+?> (eql black 0)
+=/ base=@ud (add state.digest (add clean (add loopr black)))
+=/ d1=@ud (mod (add (mul base 16777619) 1234) 4294967291)
+=/ a1=@ud state.galax
+=/ b1=@ud state.stars
+=/ c1=@ud state.peers
+=/ e1=@ud state.choke
+=/ k1=@ud clean
+(new-struct galx 6 galax a1 stars b1 peers c1 choke e1 clean k1 digest d1)
+::
+:: Helper returning digest after opening check for refusal tests.
+++ try-open
+|= [galax=@ud stars=@ud peers=@ud choke=@ud]
+^- @ud
+=/ s=galx (call4 open-galx galax stars peers choke)
+s.digest
+::
+:: Helper returning digest after sealing check for refusal tests.
+++ try-seal
+|= [state=galx clean=@ud loopr=@ud black=@ud]
+^- @ud
+=/ s=galx (call4 seal-galx state clean loopr black)
+s.digest
+::
+:: Confirm mycelium-galaxy-star-routing (#1,234, 468/468!) + 5 refusals.
+++ glow-main
+|= []
+^- @ud
+=/ s1=galx (call4 open-galx 5 25 375 0)
+=/ s2=galx (call4 seal-galx s1 1 0 0)
+=/ ref1=@ud (try-ok4 try-open 2 25 375 0)
+=/ ref2=@ud (try-ok4 try-open 5 10 375 0)
+=/ ref3=@ud (try-ok4 try-open 5 25 100 0)
+=/ ref4=@ud (try-ok4 try-open 5 25 375 1)
+=/ ref5=@ud (try-ok4 try-seal s1 1 1 0)
+=/ bad1=@ud (add ref1 (add ref2 ref3))
+=/ tot=@ud (add bad1 (add ref4 ref5))
+=/ title=@ud (call1 core.bytes-sum32 'mycelium-galaxy-star-routing-1234')
+=/ ok1=@ud (?: (and (eql s2.galax 5) (eql s2.stars 25)) 1 0)
+=/ ok2=@ud (?: (and (eql s2.peers 375) (eql s2.choke 0)) 1 0)
+=/ ok3=@ud (?: (and (eql s2.clean 1) (gth s2.digest 0)) 1 0)
+~| 'mycelium-galaxy-star-routing-state-mismatch'
+?> (and (eql ok1 1) (and (eql ok2 1) (and (eql ok3 1) (eql tot 0))))
+~| 'mycelium-galaxy-star-routing-title-zero'
+?> (gth title 0)
+=/ line=@bytes 'MYC_GALX_OK a=5 b=25 c=375 d=0 ok=1 ref=5\n'
+=/ domain=@bytes 'grain-mycelium-galaxy-star-routing-1234-v1'
+=/ path=@bytes '/tmp/mycelium_galaxy_star_routing_1234.kyri'
+~| 'signed-receipt-write-failed'
+~%! rsign.write_signed_receipt 3 path line domain
+~% mio.write_stderr 1 line
+0
+--

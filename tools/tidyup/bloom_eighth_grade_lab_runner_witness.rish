@@ -1,0 +1,27 @@
+# 20261230.170828-est -- Witness for Bion #1,264 (495/495):
+# Clear-Written Bloom Eighth-Grader to Veteran Interactive Lab Runner.
+
+let cli = "./tools/.build/grain-ww"
+let rye = "./languages/rye/bin/rye"
+let src = "modules/tidyup/bloom_eighth_grade_lab_runner.glow"
+let mir = "modules/tidyup/rye/bloom_eighth_grade_lab_runner.rye"
+let pen = "tools/.build/bloom_eighth_grade_lab_runner_1264_pen"
+let bin = pen + "/bloom_eighth_grade_lab_runner"
+let rcp = "/tmp/bloom_eighth_grade_lab_runner_1264.kyri"
+
+assert (run [cli "tidyup" "check" src]).ok else "tidyup failed"
+assert (run [cli "glow" "lower" src "--check"]).ok else "mirror parity failed"
+let mk = "rm -rf " + pen + " " + rcp + " && mkdir -p " + pen
+assert (run ["sh" "-c" mk]).ok else "mk"
+let b = run [rye "build" mir ("-femit-bin=" + bin)]
+assert b.ok else ("build failed: " + b.err + b.out)
+let r = run [bin]
+assert r.ok else ("run failed: " + r.err + r.out)
+let out = r.out + r.err
+let want = "BLOOM_BLAB_OK a=14 b=28 c=8 d=0 ok=1 ref=5"
+assert (out contains want) else ("bad out: " + out)
+let chk = "test -s " + rcp + " && grep -q 'sig ' " + rcp
+assert (run ["sh" "-c" chk]).ok else "missing signed receipt"
+assert (run ["rm" "-f" rcp]).ok else "rm receipt"
+let msg = "GREEN: bloom_eighth_grade_lab_runner -- #1,264 (495/495!) OK!"
+say msg

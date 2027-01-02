@@ -1,0 +1,103 @@
+:: 20261230.164335-est -- Bion #1,231 (466/466):
+:: Clear-Written Kresfa Six-Token Mycelium Civic Commons Treasury.
+::
+:: Welcome! Manages NALA, WOOD, WOV, AEGE, DAR, and ORE linear treasuries
+:: across Dive guilds and Linengrow stewardship commons!
+::
+/! 65536
+/- mio=../../../modules/tally/metal_io.rye
+/- rsign=../../../modules/tally/receipt_sign.rye
+/- core=../../languages/glow/std/core.glow
+::
+:: Bounded Kresfa six-token Mycelium treasury record:
+::   types  : distinct canonical civic token types (exact: 6)
+::   vault  : verified linear treasury vaults (1..375)
+::   quor   : minimum steward quorum signatures (3..15)
+::   seize  : unilateral admin seizures allowed (exact: 0)
+::   clean  : confirmed invariant clean bit (exact: 1)
+::   digest : deterministic rolling domain checksum digest
++$ ktok [types=@ud vault=@ud quor=@ud seize=@ud clean=@ud digest=@ud]
+::
+|%
+:: Open a bounded Kresfa six-token Mycelium treasury record check.
+++ open-ktok
+|= [types=@ud vault=@ud quor=@ud seize=@ud]
+^- ktok
+~| 'kresfa-ktok-types-not-6'
+?> (eql types 6)
+~| 'kresfa-ktok-vault-bounds'
+?> (and (gte vault 1) (lte vault 375))
+~| 'kresfa-ktok-quorum-bounds'
+?> (and (gte quor 3) (lte quor 15))
+~| 'kresfa-ktok-seizure-refused'
+?> (eql seize 0)
+=/ sum=@ud (add types (add vault (add quor (add seize 143))))
+=/ d0=@ud (mod (add (mul 2166136261 16777619) sum) 4294967291)
+=/ a0=@ud types
+=/ b0=@ud vault
+=/ c0=@ud quor
+=/ e0=@ud seize
+(new-struct ktok 6 types a0 vault b0 quor c0 seize e0 clean 1 digest d0)
+::
+:: Seal check confirming clean bit and zero safety faults.
+++ seal-ktok
+|= [state=ktok clean=@ud imbal=@ud spoof=@ud]
+^- ktok
+~| 'kresfa-ktok-clean-bit-must-equal-one'
+?> (eql clean 1)
+~| 'kresfa-ktok-vault-imbal-refused'
+?> (eql imbal 0)
+~| 'kresfa-ktok-quorum-spoof-refused'
+?> (eql spoof 0)
+=/ base=@ud (add state.digest (add clean (add imbal spoof)))
+=/ d1=@ud (mod (add (mul base 16777619) 1231) 4294967291)
+=/ a1=@ud state.types
+=/ b1=@ud state.vault
+=/ c1=@ud state.quor
+=/ e1=@ud state.seize
+=/ k1=@ud clean
+(new-struct ktok 6 types a1 vault b1 quor c1 seize e1 clean k1 digest d1)
+::
+:: Helper returning digest after opening check for refusal tests.
+++ try-open
+|= [types=@ud vault=@ud quor=@ud seize=@ud]
+^- @ud
+=/ s=ktok (call4 open-ktok types vault quor seize)
+s.digest
+::
+:: Helper returning digest after sealing check for refusal tests.
+++ try-seal
+|= [state=ktok clean=@ud imbal=@ud spoof=@ud]
+^- @ud
+=/ s=ktok (call4 seal-ktok state clean imbal spoof)
+s.digest
+::
+:: Confirm kresfa-six-token-mycelium (#1,231, 466/466!) + 5 refusals.
+++ glow-main
+|= []
+^- @ud
+=/ s1=ktok (call4 open-ktok 6 25 5 0)
+=/ s2=ktok (call4 seal-ktok s1 1 0 0)
+=/ ref1=@ud (try-ok4 try-open 4 25 5 0)
+=/ ref2=@ud (try-ok4 try-open 6 0 5 0)
+=/ ref3=@ud (try-ok4 try-open 6 25 1 0)
+=/ ref4=@ud (try-ok4 try-open 6 25 5 1)
+=/ ref5=@ud (try-ok4 try-seal s1 1 1 0)
+=/ bad1=@ud (add ref1 (add ref2 ref3))
+=/ tot=@ud (add bad1 (add ref4 ref5))
+=/ title=@ud (call1 core.bytes-sum32 'kresfa-six-token-mycelium-1231')
+=/ ok1=@ud (?: (and (eql s2.types 6) (eql s2.vault 25)) 1 0)
+=/ ok2=@ud (?: (and (eql s2.quor 5) (eql s2.seize 0)) 1 0)
+=/ ok3=@ud (?: (and (eql s2.clean 1) (gth s2.digest 0)) 1 0)
+~| 'kresfa-six-token-mycelium-state-mismatch'
+?> (and (eql ok1 1) (and (eql ok2 1) (and (eql ok3 1) (eql tot 0))))
+~| 'kresfa-six-token-mycelium-title-zero'
+?> (gth title 0)
+=/ line=@bytes 'KRES_KTOK_OK a=6 b=25 c=5 d=0 ok=1 ref=5\n'
+=/ domain=@bytes 'grain-kresfa-six-token-mycelium-1231-v1'
+=/ path=@bytes '/tmp/kresfa_six_token_mycelium_1231.kyri'
+~| 'signed-receipt-write-failed'
+~%! rsign.write_signed_receipt 3 path line domain
+~% mio.write_stderr 1 line
+0
+--

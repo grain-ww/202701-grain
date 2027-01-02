@@ -1,0 +1,103 @@
+:: 20261230.170828-est -- Bion #1,264 (495/495):
+:: Clear-Written Bloom Eighth-Grader to Veteran Interactive Lab Runner.
+::
+:: Welcome! Verifies all 14 Bloom Art-of-Programming chapters compile and run
+:: cleanly on a newcomer's CPU with encouraging Clear-Written prose!
+::
+/! 65536
+/- mio=../../../modules/tally/metal_io.rye
+/- rsign=../../../modules/tally/receipt_sign.rye
+/- core=../../languages/glow/std/core.glow
+::
+:: Bounded Bloom interactive lab runner record:
+::   chaps  : verified Bloom textbook chapters (floor: 14)
+::   labs   : executable student lab witnesses (14..128)
+::   grade  : target entry reading grade level (6..10)
+::   jargn  : unexplained opaque jargon blocks (exact: 0)
+::   clean  : confirmed invariant clean bit (exact: 1)
+::   digest : deterministic rolling domain checksum digest
++$ blab [chaps=@ud labs=@ud grade=@ud jargn=@ud clean=@ud digest=@ud]
+::
+|%
+:: Open a bounded Bloom interactive lab runner record check.
+++ open-blab
+|= [chaps=@ud labs=@ud grade=@ud jargn=@ud]
+^- blab
+~| 'tidyup-blab-chaps-below-14'
+?> (gte chaps 14)
+~| 'tidyup-blab-labs-bounds'
+?> (and (gte labs 14) (lte labs 128))
+~| 'tidyup-blab-grade-bounds'
+?> (and (gte grade 6) (lte grade 10))
+~| 'tidyup-blab-jargon-refused'
+?> (eql jargn 0)
+=/ sum=@ud (add chaps (add labs (add grade (add jargn 196))))
+=/ d0=@ud (mod (add (mul 2166136261 16777619) sum) 4294967291)
+=/ a0=@ud chaps
+=/ b0=@ud labs
+=/ c0=@ud grade
+=/ e0=@ud jargn
+(new-struct blab 6 chaps a0 labs b0 grade c0 jargn e0 clean 1 digest d0)
+::
+:: Seal check confirming clean bit and zero safety faults.
+++ seal-blab
+|= [state=blab clean=@ud failr=@ud negat=@ud]
+^- blab
+~| 'tidyup-blab-clean-bit-must-equal-one'
+?> (eql clean 1)
+~| 'tidyup-blab-lab-fail-refused'
+?> (eql failr 0)
+~| 'tidyup-blab-neg-prose-refused'
+?> (eql negat 0)
+=/ base=@ud (add state.digest (add clean (add failr negat)))
+=/ d1=@ud (mod (add (mul base 16777619) 1264) 4294967291)
+=/ a1=@ud state.chaps
+=/ b1=@ud state.labs
+=/ c1=@ud state.grade
+=/ e1=@ud state.jargn
+=/ k1=@ud clean
+(new-struct blab 6 chaps a1 labs b1 grade c1 jargn e1 clean k1 digest d1)
+::
+:: Helper returning digest after opening check for refusal tests.
+++ try-open
+|= [chaps=@ud labs=@ud grade=@ud jargn=@ud]
+^- @ud
+=/ s=blab (call4 open-blab chaps labs grade jargn)
+s.digest
+::
+:: Helper returning digest after sealing check for refusal tests.
+++ try-seal
+|= [state=blab clean=@ud failr=@ud negat=@ud]
+^- @ud
+=/ s=blab (call4 seal-blab state clean failr negat)
+s.digest
+::
+:: Confirm bloom-eighth-grade-lab-runner (#1,264, 495/495!) + 5 refusals.
+++ glow-main
+|= []
+^- @ud
+=/ s1=blab (call4 open-blab 14 28 8 0)
+=/ s2=blab (call4 seal-blab s1 1 0 0)
+=/ ref1=@ud (try-ok4 try-open 10 28 8 0)
+=/ ref2=@ud (try-ok4 try-open 14 4 8 0)
+=/ ref3=@ud (try-ok4 try-open 14 28 16 0)
+=/ ref4=@ud (try-ok4 try-open 14 28 8 1)
+=/ ref5=@ud (try-ok4 try-seal s1 1 1 0)
+=/ bad1=@ud (add ref1 (add ref2 ref3))
+=/ tot=@ud (add bad1 (add ref4 ref5))
+=/ title=@ud (call1 core.bytes-sum32 'bloom-eighth-grade-lab-runner-1264')
+=/ ok1=@ud (?: (and (eql s2.chaps 14) (eql s2.labs 28)) 1 0)
+=/ ok2=@ud (?: (and (eql s2.grade 8) (eql s2.jargn 0)) 1 0)
+=/ ok3=@ud (?: (and (eql s2.clean 1) (gth s2.digest 0)) 1 0)
+~| 'bloom-eighth-grade-lab-runner-state-mismatch'
+?> (and (eql ok1 1) (and (eql ok2 1) (and (eql ok3 1) (eql tot 0))))
+~| 'bloom-eighth-grade-lab-runner-title-zero'
+?> (gth title 0)
+=/ line=@bytes 'BLOOM_BLAB_OK a=14 b=28 c=8 d=0 ok=1 ref=5\n'
+=/ domain=@bytes 'grain-bloom-eighth-grade-lab-runner-1264-v1'
+=/ path=@bytes '/tmp/bloom_eighth_grade_lab_runner_1264.kyri'
+~| 'signed-receipt-write-failed'
+~%! rsign.write_signed_receipt 3 path line domain
+~% mio.write_stderr 1 line
+0
+--

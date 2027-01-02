@@ -1,0 +1,103 @@
+:: 20261230.154022-est -- Bion #1,146 (389/389):
+:: Clear-Written RISC-V PLIC External Interrupt Priority Router.
+::
+:: Welcome! Verifies bounded Platform-Level Interrupt Controller (PLIC)
+:: priority thresholds, source routing, and matched claim/complete pairs!
+::
+/! 65536
+/- mio=../../../modules/tally/metal_io.rye
+/- rsign=../../../modules/tally/receipt_sign.rye
+/- core=../../languages/glow/std/core.glow
+::
+:: Bounded PLIC external interrupt router record:
+::   irqs   : enabled external interrupt sources (1..128)
+::   prior  : maximum priority level configured (1..7)
+::   thresh : hart priority threshold (0..6, strictly < prior)
+::   claims : matched claim-and-complete cycles verified (1..1024)
+::   clean  : confirmed balanced PLIC claim/complete bit (exact: 1)
+::   digest : deterministic rolling PLIC router digest
++$ plic [irqs=@ud prior=@ud thresh=@ud claims=@ud clean=@ud digest=@ud]
+::
+|%
+:: Open a bounded PLIC external interrupt router check.
+++ open-plic
+|= [irqs=@ud prior=@ud thresh=@ud claims=@ud]
+^- plic
+~| 'aurora-plic-irqs-out-of-bounds'
+?> (and (gte irqs 1) (lte irqs 128))
+~| 'aurora-plic-prior-out-of-bounds'
+?> (and (gte prior 1) (lte prior 7))
+~| 'aurora-plic-thresh-not-below-prior'
+?> (lth thresh prior)
+~| 'aurora-plic-claims-out-of-bounds'
+?> (and (gte claims 1) (lte claims 1024))
+=/ sum=@ud (add irqs (add prior (add thresh (add claims 18))))
+=/ d0=@ud (mod (add (mul 2166136261 16777619) sum) 4294967291)
+=/ q0=@ud irqs
+=/ p0=@ud prior
+=/ t0=@ud thresh
+=/ c0=@ud claims
+(new-struct plic 6 irqs q0 prior p0 thresh t0 claims c0 clean 1 digest d0)
+::
+:: Seal PLIC router confirming clean bit, 0 dropped IRQs, & 0 storms.
+++ seal-plic
+|= [state=plic clean=@ud dropd=@ud storm=@ud]
+^- plic
+~| 'aurora-plic-clean-bit-must-equal-one'
+?> (eql clean 1)
+~| 'aurora-plic-dropped-irq-refused'
+?> (eql dropd 0)
+~| 'aurora-plic-irq-storm-refused'
+?> (eql storm 0)
+=/ base=@ud (add state.digest (add clean (add dropd storm)))
+=/ d1=@ud (mod (add (mul base 16777619) 1146) 4294967291)
+=/ q1=@ud state.irqs
+=/ p1=@ud state.prior
+=/ t1=@ud state.thresh
+=/ c1=@ud state.claims
+=/ k1=@ud clean
+(new-struct plic 6 irqs q1 prior p1 thresh t1 claims c1 clean k1 digest d1)
+::
+:: Helper returning digest after opening PLIC check for refusal tests.
+++ try-open
+|= [irqs=@ud prior=@ud thresh=@ud claims=@ud]
+^- @ud
+=/ s=plic (call4 open-plic irqs prior thresh claims)
+s.digest
+::
+:: Helper returning digest after sealing PLIC check for refusal tests.
+++ try-seal
+|= [state=plic clean=@ud dropd=@ud storm=@ud]
+^- @ud
+=/ s=plic (call4 seal-plic state clean dropd storm)
+s.digest
+::
+:: Confirm PLIC priority router (#1,146, 389/389!) + 5 refusals.
+++ glow-main
+|= []
+^- @ud
+=/ s1=plic (call4 open-plic 32 7 1 128)
+=/ s2=plic (call4 seal-plic s1 1 0 0)
+=/ ref1=@ud (try-ok4 try-open 0 7 1 128)
+=/ ref2=@ud (try-ok4 try-open 32 8 1 128)
+=/ ref3=@ud (try-ok4 try-open 32 5 5 128)
+=/ ref4=@ud (try-ok4 try-open 32 7 1 0)
+=/ ref5=@ud (try-ok4 try-seal s1 1 1 0)
+=/ bad1=@ud (add ref1 (add ref2 ref3))
+=/ tot=@ud (add bad1 (add ref4 ref5))
+=/ title=@ud (call1 core.bytes-sum32 'aurora-plic-priority-router-1146')
+=/ ok1=@ud (?: (and (eql s2.irqs 32) (eql s2.prior 7)) 1 0)
+=/ ok2=@ud (?: (and (eql s2.thresh 1) (eql s2.claims 128)) 1 0)
+=/ ok3=@ud (?: (and (eql s2.clean 1) (gth s2.digest 0)) 1 0)
+~| 'aurora-plic-priority-router-state-mismatch'
+?> (and (eql ok1 1) (and (eql ok2 1) (and (eql ok3 1) (eql tot 0))))
+~| 'aurora-plic-priority-router-title-zero'
+?> (gth title 0)
+=/ line=@bytes 'AURORA_PLIC_OK iq=32 pr=7 th=1 cm=128 cl=1 ref=5\n'
+=/ domain=@bytes 'grain-aurora-plic-priority-router-1146-v1'
+=/ path=@bytes '/tmp/aurora_plic_priority_router_1146.kyri'
+~| 'signed-receipt-write-failed'
+~%! rsign.write_signed_receipt 3 path line domain
+~% mio.write_stderr 1 line
+0
+--

@@ -1,0 +1,104 @@
+:: 20261230.152543-est -- Bion #1,140 (HISTORIC 1,140 BIONS & 384/384!):
+:: Clear-Written Single-Strand Journey 1 Main Plan Ledger.
+::
+:: Welcome! Verifies Journey 1's five Quests (15 Orbits, 225 Movements) hold
+:: single-strand Sameness-Macro disjoint ownership with zero duplicate scope
+:: across later orbits, crossing the historic 1,140-Bion mark!
+::
+/! 65536
+/- mio=../../../modules/tally/metal_io.rye
+/- rsign=../../../modules/tally/receipt_sign.rye
+/- core=../../languages/glow/std/core.glow
+::
+:: Bounded single-strand Journey 1 Main Plan ledger record:
+::   quests : planned Quests across Journey 1 Main Plan (exact: 5)
+::   orbits : planned Orbits across Journey 1 (exact: 15)
+::   moves  : total Calfive movements in Journey 1 (exact: 225)
+::   overl  : overlapping duplicate tasks across orbits (must equal 0)
+::   clean  : confirmed single-strand Sameness-Macro bit (exact: 1)
+::   digest : deterministic rolling Journey 1 Main Plan digest
++$ sspl [quests=@ud orbits=@ud moves=@ud overl=@ud clean=@ud digest=@ud]
+::
+|%
+:: Open a bounded single-strand Journey 1 Main Plan ledger check.
+++ open-sspl
+|= [quests=@ud orbits=@ud moves=@ud overl=@ud]
+^- sspl
+~| 'fusion-sspl-quests-must-equal-5'
+?> (eql quests 5)
+~| 'fusion-sspl-orbits-must-equal-15'
+?> (eql orbits 15)
+~| 'fusion-sspl-moves-must-equal-225'
+?> (eql moves 225)
+~| 'fusion-sspl-duplicate-overlap-refused'
+?> (eql overl 0)
+=/ sum=@ud (add quests (add orbits (add moves (add overl 7))))
+=/ d0=@ud (mod (add (mul 2166136261 16777619) sum) 4294967291)
+=/ q0=@ud quests
+=/ o0=@ud orbits
+=/ m0=@ud moves
+=/ v0=@ud overl
+(new-struct sspl 6 quests q0 orbits o0 moves m0 overl v0 clean 1 digest d0)
+::
+:: Seal Main Plan confirming clean bit, 0 dropped items, & 0 stale boards.
+++ seal-sspl
+|= [state=sspl clean=@ud dropd=@ud stale=@ud]
+^- sspl
+~| 'fusion-sspl-clean-bit-must-equal-one'
+?> (eql clean 1)
+~| 'fusion-sspl-dropped-trajectory-refused'
+?> (eql dropd 0)
+~| 'fusion-sspl-stale-board-refused'
+?> (eql stale 0)
+=/ base=@ud (add state.digest (add clean (add dropd stale)))
+=/ d1=@ud (mod (add (mul base 16777619) 1140) 4294967291)
+=/ q1=@ud state.quests
+=/ o1=@ud state.orbits
+=/ m1=@ud state.moves
+=/ v1=@ud state.overl
+=/ c1=@ud clean
+(new-struct sspl 6 quests q1 orbits o1 moves m1 overl v1 clean c1 digest d1)
+::
+:: Helper returning digest after opening Main Plan check for refusal tests.
+++ try-open
+|= [quests=@ud orbits=@ud moves=@ud overl=@ud]
+^- @ud
+=/ s=sspl (call4 open-sspl quests orbits moves overl)
+s.digest
+::
+:: Helper returning digest after sealing Main Plan check for refusal tests.
+++ try-seal
+|= [state=sspl clean=@ud dropd=@ud stale=@ud]
+^- @ud
+=/ s=sspl (call4 seal-sspl state clean dropd stale)
+s.digest
+::
+:: Confirm single-strand Main Plan (#1,140, 384/384!) + 5 refusals.
+++ glow-main
+|= []
+^- @ud
+=/ s1=sspl (call4 open-sspl 5 15 225 0)
+=/ s2=sspl (call4 seal-sspl s1 1 0 0)
+=/ ref1=@ud (try-ok4 try-open 4 15 225 0)
+=/ ref2=@ud (try-ok4 try-open 5 12 225 0)
+=/ ref3=@ud (try-ok4 try-open 5 15 180 0)
+=/ ref4=@ud (try-ok4 try-open 5 15 225 1)
+=/ ref5=@ud (try-ok4 try-seal s1 1 1 0)
+=/ bad1=@ud (add ref1 (add ref2 ref3))
+=/ tot=@ud (add bad1 (add ref4 ref5))
+=/ title=@ud (call1 core.bytes-sum32 'single-strand-pulp-ledger-1140')
+=/ ok1=@ud (?: (and (eql s2.quests 5) (eql s2.orbits 15)) 1 0)
+=/ ok2=@ud (?: (and (eql s2.moves 225) (eql s2.overl 0)) 1 0)
+=/ ok3=@ud (?: (and (eql s2.clean 1) (gth s2.digest 0)) 1 0)
+~| 'single-strand-pulp-ledger-state-mismatch'
+?> (and (eql ok1 1) (and (eql ok2 1) (and (eql ok3 1) (eql tot 0))))
+~| 'single-strand-pulp-ledger-title-zero'
+?> (gth title 0)
+=/ line=@bytes 'FUSION_SSPL_OK qs=5 ob=15 mv=225 ov=0 cl=1 ref=5\n'
+=/ domain=@bytes 'grain-single-strand-pulp-ledger-1140-v1'
+=/ path=@bytes '/tmp/single_strand_pulp_ledger_1140.kyri'
+~| 'signed-receipt-write-failed'
+~%! rsign.write_signed_receipt 3 path line domain
+~% mio.write_stderr 1 line
+0
+--

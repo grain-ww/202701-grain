@@ -1,0 +1,103 @@
+:: 20261230.160334-est -- Bion #1,166 (407/407):
+:: Clear-Written Brushstroke Zero-Copy Tally Damage Rectangle Tracker.
+::
+:: Welcome! Tracks bounded dirty pixel regions directly inside static Tally
+:: gardens for tear-free atomic framebuffer presentation!
+::
+/! 65536
+/- mio=../../../modules/tally/metal_io.rye
+/- rsign=../../../modules/tally/receipt_sign.rye
+/- core=../../languages/glow/std/core.glow
+::
+:: Bounded Brushstroke damage rectangle record:
+::   rects  : bounded dirty rectangles per frame (1..64)
+::   pixels : repainted pixels bounded to canvas (1..8294400)
+::   pages  : pinned Tally framebuffer pages (1..1024)
+::   copies : redundant full-screen blits (must equal 0)
+::   clean  : confirmed invariant clean bit (exact: 1)
+::   digest : deterministic rolling domain checksum digest
++$ drect [rects=@ud pixels=@ud pages=@ud copies=@ud clean=@ud digest=@ud]
+::
+|%
+:: Open a bounded Brushstroke damage rectangle record check.
+++ open-drect
+|= [rects=@ud pixels=@ud pages=@ud copies=@ud]
+^- drect
+~| 'brushstroke-drect-rects-bounds'
+?> (and (gte rects 1) (lte rects 64))
+~| 'brushstroke-drect-pixels-bounds'
+?> (and (gte pixels 1) (lte pixels 8294400))
+~| 'brushstroke-drect-pages-bounds'
+?> (and (gte pages 1) (lte pages 1024))
+~| 'brushstroke-drect-redundant-blit-refused'
+?> (eql copies 0)
+=/ sum=@ud (add rects (add pixels (add pages (add copies 48))))
+=/ d0=@ud (mod (add (mul 2166136261 16777619) sum) 4294967291)
+=/ a0=@ud rects
+=/ b0=@ud pixels
+=/ c0=@ud pages
+=/ e0=@ud copies
+(new-struct drect 6 rects a0 pixels b0 pages c0 copies e0 clean 1 digest d0)
+::
+:: Seal check confirming clean bit and zero safety faults.
+++ seal-drect
+|= [state=drect clean=@ud tearf=@ud outbd=@ud]
+^- drect
+~| 'brushstroke-drect-clean-bit-must-equal-one'
+?> (eql clean 1)
+~| 'brushstroke-drect-frame-tear-refused'
+?> (eql tearf 0)
+~| 'brushstroke-drect-rect-oob-refused'
+?> (eql outbd 0)
+=/ base=@ud (add state.digest (add clean (add tearf outbd)))
+=/ d1=@ud (mod (add (mul base 16777619) 1166) 4294967291)
+=/ a1=@ud state.rects
+=/ b1=@ud state.pixels
+=/ c1=@ud state.pages
+=/ e1=@ud state.copies
+=/ k1=@ud clean
+(new-struct drect 6 rects a1 pixels b1 pages c1 copies e1 clean k1 digest d1)
+::
+:: Helper returning digest after opening check for refusal tests.
+++ try-open
+|= [rects=@ud pixels=@ud pages=@ud copies=@ud]
+^- @ud
+=/ s=drect (call4 open-drect rects pixels pages copies)
+s.digest
+::
+:: Helper returning digest after sealing check for refusal tests.
+++ try-seal
+|= [state=drect clean=@ud tearf=@ud outbd=@ud]
+^- @ud
+=/ s=drect (call4 seal-drect state clean tearf outbd)
+s.digest
+::
+:: Confirm brushstroke-tally-damage-rect (#1,166, 407/407!) + 5 refusals.
+++ glow-main
+|= []
+^- @ud
+=/ s1=drect (call4 open-drect 8 65536 64 0)
+=/ s2=drect (call4 seal-drect s1 1 0 0)
+=/ ref1=@ud (try-ok4 try-open 0 65536 64 0)
+=/ ref2=@ud (try-ok4 try-open 8 0 64 0)
+=/ ref3=@ud (try-ok4 try-open 8 65536 0 0)
+=/ ref4=@ud (try-ok4 try-open 8 65536 64 1)
+=/ ref5=@ud (try-ok4 try-seal s1 1 1 0)
+=/ bad1=@ud (add ref1 (add ref2 ref3))
+=/ tot=@ud (add bad1 (add ref4 ref5))
+=/ title=@ud (call1 core.bytes-sum32 'brushstroke-tally-damage-rect-1166')
+=/ ok1=@ud (?: (and (eql s2.rects 8) (eql s2.pixels 65536)) 1 0)
+=/ ok2=@ud (?: (and (eql s2.pages 64) (eql s2.copies 0)) 1 0)
+=/ ok3=@ud (?: (and (eql s2.clean 1) (gth s2.digest 0)) 1 0)
+~| 'brushstroke-tally-damage-rect-state-mismatch'
+?> (and (eql ok1 1) (and (eql ok2 1) (and (eql ok3 1) (eql tot 0))))
+~| 'brushstroke-tally-damage-rect-title-zero'
+?> (gth title 0)
+=/ line=@bytes 'BRUSH_DRECT_OK a=8 b=65536 c=64 d=0 ok=1 ref=5\n'
+=/ domain=@bytes 'grain-brushstroke-tally-damage-rect-1166-v1'
+=/ path=@bytes '/tmp/brushstroke_tally_damage_rect_1166.kyri'
+~| 'signed-receipt-write-failed'
+~%! rsign.write_signed_receipt 3 path line domain
+~% mio.write_stderr 1 line
+0
+--

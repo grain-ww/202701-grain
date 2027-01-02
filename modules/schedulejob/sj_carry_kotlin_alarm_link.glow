@@ -1,0 +1,103 @@
+:: 20261230.195919-est -- Bion #1,305 (532/532):
+:: Clear-Written GrapheneOS/Android Carry Kotlin Alarm & Wake Bridge.
+::
+:: Welcome! Bridges Carry tablet/mobile exact-alarm intents to grain-ww sj
+:: with zero background wakelock leaks and bounded battery budget.
+::
+/! 65536
+/- mio=../../../modules/tally/metal_io.rye
+/- rsign=../../../modules/tally/receipt_sign.rye
+/- core=../../languages/glow/std/core.glow
+::
+:: Bounded Carry Kotlin alarm bridge record:
+::   wakes  : daily bounded alarm wakes ceiling (<= 96)
+::   wklok  : maximum wakelock hold seconds (<= 30)
+::   hards  : GrapheneOS hardened_malloc compat bit (exact: 1)
+::   leaks  : unreleased wake handles permitted (exact: 0)
+::   clean  : confirmed invariant clean bit (exact: 1)
+::   digest : deterministic rolling domain checksum digest
++$ sjcar [wakes=@ud wklok=@ud hards=@ud leaks=@ud clean=@ud digest=@ud]
+::
+|%
+:: Open a bounded Carry Kotlin alarm bridge record check.
+++ open-sjcar
+|= [wakes=@ud wklok=@ud hards=@ud leaks=@ud]
+^- sjcar
+~| 'schedulejob-sjcar-wakes-guard-refused'
+?> (lte wakes 96)
+~| 'schedulejob-sjcar-wklok-guard-refused'
+?> (lte wklok 30)
+~| 'schedulejob-sjcar-hards-guard-refused'
+?> (eql hards 1)
+~| 'schedulejob-sjcar-leaks-guard-refused'
+?> (eql leaks 0)
+=/ sum=@ud (add wakes (add wklok (add hards (add leaks 257))))
+=/ d0=@ud (mod (add (mul 2166136261 16777619) sum) 4294967291)
+=/ a0=@ud wakes
+=/ b0=@ud wklok
+=/ c0=@ud hards
+=/ e0=@ud leaks
+(new-struct sjcar 6 wakes a0 wklok b0 hards c0 leaks e0 clean 1 digest d0)
+::
+:: Seal check confirming clean bit and zero safety faults.
+++ seal-sjcar
+|= [state=sjcar clean=@ud fault=@ud drift=@ud]
+^- sjcar
+~| 'schedulejob-sjcar-clean-bit-must-equal-one'
+?> (eql clean 1)
+~| 'schedulejob-sjcar-sjcar-wakelock-overrun'
+?> (eql fault 0)
+~| 'schedulejob-sjcar-sjcar-handle-leak'
+?> (eql drift 0)
+=/ base=@ud (add state.digest (add clean (add fault drift)))
+=/ d1=@ud (mod (add (mul base 16777619) 1305) 4294967291)
+=/ a1=@ud state.wakes
+=/ b1=@ud state.wklok
+=/ c1=@ud state.hards
+=/ e1=@ud state.leaks
+=/ k1=@ud clean
+(new-struct sjcar 6 wakes a1 wklok b1 hards c1 leaks e1 clean k1 digest d1)
+::
+:: Helper returning digest after opening check for refusal tests.
+++ try-open
+|= [wakes=@ud wklok=@ud hards=@ud leaks=@ud]
+^- @ud
+=/ s=sjcar (call4 open-sjcar wakes wklok hards leaks)
+s.digest
+::
+:: Helper returning digest after sealing check for refusal tests.
+++ try-seal
+|= [state=sjcar clean=@ud fault=@ud drift=@ud]
+^- @ud
+=/ s=sjcar (call4 seal-sjcar state clean fault drift)
+s.digest
+::
+:: Confirm sj-carry-kotlin-alarm-link (#1,305, 532/532!) + 5 refusals.
+++ glow-main
+|= []
+^- @ud
+=/ s1=sjcar (call4 open-sjcar 24 10 1 0)
+=/ s2=sjcar (call4 seal-sjcar s1 1 0 0)
+=/ ref1=@ud (try-ok4 try-open 120 10 1 0)
+=/ ref2=@ud (try-ok4 try-open 24 60 1 0)
+=/ ref3=@ud (try-ok4 try-open 24 10 0 0)
+=/ ref4=@ud (try-ok4 try-open 24 10 1 1)
+=/ ref5=@ud (try-ok4 try-seal s1 1 1 0)
+=/ bad1=@ud (add ref1 (add ref2 ref3))
+=/ tot=@ud (add bad1 (add ref4 ref5))
+=/ title=@ud (call1 core.bytes-sum32 'sj-carry-kotlin-alarm-link-1305')
+=/ ok1=@ud (?: (and (eql s2.wakes 24) (eql s2.wklok 10)) 1 0)
+=/ ok2=@ud (?: (and (eql s2.hards 1) (eql s2.leaks 0)) 1 0)
+=/ ok3=@ud (?: (and (eql s2.clean 1) (gth s2.digest 0)) 1 0)
+~| 'sj-carry-kotlin-alarm-link-state-mismatch'
+?> (and (eql ok1 1) (and (eql ok2 1) (and (eql ok3 1) (eql tot 0))))
+~| 'sj-carry-kotlin-alarm-link-title-zero'
+?> (gth title 0)
+=/ line=@bytes 'SJ_CAR_OK a=24 b=10 c=1 d=0 ok=1 ref=5\n'
+=/ domain=@bytes 'grain-sj-carry-kotlin-alarm-link-1305-v1'
+=/ path=@bytes '/tmp/sj_carry_kotlin_alarm_link_1305.kyri'
+~| 'signed-receipt-write-failed'
+~%! rsign.write_signed_receipt 3 path line domain
+~% mio.write_stderr 1 line
+0
+--

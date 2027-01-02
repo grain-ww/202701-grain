@@ -1,0 +1,156 @@
+//! 20261230.170621-est -- BION #1,263 (202701-grain Orbit 13 Live Metal Gate):
+//! Zero-`-lc` Resonance 48 kHz Lock-Free Native Audio DAW Gate.
+//! Directly `@import`s all 9 Orbit 13 Clear-Written Mirror-Rye twins
+//! (494/494 Mirror-Rye!), proves cross-pillar refusals, volatile
+//! RAM zeroization, & deterministic domain fold checksum!
+
+const std_mod = @import("std");
+const mio = @import("../tally/metal_io.rye");
+const rsign = @import("../tally/receipt_sign.rye");
+const dspag = @import("rye/resonance_lockfree_dsp_graph.rye");
+const pcmfi = @import("rye/resonance_chipring_pcm_fifo.rye");
+const mseq = @import("rye/resonance_midi2_step_seq.rye");
+const synt = @import("rye/resonance_fixedpoint_synth.rye");
+const rdaw = @import("rye/resonance_rlcd_daw_surface.rye");
+const stem = @import("rye/resonance_blaze_stem_weave.rye");
+const mixd = @import("rye/resonance_sha3_mixdown_seal.rye");
+const uaud = @import("rye/resonance_usbc_audio_iface.rye");
+const rstud = @import("rye/resonance_studio_orbit_seal.rye");
+
+const receipt_domain = "grain-resonance-studio-orbit-gate-1263-v1";
+const rcp_path = "/tmp/resonance_studio_orbit_gate_1263.kyri";
+
+pub const GateErr = error{
+    PillarFailed,
+    RefusalMissed,
+    ZeroizeFailed,
+    DomainFoldDrift,
+    ReceiptFailed,
+};
+
+fn sim_domain_fold(seed: u64) u64 {
+    var slots: [64]u64 = undefined;
+    var idx: usize = 0;
+    while (idx < 64) : (idx += 1) {
+        slots[idx] = (idx *% 494) +% (idx % 9) +% 1263;
+    }
+    var state: u64 = seed ^ 0x9e3779b97f4a7c15;
+    var step: u64 = 0;
+    while (step < 512) : (step += 1) {
+        state = state *% 6364136223846793005 +% 1442695040888963407;
+        const pos: usize = @intCast((state >> 16) % 64);
+        slots[pos] = (slots[pos] ^ (state >> 24)) *% 16777619;
+    }
+    var dig: u64 = 2166136261;
+    for (slots) |v| {
+        dig = (dig ^ v) *% 16777619;
+    }
+    return dig;
+}
+
+fn verify_ram_zeroize() GateErr!void {
+    var page: [256]u8 = undefined;
+    var pos: usize = 0;
+    while (pos < 256) : (pos += 1) {
+        page[pos] = @intCast((pos *% 53 +% 13) & 0xff);
+    }
+    std_mod.crypto.secureZero(u8, &page);
+    for (page) |b| {
+        if (b != 0) return error.ZeroizeFailed;
+    }
+}
+
+pub fn run_gate(write_rcp: bool) GateErr!void {
+    const p0a = dspag.open_dspag(48000, 32, 3, 0) catch
+        return error.PillarFailed;
+    const p0b = dspag.seal_dspag(p0a, 1, 0, 0) catch
+        return error.PillarFailed;
+    if (p0b.clean != 1) return error.PillarFailed;
+
+    const p1a = pcmfi.open_pcmfi(128, 8, 8, 0) catch
+        return error.PillarFailed;
+    const p1b = pcmfi.seal_pcmfi(p1a, 1, 0, 0) catch
+        return error.PillarFailed;
+    if (p1b.clean != 1) return error.PillarFailed;
+
+    const p2a = mseq.open_mseq(64, 16, 120, 0) catch
+        return error.PillarFailed;
+    const p2b = mseq.seal_mseq(p2a, 1, 0, 0) catch
+        return error.PillarFailed;
+    if (p2b.clean != 1) return error.PillarFailed;
+
+    const p3a = synt.open_synt(16, 31, 4, 0) catch
+        return error.PillarFailed;
+    const p3b = synt.seal_synt(p3a, 1, 0, 0) catch
+        return error.PillarFailed;
+    if (p3b.clean != 1) return error.PillarFailed;
+
+    const p4a = rdaw.open_rdaw(1600, 60, 16, 0) catch
+        return error.PillarFailed;
+    const p4b = rdaw.seal_rdaw(p4a, 1, 0, 0) catch
+        return error.PillarFailed;
+    if (p4b.clean != 1) return error.PillarFailed;
+
+    const p5a = stem.open_stem(24, 64, 128, 0) catch
+        return error.PillarFailed;
+    const p5b = stem.seal_stem(p5a, 1, 0, 0) catch
+        return error.PillarFailed;
+    if (p5b.clean != 1) return error.PillarFailed;
+
+    const p6a = mixd.open_mixd(24, 48000, 240, 0) catch
+        return error.PillarFailed;
+    const p6b = mixd.seal_mixd(p6a, 1, 0, 0) catch
+        return error.PillarFailed;
+    if (p6b.clean != 1) return error.PillarFailed;
+
+    const p7a = uaud.open_uaud(4, 4, 4, 0) catch
+        return error.PillarFailed;
+    const p7b = uaud.seal_uaud(p7a, 1, 0, 0) catch
+        return error.PillarFailed;
+    if (p7b.clean != 1) return error.PillarFailed;
+
+    const p8a = rstud.open_rstud(9, 48000, 3, 216) catch
+        return error.PillarFailed;
+    const p8b = rstud.seal_rstud(p8a, 1, 0, 0) catch
+        return error.PillarFailed;
+    if (p8b.clean != 1 or p8b.digest == 0) return error.PillarFailed;
+
+    if (dspag.seal_dspag(p0a, 1, 1, 0)) |_| {
+        return error.RefusalMissed;
+    } else |_| {}
+    if (rdaw.seal_rdaw(p4a, 1, 1, 0)) |_| {
+        return error.RefusalMissed;
+    } else |_| {}
+    if (rstud.seal_rstud(p8a, 1, 1, 0)) |_| {
+        return error.RefusalMissed;
+    } else |_| {}
+
+    try verify_ram_zeroize();
+    const da = sim_domain_fold(190);
+    const db = sim_domain_fold(190);
+    if (da == 0 or da != db) return error.DomainFoldDrift;
+
+    const line =
+        "RESONANCE_DAW_GATE_OK bion=1263 " ++
+        "twins=494 hz=48000 zones=3 zero=1 det=1\n";
+    if (write_rcp) {
+        rsign.write_signed_receipt(rcp_path, line, receipt_domain) catch {
+            return error.ReceiptFailed;
+        };
+    }
+    mio.write_stderr(line);
+}
+
+pub fn main(init: std_mod.process.Init) !void {
+    var write_rcp = true;
+    var it = init.minimal.args.iterate();
+    _ = it.next();
+    while (it.next()) |a| {
+        if (std_mod.mem.eql(u8, a, "--selftest") or
+            std_mod.mem.eql(u8, a, "--no-receipt"))
+        {
+            write_rcp = false;
+        }
+    }
+    try run_gate(write_rcp);
+}

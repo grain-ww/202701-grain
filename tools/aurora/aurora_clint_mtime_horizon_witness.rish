@@ -1,0 +1,27 @@
+# 20261230.154027-est -- Witness for Bion #1,147 (390/390):
+# Clear-Written RISC-V CLINT Monotonic Timer & Horizon Guard.
+
+let cli = "./tools/.build/grain-ww"
+let rye = "./languages/rye/bin/rye"
+let src = "modules/aurora/aurora_clint_mtime_horizon.glow"
+let mir = "modules/aurora/rye/aurora_clint_mtime_horizon.rye"
+let pen = "tools/.build/aurora_clint_mtime_horizon_1147_pen"
+let bin = pen + "/aurora_clint_mtime_horizon"
+let rcp = "/tmp/aurora_clint_mtime_horizon_1147.kyri"
+
+assert (run [cli "tidyup" "check" src]).ok else "tidyup failed"
+assert (run [cli "glow" "lower" src "--check"]).ok else "mirror parity failed"
+let mk = "rm -rf " + pen + " " + rcp + " && mkdir -p " + pen
+assert (run ["sh" "-c" mk]).ok else "mk"
+let b = run [rye "build" mir ("-femit-bin=" + bin)]
+assert b.ok else ("build failed: " + b.err + b.out)
+let r = run [bin]
+assert r.ok else ("run failed: " + r.err + r.out)
+let out = r.out + r.err
+let want = "AURORA_CLNT_OK tk=10000 dl=10000 cm=8 dr=0 cl=1 ref=5"
+assert (out contains want) else ("bad out: " + out)
+let chk = "test -s " + rcp + " && grep -q 'sig ' " + rcp
+assert (run ["sh" "-c" chk]).ok else "missing signed receipt"
+assert (run ["rm" "-f" rcp]).ok else "rm receipt"
+let msg = "GREEN: aurora_clint_mtime_horizon -- #1,147 (390/390!) OK!"
+say msg

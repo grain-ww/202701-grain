@@ -1,0 +1,103 @@
+:: 20261230.195026-est -- Bion #1,286 (515/515):
+:: Clear-Written Behn-Inspired Fixed 64-Slot Single Next-Wake Timer Heap.
+::
+:: Welcome! Maintains a zero-heap-allocation 64-slot ordered timer queue passing
+:: one explicit next-wake boundary cleanly to the host runtime.
+::
+/! 65536
+/- mio=../../../modules/tally/metal_io.rye
+/- rsign=../../../modules/tally/receipt_sign.rye
+/- core=../../languages/glow/std/core.glow
+::
+:: Bounded Behn-style next-wake timer heap record:
+::   slots  : fixed compile-time timer slots (exact: 64)
+::   queued : active scheduled wake entries (<= 64)
+::   wakehz : monotonic tick resolution ceiling in Hz (1000)
+::   polls  : busy-poll spin loops permitted (exact: 0)
+::   clean  : confirmed invariant clean bit (exact: 1)
+::   digest : deterministic rolling domain checksum digest
++$ sjhep [slots=@ud queued=@ud wakehz=@ud polls=@ud clean=@ud digest=@ud]
+::
+|%
+:: Open a bounded Behn-style next-wake timer heap record check.
+++ open-sjhep
+|= [slots=@ud queued=@ud wakehz=@ud polls=@ud]
+^- sjhep
+~| 'schedulejob-sjhep-slots-guard-refused'
+?> (eql slots 64)
+~| 'schedulejob-sjhep-queued-guard-refused'
+?> (lte queued 64)
+~| 'schedulejob-sjhep-wakehz-guard-refused'
+?> (eql wakehz 1000)
+~| 'schedulejob-sjhep-polls-guard-refused'
+?> (eql polls 0)
+=/ sum=@ud (add slots (add queued (add wakehz (add polls 228))))
+=/ d0=@ud (mod (add (mul 2166136261 16777619) sum) 4294967291)
+=/ a0=@ud slots
+=/ b0=@ud queued
+=/ c0=@ud wakehz
+=/ e0=@ud polls
+(new-struct sjhep 6 slots a0 queued b0 wakehz c0 polls e0 clean 1 digest d0)
+::
+:: Seal check confirming clean bit and zero safety faults.
+++ seal-sjhep
+|= [state=sjhep clean=@ud fault=@ud drift=@ud]
+^- sjhep
+~| 'schedulejob-sjhep-clean-bit-must-equal-one'
+?> (eql clean 1)
+~| 'schedulejob-sjhep-sjhep-order-violation'
+?> (eql fault 0)
+~| 'schedulejob-sjhep-sjhep-overflow-fault'
+?> (eql drift 0)
+=/ base=@ud (add state.digest (add clean (add fault drift)))
+=/ d1=@ud (mod (add (mul base 16777619) 1286) 4294967291)
+=/ a1=@ud state.slots
+=/ b1=@ud state.queued
+=/ c1=@ud state.wakehz
+=/ e1=@ud state.polls
+=/ k1=@ud clean
+(new-struct sjhep 6 slots a1 queued b1 wakehz c1 polls e1 clean k1 digest d1)
+::
+:: Helper returning digest after opening check for refusal tests.
+++ try-open
+|= [slots=@ud queued=@ud wakehz=@ud polls=@ud]
+^- @ud
+=/ s=sjhep (call4 open-sjhep slots queued wakehz polls)
+s.digest
+::
+:: Helper returning digest after sealing check for refusal tests.
+++ try-seal
+|= [state=sjhep clean=@ud fault=@ud drift=@ud]
+^- @ud
+=/ s=sjhep (call4 seal-sjhep state clean fault drift)
+s.digest
+::
+:: Confirm sj-behn-next-wake-heap (#1,286, 515/515!) + 5 refusals.
+++ glow-main
+|= []
+^- @ud
+=/ s1=sjhep (call4 open-sjhep 64 12 1000 0)
+=/ s2=sjhep (call4 seal-sjhep s1 1 0 0)
+=/ ref1=@ud (try-ok4 try-open 128 12 1000 0)
+=/ ref2=@ud (try-ok4 try-open 64 65 1000 0)
+=/ ref3=@ud (try-ok4 try-open 64 12 0 0)
+=/ ref4=@ud (try-ok4 try-open 64 12 1000 1)
+=/ ref5=@ud (try-ok4 try-seal s1 1 1 0)
+=/ bad1=@ud (add ref1 (add ref2 ref3))
+=/ tot=@ud (add bad1 (add ref4 ref5))
+=/ title=@ud (call1 core.bytes-sum32 'sj-behn-next-wake-heap-1286')
+=/ ok1=@ud (?: (and (eql s2.slots 64) (eql s2.queued 12)) 1 0)
+=/ ok2=@ud (?: (and (eql s2.wakehz 1000) (eql s2.polls 0)) 1 0)
+=/ ok3=@ud (?: (and (eql s2.clean 1) (gth s2.digest 0)) 1 0)
+~| 'sj-behn-next-wake-heap-state-mismatch'
+?> (and (eql ok1 1) (and (eql ok2 1) (and (eql ok3 1) (eql tot 0))))
+~| 'sj-behn-next-wake-heap-title-zero'
+?> (gth title 0)
+=/ line=@bytes 'SJ_HEP_OK a=64 b=12 c=1000 d=0 ok=1 ref=5\n'
+=/ domain=@bytes 'grain-sj-behn-next-wake-heap-1286-v1'
+=/ path=@bytes '/tmp/sj_behn_next_wake_heap_1286.kyri'
+~| 'signed-receipt-write-failed'
+~%! rsign.write_signed_receipt 3 path line domain
+~% mio.write_stderr 1 line
+0
+--

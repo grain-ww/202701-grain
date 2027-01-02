@@ -1,0 +1,27 @@
+# 20261230.165006-est -- Witness for Bion #1,246 (479/479):
+# Clear-Written Gemini 4 1.25x/0.05x Prompt-Cache Cost Governor.
+
+let cli = "./tools/.build/grain-ww"
+let rye = "./languages/rye/bin/rye"
+let src = "modules/skislope/gemini4_prefix_cache_governor.glow"
+let mir = "modules/skislope/rye/gemini4_prefix_cache_governor.rye"
+let pen = "tools/.build/gemini4_prefix_cache_governor_1246_pen"
+let bin = pen + "/gemini4_prefix_cache_governor"
+let rcp = "/tmp/gemini4_prefix_cache_governor_1246.kyri"
+
+assert (run [cli "tidyup" "check" src]).ok else "tidyup failed"
+assert (run [cli "glow" "lower" src "--check"]).ok else "mirror parity failed"
+let mk = "rm -rf " + pen + " " + rcp + " && mkdir -p " + pen
+assert (run ["sh" "-c" mk]).ok else "mk"
+let b = run [rye "build" mir ("-femit-bin=" + bin)]
+assert b.ok else ("build failed: " + b.err + b.out)
+let r = run [bin]
+assert r.ok else ("run failed: " + r.err + r.out)
+let out = r.out + r.err
+let want = "VORT_PCAG_OK a=300 b=90 c=95 d=1 ok=1 ref=5"
+assert (out contains want) else ("bad out: " + out)
+let chk = "test -s " + rcp + " && grep -q 'sig ' " + rcp
+assert (run ["sh" "-c" chk]).ok else "missing signed receipt"
+assert (run ["rm" "-f" rcp]).ok else "rm receipt"
+let msg = "GREEN: gemini4_prefix_cache_governor -- #1,246 (479/479!) OK!"
+say msg

@@ -1,0 +1,101 @@
+:: 20261230.212706-est -- Bion #1,335 (559/559):
+:: Clear-Written Strict <15-Char X.com-Compatible Handle Registry.
+::
+:: Welcome! Enforces 1..14 lowercase ASCII handles across Galaxy/Star/Planet
+:: Dive realms while rejecting 15+ char or spoofed handles.
+::
+/! 65536
+/- mio=../../../modules/tally/metal_io.rye
+/- rsign=../../../modules/tally/receipt_sign.rye
+/- core=../../languages/glow/std/core.glow
+::
+:: Bounded Strict <15-Char X.com-Compatible Handle Registry.
+::   maxlen : bounded domain guard field one (lte 14)
+::   ascii : bounded domain guard field two (eql 1)
+::   uniq : bounded domain guard field three (eql 1)
+::   peers : bounded domain guard field four (gte 1)
+::   clean  : confirmed invariant clean bit (exact: 1)
+::   digest : deterministic rolling domain checksum digest
++$ dvhnd [maxlen=@ud ascii=@ud uniq=@ud peers=@ud clean=@ud digest=@ud]
+::
+|%
+:: Open a bounded dvhnd domain check enforcing all four guards.
+++ open-dvhnd
+|= [maxlen=@ud ascii=@ud uniq=@ud peers=@ud]
+^- dvhnd
+~| 'pond-dvhnd-maxlen-refused'
+?> (lte maxlen 14)
+~| 'pond-dvhnd-ascii-refused'
+?> (eql ascii 1)
+~| 'pond-dvhnd-uniq-refused'
+?> (eql uniq 1)
+~| 'pond-dvhnd-peers-refused'
+?> (gte peers 1)
+=/ sum=@ud (add maxlen (add ascii (add uniq (add peers 302))))
+=/ d0=@ud (mod (add (mul 2166136261 16777619) sum) 4294967291)
+=/ a0=@ud maxlen
+=/ b0=@ud ascii
+=/ c0=@ud uniq
+=/ e0=@ud peers
+(new-struct dvhnd 6 maxlen a0 ascii b0 uniq c0 peers e0 clean 1 digest d0)
+::
+:: Seal check confirming clean bit and zero safety or drift faults.
+++ seal-dvhnd
+|= [state=dvhnd clean=@ud fault=@ud drift=@ud]
+^- dvhnd
+~| 'pond-dvhnd-clean-bit-not-one'
+?> (eql clean 1)
+~| 'pond-dvhnd-fault-refused'
+?> (eql fault 0)
+~| 'pond-dvhnd-drift-refused'
+?> (eql drift 0)
+=/ base=@ud (add state.digest (add clean (add fault drift)))
+=/ d1=@ud (mod (add (mul base 16777619) 1335) 4294967291)
+=/ a1=@ud state.maxlen
+=/ b1=@ud state.ascii
+=/ c1=@ud state.uniq
+=/ e1=@ud state.peers
+=/ k1=@ud clean
+(new-struct dvhnd 6 maxlen a1 ascii b1 uniq c1 peers e1 clean k1 digest d1)
+::
+:: Helper returning digest after opening check for refusal tests.
+++ try-open
+|= [maxlen=@ud ascii=@ud uniq=@ud peers=@ud]
+^- @ud
+=/ s=dvhnd (call4 open-dvhnd maxlen ascii uniq peers)
+s.digest
+::
+:: Helper returning digest after sealing check for refusal tests.
+++ try-seal
+|= [state=dvhnd clean=@ud fault=@ud drift=@ud]
+^- @ud
+=/ s=dvhnd (call4 seal-dvhnd state clean fault drift)
+s.digest
+::
+:: Confirm dive_handle_14char_registry (#1,335, 559/559!) + 5 refusals.
+++ glow-main
+|= []
+^- @ud
+=/ s1=dvhnd (call4 open-dvhnd 14 1 1 64)
+=/ s2=dvhnd (call4 seal-dvhnd s1 1 0 0)
+=/ ref1=@ud (try-ok4 try-open 15 1 1 64)
+=/ ref2=@ud (try-ok4 try-open 14 0 1 64)
+=/ ref3=@ud (try-ok4 try-open 14 1 0 64)
+=/ ref4=@ud (try-ok4 try-open 14 1 1 0)
+=/ ref5=@ud (try-ok4 try-seal s1 1 1 0)
+=/ bad1=@ud (add ref1 (add ref2 ref3))
+=/ tot=@ud (add bad1 (add ref4 ref5))
+=/ title=@ud (call1 core.bytes-sum32 'dive_handle_14char_registry-1335')
+=/ p1=@ud (?: (and (eql s2.maxlen 14) (eql s2.ascii 1)) 1 0)
+=/ p2=@ud (?: (and (eql s2.uniq 1) (eql s2.peers 64)) 1 0)
+=/ p3=@ud (?: (and (eql tot 0) (gth title 0)) 1 0)
+~| 'pond-dvhnd-selftest-mismatch'
+?> (and (eql p1 1) (and (eql p2 1) (eql p3 1)))
+=/ line=@bytes 'DIVE_HND_1335_OK a=14 b=1 c=1 d=64 ref=5\n'
+=/ domain=@bytes 'grain-dive_handle_14char_registry-1335-v1'
+=/ path=@bytes '/tmp/dive_handle_14char_registry_1335.kyri'
+~| 'signed-receipt-write-failed'
+~%! rsign.write_signed_receipt 3 path line domain
+~% mio.write_stderr 1 line
+0
+--

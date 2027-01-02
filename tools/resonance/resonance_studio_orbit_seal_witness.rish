@@ -1,0 +1,27 @@
+# 20261230.170604-est -- Witness for Bion #1,262 (494/494):
+# Clear-Written Resonance 48 kHz Native Audio DAW Studio 9/9 Seal.
+
+let cli = "./tools/.build/grain-ww"
+let rye = "./languages/rye/bin/rye"
+let src = "modules/resonance/resonance_studio_orbit_seal.glow"
+let mir = "modules/resonance/rye/resonance_studio_orbit_seal.rye"
+let pen = "tools/.build/resonance_studio_orbit_seal_1262_pen"
+let bin = pen + "/resonance_studio_orbit_seal"
+let rcp = "/tmp/resonance_studio_orbit_seal_1262.kyri"
+
+assert (run [cli "tidyup" "check" src]).ok else "tidyup failed"
+assert (run [cli "glow" "lower" src "--check"]).ok else "mirror parity failed"
+let mk = "rm -rf " + pen + " " + rcp + " && mkdir -p " + pen
+assert (run ["sh" "-c" mk]).ok else "mk"
+let b = run [rye "build" mir ("-femit-bin=" + bin)]
+assert b.ok else ("build failed: " + b.err + b.out)
+let r = run [bin]
+assert r.ok else ("run failed: " + r.err + r.out)
+let out = r.out + r.err
+let want = "RESO_RSTUD_OK a=9 b=48000 c=3 d=216 ok=1 ref=5"
+assert (out contains want) else ("bad out: " + out)
+let chk = "test -s " + rcp + " && grep -q 'sig ' " + rcp
+assert (run ["sh" "-c" chk]).ok else "missing signed receipt"
+assert (run ["rm" "-f" rcp]).ok else "rm receipt"
+let msg = "GREEN: resonance_studio_orbit_seal -- #1,262 (494/494!) OK!"
+say msg

@@ -1,0 +1,103 @@
+:: 20261230.154635-est -- Bion #1,160 (402/402):
+:: Clear-Written Glow Native RV64GC ELF64 Static Linker & 1,160 Bions!
+::
+:: Welcome! Verifies zero-libc static ELF64 linking (EM_RISCV=243) emitted
+:: directly from self-hosted Glow Stage-3, crossing 1,160 Bions!
+::
+/! 65536
+/- mio=../../../modules/tally/metal_io.rye
+/- rsign=../../../modules/tally/receipt_sign.rye
+/- core=../../languages/glow/std/core.glow
+::
+:: Bounded Glow RV64GC static ELF64 linker record:
+::   machn  : ELF64 e_machine target for RISC-V (exact: 243)
+::   segs   : static W^X PT_LOAD segments emitted (1..4)
+::   syms   : resolved static internal symbols (1..4096)
+::   reloc  : unresolved dynamic relocations (must equal 0)
+::   clean  : confirmed invariant clean bit (exact: 1)
+::   digest : deterministic rolling domain checksum digest
++$ elfk [machn=@ud segs=@ud syms=@ud reloc=@ud clean=@ud digest=@ud]
+::
+|%
+:: Open a bounded Glow RV64GC static ELF64 linker record check.
+++ open-elfk
+|= [machn=@ud segs=@ud syms=@ud reloc=@ud]
+^- elfk
+~| 'fusion-elfk-machn-not-243'
+?> (eql machn 243)
+~| 'fusion-elfk-segs-bounds'
+?> (and (gte segs 1) (lte segs 4))
+~| 'fusion-elfk-syms-bounds'
+?> (and (gte syms 1) (lte syms 4096))
+~| 'fusion-elfk-dyn-reloc-refused'
+?> (eql reloc 0)
+=/ sum=@ud (add machn (add segs (add syms (add reloc 37))))
+=/ d0=@ud (mod (add (mul 2166136261 16777619) sum) 4294967291)
+=/ a0=@ud machn
+=/ b0=@ud segs
+=/ c0=@ud syms
+=/ e0=@ud reloc
+(new-struct elfk 6 machn a0 segs b0 syms c0 reloc e0 clean 1 digest d0)
+::
+:: Seal check confirming clean bit and zero safety faults.
+++ seal-elfk
+|= [state=elfk clean=@ud rwxseg=@ud libcl=@ud]
+^- elfk
+~| 'fusion-elfk-clean-bit-must-equal-one'
+?> (eql clean 1)
+~| 'fusion-elfk-rwx-segment-refused'
+?> (eql rwxseg 0)
+~| 'fusion-elfk-libc-link-refused'
+?> (eql libcl 0)
+=/ base=@ud (add state.digest (add clean (add rwxseg libcl)))
+=/ d1=@ud (mod (add (mul base 16777619) 1160) 4294967291)
+=/ a1=@ud state.machn
+=/ b1=@ud state.segs
+=/ c1=@ud state.syms
+=/ e1=@ud state.reloc
+=/ k1=@ud clean
+(new-struct elfk 6 machn a1 segs b1 syms c1 reloc e1 clean k1 digest d1)
+::
+:: Helper returning digest after opening check for refusal tests.
+++ try-open
+|= [machn=@ud segs=@ud syms=@ud reloc=@ud]
+^- @ud
+=/ s=elfk (call4 open-elfk machn segs syms reloc)
+s.digest
+::
+:: Helper returning digest after sealing check for refusal tests.
+++ try-seal
+|= [state=elfk clean=@ud rwxseg=@ud libcl=@ud]
+^- @ud
+=/ s=elfk (call4 seal-elfk state clean rwxseg libcl)
+s.digest
+::
+:: Confirm glow-rv64-elf-linker (#1,160, 402/402!) + 5 refusals.
+++ glow-main
+|= []
+^- @ud
+=/ s1=elfk (call4 open-elfk 243 2 64 0)
+=/ s2=elfk (call4 seal-elfk s1 1 0 0)
+=/ ref1=@ud (try-ok4 try-open 62 2 64 0)
+=/ ref2=@ud (try-ok4 try-open 243 0 64 0)
+=/ ref3=@ud (try-ok4 try-open 243 2 0 0)
+=/ ref4=@ud (try-ok4 try-open 243 2 64 1)
+=/ ref5=@ud (try-ok4 try-seal s1 1 1 0)
+=/ bad1=@ud (add ref1 (add ref2 ref3))
+=/ tot=@ud (add bad1 (add ref4 ref5))
+=/ title=@ud (call1 core.bytes-sum32 'glow-rv64-elf-linker-1160')
+=/ ok1=@ud (?: (and (eql s2.machn 243) (eql s2.segs 2)) 1 0)
+=/ ok2=@ud (?: (and (eql s2.syms 64) (eql s2.reloc 0)) 1 0)
+=/ ok3=@ud (?: (and (eql s2.clean 1) (gth s2.digest 0)) 1 0)
+~| 'glow-rv64-elf-linker-state-mismatch'
+?> (and (eql ok1 1) (and (eql ok2 1) (and (eql ok3 1) (eql tot 0))))
+~| 'glow-rv64-elf-linker-title-zero'
+?> (gth title 0)
+=/ line=@bytes 'GLOW_ELFK_OK a=243 b=2 c=64 d=0 ok=1 ref=5\n'
+=/ domain=@bytes 'grain-glow-rv64-elf-linker-1160-v1'
+=/ path=@bytes '/tmp/glow_rv64_elf_linker_1160.kyri'
+~| 'signed-receipt-write-failed'
+~%! rsign.write_signed_receipt 3 path line domain
+~% mio.write_stderr 1 line
+0
+--

@@ -1,0 +1,27 @@
+# 20261230.161118-est -- Witness for Bion #1,189 (428/428):
+# Clear-Written Skate 375-Peer 7-Storm Winterstorm Resilience Soak.
+
+let cli = "./tools/.build/grain-ww"
+let rye = "./languages/rye/bin/rye"
+let src = "modules/skate/skate_winterstorm_375_soak.glow"
+let mir = "modules/skate/rye/skate_winterstorm_375_soak.rye"
+let pen = "tools/.build/skate_winterstorm_375_soak_1189_pen"
+let bin = pen + "/skate_winterstorm_375_soak"
+let rcp = "/tmp/skate_winterstorm_375_soak_1189.kyri"
+
+assert (run [cli "tidyup" "check" src]).ok else "tidyup failed"
+assert (run [cli "glow" "lower" src "--check"]).ok else "mirror parity failed"
+let mk = "rm -rf " + pen + " " + rcp + " && mkdir -p " + pen
+assert (run ["sh" "-c" mk]).ok else "mk"
+let b = run [rye "build" mir ("-femit-bin=" + bin)]
+assert b.ok else ("build failed: " + b.err + b.out)
+let r = run [bin]
+assert r.ok else ("run failed: " + r.err + r.out)
+let out = r.out + r.err
+let want = "SKATE_SOAK_OK a=375 b=7 c=8192 d=0 ok=1 ref=5"
+assert (out contains want) else ("bad out: " + out)
+let chk = "test -s " + rcp + " && grep -q 'sig ' " + rcp
+assert (run ["sh" "-c" chk]).ok else "missing signed receipt"
+assert (run ["rm" "-f" rcp]).ok else "rm receipt"
+let msg = "GREEN: skate_winterstorm_375_soak -- #1,189 (428/428!) OK!"
+say msg

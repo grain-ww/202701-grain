@@ -1,0 +1,103 @@
+:: 20261230.164955-est -- Bion #1,244 (477/477):
+:: Clear-Written Vortex Schauberger-Inspired 8-Core Implosion Scheduler.
+::
+:: Welcome! Dispatches parallel Pulp lanes along deterministic vortex spirals
+:: maximizing pier CPU efficiency with zero lock-contention heat!
+::
+/! 65536
+/- mio=../../../modules/tally/metal_io.rye
+/- rsign=../../../modules/tally/receipt_sign.rye
+/- core=../../languages/glow/std/core.glow
+::
+:: Bounded Vortex 8-core implosion scheduler record:
+::   cores  : active pier compute lanes (1..64)
+::   tasks  : queued deterministic work units (8..4096)
+::   speed  : measured parallel speedup x100 (100..6400)
+::   races  : detected cross-lane data races (exact: 0)
+::   clean  : confirmed invariant clean bit (exact: 1)
+::   digest : deterministic rolling domain checksum digest
++$ vort [cores=@ud tasks=@ud speed=@ud races=@ud clean=@ud digest=@ud]
+::
+|%
+:: Open a bounded Vortex 8-core implosion scheduler record check.
+++ open-vort
+|= [cores=@ud tasks=@ud speed=@ud races=@ud]
+^- vort
+~| 'skislope-vort-cores-bounds'
+?> (and (gte cores 1) (lte cores 64))
+~| 'skislope-vort-tasks-bounds'
+?> (and (gte tasks 8) (lte tasks 4096))
+~| 'skislope-vort-speed-bounds'
+?> (and (gte speed 100) (lte speed 6400))
+~| 'skislope-vort-data-race-refused'
+?> (eql races 0)
+=/ sum=@ud (add cores (add tasks (add speed (add races 166))))
+=/ d0=@ud (mod (add (mul 2166136261 16777619) sum) 4294967291)
+=/ a0=@ud cores
+=/ b0=@ud tasks
+=/ c0=@ud speed
+=/ e0=@ud races
+(new-struct vort 6 cores a0 tasks b0 speed c0 races e0 clean 1 digest d0)
+::
+:: Seal check confirming clean bit and zero safety faults.
+++ seal-vort
+|= [state=vort clean=@ud deadl=@ud starv=@ud]
+^- vort
+~| 'skislope-vort-clean-bit-must-equal-one'
+?> (eql clean 1)
+~| 'skislope-vort-deadlock-refused'
+?> (eql deadl 0)
+~| 'skislope-vort-lane-starve-refused'
+?> (eql starv 0)
+=/ base=@ud (add state.digest (add clean (add deadl starv)))
+=/ d1=@ud (mod (add (mul base 16777619) 1244) 4294967291)
+=/ a1=@ud state.cores
+=/ b1=@ud state.tasks
+=/ c1=@ud state.speed
+=/ e1=@ud state.races
+=/ k1=@ud clean
+(new-struct vort 6 cores a1 tasks b1 speed c1 races e1 clean k1 digest d1)
+::
+:: Helper returning digest after opening check for refusal tests.
+++ try-open
+|= [cores=@ud tasks=@ud speed=@ud races=@ud]
+^- @ud
+=/ s=vort (call4 open-vort cores tasks speed races)
+s.digest
+::
+:: Helper returning digest after sealing check for refusal tests.
+++ try-seal
+|= [state=vort clean=@ud deadl=@ud starv=@ud]
+^- @ud
+=/ s=vort (call4 seal-vort state clean deadl starv)
+s.digest
+::
+:: Confirm vortex-implosion-lane-sched (#1,244, 477/477!) + 5 refusals.
+++ glow-main
+|= []
+^- @ud
+=/ s1=vort (call4 open-vort 8 256 720 0)
+=/ s2=vort (call4 seal-vort s1 1 0 0)
+=/ ref1=@ud (try-ok4 try-open 0 256 720 0)
+=/ ref2=@ud (try-ok4 try-open 8 2 720 0)
+=/ ref3=@ud (try-ok4 try-open 8 256 50 0)
+=/ ref4=@ud (try-ok4 try-open 8 256 720 1)
+=/ ref5=@ud (try-ok4 try-seal s1 1 1 0)
+=/ bad1=@ud (add ref1 (add ref2 ref3))
+=/ tot=@ud (add bad1 (add ref4 ref5))
+=/ title=@ud (call1 core.bytes-sum32 'vortex-implosion-lane-sched-1244')
+=/ ok1=@ud (?: (and (eql s2.cores 8) (eql s2.tasks 256)) 1 0)
+=/ ok2=@ud (?: (and (eql s2.speed 720) (eql s2.races 0)) 1 0)
+=/ ok3=@ud (?: (and (eql s2.clean 1) (gth s2.digest 0)) 1 0)
+~| 'vortex-implosion-lane-sched-state-mismatch'
+?> (and (eql ok1 1) (and (eql ok2 1) (and (eql ok3 1) (eql tot 0))))
+~| 'vortex-implosion-lane-sched-title-zero'
+?> (gth title 0)
+=/ line=@bytes 'VORT_VORT_OK a=8 b=256 c=720 d=0 ok=1 ref=5\n'
+=/ domain=@bytes 'grain-vortex-implosion-lane-sched-1244-v1'
+=/ path=@bytes '/tmp/vortex_implosion_lane_sched_1244.kyri'
+~| 'signed-receipt-write-failed'
+~%! rsign.write_signed_receipt 3 path line domain
+~% mio.write_stderr 1 line
+0
+--

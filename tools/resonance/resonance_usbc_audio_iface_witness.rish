@@ -1,0 +1,27 @@
+# 20261230.170559-est -- Witness for Bion #1,261 (493/493):
+# Clear-Written Resonance Zero-Libc USB-C Class-Compliant Audio Bridge.
+
+let cli = "./tools/.build/grain-ww"
+let rye = "./languages/rye/bin/rye"
+let src = "modules/resonance/resonance_usbc_audio_iface.glow"
+let mir = "modules/resonance/rye/resonance_usbc_audio_iface.rye"
+let pen = "tools/.build/resonance_usbc_audio_iface_1261_pen"
+let bin = pen + "/resonance_usbc_audio_iface"
+let rcp = "/tmp/resonance_usbc_audio_iface_1261.kyri"
+
+assert (run [cli "tidyup" "check" src]).ok else "tidyup failed"
+assert (run [cli "glow" "lower" src "--check"]).ok else "mirror parity failed"
+let mk = "rm -rf " + pen + " " + rcp + " && mkdir -p " + pen
+assert (run ["sh" "-c" mk]).ok else "mk"
+let b = run [rye "build" mir ("-femit-bin=" + bin)]
+assert b.ok else ("build failed: " + b.err + b.out)
+let r = run [bin]
+assert r.ok else ("run failed: " + r.err + r.out)
+let out = r.out + r.err
+let want = "RESO_UAUD_OK a=4 b=4 c=4 d=0 ok=1 ref=5"
+assert (out contains want) else ("bad out: " + out)
+let chk = "test -s " + rcp + " && grep -q 'sig ' " + rcp
+assert (run ["sh" "-c" chk]).ok else "missing signed receipt"
+assert (run ["rm" "-f" rcp]).ok else "rm receipt"
+let msg = "GREEN: resonance_usbc_audio_iface -- #1,261 (493/493!) OK!"
+say msg

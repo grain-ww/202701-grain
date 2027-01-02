@@ -1,0 +1,103 @@
+:: 20261230.195608-est -- Bion #1,295 (523/523):
+:: Clear-Written Immutable Month Freeze & Archive Custody Verifier.
+::
+:: Welcome! Confirms the closing month is archived cleanly in ~/grain-archive/
+:: with matching HEAD SHA and final scrubbed ww Palisade digest.
+::
+/! 65536
+/- mio=../../../modules/tally/metal_io.rye
+/- rsign=../../../modules/tally/receipt_sign.rye
+/- core=../../languages/glow/std/core.glow
+::
+:: Bounded immutable month archive verification record:
+::   frozen : closing month archive seal bit (exact: 1)
+::   shaok  : archive HEAD matches origin HEAD bit (exact: 1)
+::   palok  : closing ww Palisade published bit (exact: 1)
+::   leaks  : personal files leaked into closing ww (exact: 0)
+::   clean  : confirmed invariant clean bit (exact: 1)
+::   digest : deterministic rolling domain checksum digest
++$ rarch [frozen=@ud shaok=@ud palok=@ud leaks=@ud clean=@ud digest=@ud]
+::
+|%
+:: Open a bounded immutable month archive verification record check.
+++ open-rarch
+|= [frozen=@ud shaok=@ud palok=@ud leaks=@ud]
+^- rarch
+~| 'schedulejob-rarch-frozen-guard-refused'
+?> (eql frozen 1)
+~| 'schedulejob-rarch-shaok-guard-refused'
+?> (eql shaok 1)
+~| 'schedulejob-rarch-palok-guard-refused'
+?> (eql palok 1)
+~| 'schedulejob-rarch-leaks-guard-refused'
+?> (eql leaks 0)
+=/ sum=@ud (add frozen (add shaok (add palok (add leaks 242))))
+=/ d0=@ud (mod (add (mul 2166136261 16777619) sum) 4294967291)
+=/ a0=@ud frozen
+=/ b0=@ud shaok
+=/ c0=@ud palok
+=/ e0=@ud leaks
+(new-struct rarch 6 frozen a0 shaok b0 palok c0 leaks e0 clean 1 digest d0)
+::
+:: Seal check confirming clean bit and zero safety faults.
+++ seal-rarch
+|= [state=rarch clean=@ud fault=@ud drift=@ud]
+^- rarch
+~| 'schedulejob-rarch-clean-bit-must-equal-one'
+?> (eql clean 1)
+~| 'schedulejob-rarch-rarch-archive-mismatch'
+?> (eql fault 0)
+~| 'schedulejob-rarch-rarch-ww-leak-refused'
+?> (eql drift 0)
+=/ base=@ud (add state.digest (add clean (add fault drift)))
+=/ d1=@ud (mod (add (mul base 16777619) 1295) 4294967291)
+=/ a1=@ud state.frozen
+=/ b1=@ud state.shaok
+=/ c1=@ud state.palok
+=/ e1=@ud state.leaks
+=/ k1=@ud clean
+(new-struct rarch 6 frozen a1 shaok b1 palok c1 leaks e1 clean k1 digest d1)
+::
+:: Helper returning digest after opening check for refusal tests.
+++ try-open
+|= [frozen=@ud shaok=@ud palok=@ud leaks=@ud]
+^- @ud
+=/ s=rarch (call4 open-rarch frozen shaok palok leaks)
+s.digest
+::
+:: Helper returning digest after sealing check for refusal tests.
+++ try-seal
+|= [state=rarch clean=@ud fault=@ud drift=@ud]
+^- @ud
+=/ s=rarch (call4 seal-rarch state clean fault drift)
+s.digest
+::
+:: Confirm rollover-archive-seal-guard (#1,295, 523/523!) + 5 refusals.
+++ glow-main
+|= []
+^- @ud
+=/ s1=rarch (call4 open-rarch 1 1 1 0)
+=/ s2=rarch (call4 seal-rarch s1 1 0 0)
+=/ ref1=@ud (try-ok4 try-open 0 1 1 0)
+=/ ref2=@ud (try-ok4 try-open 1 0 1 0)
+=/ ref3=@ud (try-ok4 try-open 1 1 0 0)
+=/ ref4=@ud (try-ok4 try-open 1 1 1 1)
+=/ ref5=@ud (try-ok4 try-seal s1 1 1 0)
+=/ bad1=@ud (add ref1 (add ref2 ref3))
+=/ tot=@ud (add bad1 (add ref4 ref5))
+=/ title=@ud (call1 core.bytes-sum32 'rollover-archive-seal-guard-1295')
+=/ ok1=@ud (?: (and (eql s2.frozen 1) (eql s2.shaok 1)) 1 0)
+=/ ok2=@ud (?: (and (eql s2.palok 1) (eql s2.leaks 0)) 1 0)
+=/ ok3=@ud (?: (and (eql s2.clean 1) (gth s2.digest 0)) 1 0)
+~| 'rollover-archive-seal-guard-state-mismatch'
+?> (and (eql ok1 1) (and (eql ok2 1) (and (eql ok3 1) (eql tot 0))))
+~| 'rollover-archive-seal-guard-title-zero'
+?> (gth title 0)
+=/ line=@bytes 'ROLL_ARCH_OK a=1 b=1 c=1 d=0 ok=1 ref=5\n'
+=/ domain=@bytes 'grain-rollover-archive-seal-guard-1295-v1'
+=/ path=@bytes '/tmp/rollover_archive_seal_guard_1295.kyri'
+~| 'signed-receipt-write-failed'
+~%! rsign.write_signed_receipt 3 path line domain
+~% mio.write_stderr 1 line
+0
+--

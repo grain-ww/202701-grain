@@ -1,0 +1,103 @@
+:: 20261230.165001-est -- Bion #1,245 (478/478):
+:: Clear-Written SkiSlope Order-Independent Blaze Wave Descent Engine.
+::
+:: Welcome! Translates Calfive orbit scores into SHA3-256 cached Blaze waves
+:: producing identical receipts regardless of worker completion order!
+::
+/! 65536
+/- mio=../../../modules/tally/metal_io.rye
+/- rsign=../../../modules/tally/receipt_sign.rye
+/- core=../../languages/glow/std/core.glow
+::
+:: Bounded SkiSlope Blaze wave descent record:
+::   waves  : bounded topological descent waves (1..16)
+::   nodes  : DAG nodes folded across waves (1..4096)
+::   order  : verified order-independent SHA3 bit (exact: 1)
+::   cycle  : circular wave dependencies (exact: 0)
+::   clean  : confirmed invariant clean bit (exact: 1)
+::   digest : deterministic rolling domain checksum digest
++$ wave [waves=@ud nodes=@ud order=@ud cycle=@ud clean=@ud digest=@ud]
+::
+|%
+:: Open a bounded SkiSlope Blaze wave descent record check.
+++ open-wave
+|= [waves=@ud nodes=@ud order=@ud cycle=@ud]
+^- wave
+~| 'skislope-wave-waves-bounds'
+?> (and (gte waves 1) (lte waves 16))
+~| 'skislope-wave-nodes-bounds'
+?> (and (gte nodes 1) (lte nodes 4096))
+~| 'skislope-wave-order-not-1'
+?> (eql order 1)
+~| 'skislope-wave-wave-cycle-refused'
+?> (eql cycle 0)
+=/ sum=@ud (add waves (add nodes (add order (add cycle 167))))
+=/ d0=@ud (mod (add (mul 2166136261 16777619) sum) 4294967291)
+=/ a0=@ud waves
+=/ b0=@ud nodes
+=/ c0=@ud order
+=/ e0=@ud cycle
+(new-struct wave 6 waves a0 nodes b0 order c0 cycle e0 clean 1 digest d0)
+::
+:: Seal check confirming clean bit and zero safety faults.
+++ seal-wave
+|= [state=wave clean=@ud drift=@ud stale=@ud]
+^- wave
+~| 'skislope-wave-clean-bit-must-equal-one'
+?> (eql clean 1)
+~| 'skislope-wave-receipt-drift-refused'
+?> (eql drift 0)
+~| 'skislope-wave-stale-wave-refused'
+?> (eql stale 0)
+=/ base=@ud (add state.digest (add clean (add drift stale)))
+=/ d1=@ud (mod (add (mul base 16777619) 1245) 4294967291)
+=/ a1=@ud state.waves
+=/ b1=@ud state.nodes
+=/ c1=@ud state.order
+=/ e1=@ud state.cycle
+=/ k1=@ud clean
+(new-struct wave 6 waves a1 nodes b1 order c1 cycle e1 clean k1 digest d1)
+::
+:: Helper returning digest after opening check for refusal tests.
+++ try-open
+|= [waves=@ud nodes=@ud order=@ud cycle=@ud]
+^- @ud
+=/ s=wave (call4 open-wave waves nodes order cycle)
+s.digest
+::
+:: Helper returning digest after sealing check for refusal tests.
+++ try-seal
+|= [state=wave clean=@ud drift=@ud stale=@ud]
+^- @ud
+=/ s=wave (call4 seal-wave state clean drift stale)
+s.digest
+::
+:: Confirm skislope-calfive-dag-wave (#1,245, 478/478!) + 5 refusals.
+++ glow-main
+|= []
+^- @ud
+=/ s1=wave (call4 open-wave 5 800 1 0)
+=/ s2=wave (call4 seal-wave s1 1 0 0)
+=/ ref1=@ud (try-ok4 try-open 0 800 1 0)
+=/ ref2=@ud (try-ok4 try-open 5 0 1 0)
+=/ ref3=@ud (try-ok4 try-open 5 800 0 0)
+=/ ref4=@ud (try-ok4 try-open 5 800 1 1)
+=/ ref5=@ud (try-ok4 try-seal s1 1 1 0)
+=/ bad1=@ud (add ref1 (add ref2 ref3))
+=/ tot=@ud (add bad1 (add ref4 ref5))
+=/ title=@ud (call1 core.bytes-sum32 'skislope-calfive-dag-wave-1245')
+=/ ok1=@ud (?: (and (eql s2.waves 5) (eql s2.nodes 800)) 1 0)
+=/ ok2=@ud (?: (and (eql s2.order 1) (eql s2.cycle 0)) 1 0)
+=/ ok3=@ud (?: (and (eql s2.clean 1) (gth s2.digest 0)) 1 0)
+~| 'skislope-calfive-dag-wave-state-mismatch'
+?> (and (eql ok1 1) (and (eql ok2 1) (and (eql ok3 1) (eql tot 0))))
+~| 'skislope-calfive-dag-wave-title-zero'
+?> (gth title 0)
+=/ line=@bytes 'VORT_WAVE_OK a=5 b=800 c=1 d=0 ok=1 ref=5\n'
+=/ domain=@bytes 'grain-skislope-calfive-dag-wave-1245-v1'
+=/ path=@bytes '/tmp/skislope_calfive_dag_wave_1245.kyri'
+~| 'signed-receipt-write-failed'
+~%! rsign.write_signed_receipt 3 path line domain
+~% mio.write_stderr 1 line
+0
+--

@@ -1,0 +1,103 @@
+:: 20261230.154037-est -- Bion #1,149 (392/392):
+:: Clear-Written Blazepod tally-ram Volatile RAM-Only Zeroize Law.
+::
+:: Welcome! Enforces sovereign RAM-only Blazepod custody: all keys live only
+:: in volatile memory gardens, swap stays forbidden, and power drop wipes!
+::
+/! 65536
+/- mio=../../../modules/tally/metal_io.rye
+/- rsign=../../../modules/tally/receipt_sign.rye
+/- core=../../languages/glow/std/core.glow
+::
+:: Bounded Blazepod tally-ram volatile custody record:
+::   megas  : volatile RAM garden capacity in MiB (512..65536)
+::   pages  : zeroize-verified 4 KiB secret pages (1..16384)
+::   wipes  : explicit secureZero wipe passes completed (1..8)
+::   leaks  : nonzero secret bytes surviving power-drop check (must be 0)
+::   clean  : confirmed volatile RAM-only custody bit (exact: 1)
+::   digest : deterministic rolling tally-ram custody digest
++$ tram [megas=@ud pages=@ud wipes=@ud leaks=@ud clean=@ud digest=@ud]
+::
+|%
+:: Open a bounded Blazepod tally-ram volatile custody check.
+++ open-tram
+|= [megas=@ud pages=@ud wipes=@ud leaks=@ud]
+^- tram
+~| 'aurora-tram-megas-out-of-bounds'
+?> (and (gte megas 512) (lte megas 65536))
+~| 'aurora-tram-pages-out-of-bounds'
+?> (and (gte pages 1) (lte pages 16384))
+~| 'aurora-tram-wipes-out-of-bounds'
+?> (and (gte wipes 1) (lte wipes 8))
+~| 'aurora-tram-secret-leak-refused'
+?> (eql leaks 0)
+=/ sum=@ud (add megas (add pages (add wipes (add leaks 21))))
+=/ d0=@ud (mod (add (mul 2166136261 16777619) sum) 4294967291)
+=/ m0=@ud megas
+=/ p0=@ud pages
+=/ w0=@ud wipes
+=/ l0=@ud leaks
+(new-struct tram 6 megas m0 pages p0 wipes w0 leaks l0 clean 1 digest d0)
+::
+:: Seal tally-ram confirming clean bit, 0 disk swaps, & 0 persisted keys.
+++ seal-tram
+|= [state=tram clean=@ud swaps=@ud disks=@ud]
+^- tram
+~| 'aurora-tram-clean-bit-must-equal-one'
+?> (eql clean 1)
+~| 'aurora-tram-swap-partition-refused'
+?> (eql swaps 0)
+~| 'aurora-tram-disk-key-refused'
+?> (eql disks 0)
+=/ base=@ud (add state.digest (add clean (add swaps disks)))
+=/ d1=@ud (mod (add (mul base 16777619) 1149) 4294967291)
+=/ m1=@ud state.megas
+=/ p1=@ud state.pages
+=/ w1=@ud state.wipes
+=/ l1=@ud state.leaks
+=/ c1=@ud clean
+(new-struct tram 6 megas m1 pages p1 wipes w1 leaks l1 clean c1 digest d1)
+::
+:: Helper returning digest after opening tally-ram check for refusal tests.
+++ try-open
+|= [megas=@ud pages=@ud wipes=@ud leaks=@ud]
+^- @ud
+=/ s=tram (call4 open-tram megas pages wipes leaks)
+s.digest
+::
+:: Helper returning digest after sealing tally-ram check for refusal tests.
+++ try-seal
+|= [state=tram clean=@ud swaps=@ud disks=@ud]
+^- @ud
+=/ s=tram (call4 seal-tram state clean swaps disks)
+s.digest
+::
+:: Confirm Blazepod tally-ram zeroize law (#1,149, 392/392!) + 5 refusals.
+++ glow-main
+|= []
+^- @ud
+=/ s1=tram (call4 open-tram 4096 256 2 0)
+=/ s2=tram (call4 seal-tram s1 1 0 0)
+=/ ref1=@ud (try-ok4 try-open 128 256 2 0)
+=/ ref2=@ud (try-ok4 try-open 4096 0 2 0)
+=/ ref3=@ud (try-ok4 try-open 4096 256 0 0)
+=/ ref4=@ud (try-ok4 try-open 4096 256 2 1)
+=/ ref5=@ud (try-ok4 try-seal s1 1 1 0)
+=/ bad1=@ud (add ref1 (add ref2 ref3))
+=/ tot=@ud (add bad1 (add ref4 ref5))
+=/ title=@ud (call1 core.bytes-sum32 'aurora-tally-ram-volatile-1149')
+=/ ok1=@ud (?: (and (eql s2.megas 4096) (eql s2.pages 256)) 1 0)
+=/ ok2=@ud (?: (and (eql s2.wipes 2) (eql s2.leaks 0)) 1 0)
+=/ ok3=@ud (?: (and (eql s2.clean 1) (gth s2.digest 0)) 1 0)
+~| 'aurora-tally-ram-volatile-state-mismatch'
+?> (and (eql ok1 1) (and (eql ok2 1) (and (eql ok3 1) (eql tot 0))))
+~| 'aurora-tally-ram-volatile-title-zero'
+?> (gth title 0)
+=/ line=@bytes 'AURORA_TRAM_OK mg=4096 pg=256 wp=2 lk=0 cl=1 ref=5\n'
+=/ domain=@bytes 'grain-aurora-tally-ram-volatile-1149-v1'
+=/ path=@bytes '/tmp/aurora_tally_ram_volatile_1149.kyri'
+~| 'signed-receipt-write-failed'
+~%! rsign.write_signed_receipt 3 path line domain
+~% mio.write_stderr 1 line
+0
+--

@@ -1,0 +1,27 @@
+# 20261230.154630-est -- Witness for Bion #1,159 (401/401):
+# Clear-Written Glow Compile-Time TAME Loop & Garden Ceiling Verifier.
+
+let cli = "./tools/.build/grain-ww"
+let rye = "./languages/rye/bin/rye"
+let src = "modules/fusion/glow_tame_bound_verifier.glow"
+let mir = "modules/fusion/rye/glow_tame_bound_verifier.rye"
+let pen = "tools/.build/glow_tame_bound_verifier_1159_pen"
+let bin = pen + "/glow_tame_bound_verifier"
+let rcp = "/tmp/glow_tame_bound_verifier_1159.kyri"
+
+assert (run [cli "tidyup" "check" src]).ok else "tidyup failed"
+assert (run [cli "glow" "lower" src "--check"]).ok else "mirror parity failed"
+let mk = "rm -rf " + pen + " " + rcp + " && mkdir -p " + pen
+assert (run ["sh" "-c" mk]).ok else "mk"
+let b = run [rye "build" mir ("-femit-bin=" + bin)]
+assert b.ok else ("build failed: " + b.err + b.out)
+let r = run [bin]
+assert r.ok else ("run failed: " + r.err + r.out)
+let out = r.out + r.err
+let want = "GLOW_TAME_OK a=32 b=65536 c=16384 d=0 ok=1 ref=5"
+assert (out contains want) else ("bad out: " + out)
+let chk = "test -s " + rcp + " && grep -q 'sig ' " + rcp
+assert (run ["sh" "-c" chk]).ok else "missing signed receipt"
+assert (run ["rm" "-f" rcp]).ok else "rm receipt"
+let msg = "GREEN: glow_tame_bound_verifier -- #1,159 (401/401!) OK!"
+say msg

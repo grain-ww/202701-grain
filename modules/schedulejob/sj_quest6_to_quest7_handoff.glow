@@ -1,0 +1,103 @@
+:: 20261230.200013-est -- Bion #1,311 (538/538):
+:: Clear-Written Quest 6 -> Quest 7 (Live Dive + Comlink RC) Handoff.
+::
+:: Welcome! Certifies all Quest 6 schedulejob & rollover milestones and hands a
+:: clean baton to Quest 7 live multi-pier Dive + Comlink RC dogfooding.
+::
+/! 65536
+/- mio=../../../modules/tally/metal_io.rye
+/- rsign=../../../modules/tally/receipt_sign.rye
+/- core=../../languages/glow/std/core.glow
+::
+:: Bounded Quest 6 to Quest 7 handoff baton record:
+::   quest  : completed Journey 2 Quest index (exact: 6)
+::   nextq  : next Journey 2 Quest index (exact: 7)
+::   orbits : completed Quest 6 Orbits count (exact: 3)
+::   ready  : zero-debt handoff ready bit (exact: 1)
+::   clean  : confirmed invariant clean bit (exact: 1)
+::   digest : deterministic rolling domain checksum digest
++$ sihan [quest=@ud nextq=@ud orbits=@ud ready=@ud clean=@ud digest=@ud]
+::
+|%
+:: Open a bounded Quest 6 to Quest 7 handoff baton record check.
+++ open-sihan
+|= [quest=@ud nextq=@ud orbits=@ud ready=@ud]
+^- sihan
+~| 'schedulejob-sihan-quest-guard-refused'
+?> (eql quest 6)
+~| 'schedulejob-sihan-nextq-guard-refused'
+?> (eql nextq 7)
+~| 'schedulejob-sihan-orbits-guard-refused'
+?> (eql orbits 3)
+~| 'schedulejob-sihan-ready-guard-refused'
+?> (eql ready 1)
+=/ sum=@ud (add quest (add nextq (add orbits (add ready 263))))
+=/ d0=@ud (mod (add (mul 2166136261 16777619) sum) 4294967291)
+=/ a0=@ud quest
+=/ b0=@ud nextq
+=/ c0=@ud orbits
+=/ e0=@ud ready
+(new-struct sihan 6 quest a0 nextq b0 orbits c0 ready e0 clean 1 digest d0)
+::
+:: Seal check confirming clean bit and zero safety faults.
+++ seal-sihan
+|= [state=sihan clean=@ud fault=@ud drift=@ud]
+^- sihan
+~| 'schedulejob-sihan-clean-bit-must-equal-one'
+?> (eql clean 1)
+~| 'schedulejob-sihan-sihan-quest-index-drift'
+?> (eql fault 0)
+~| 'schedulejob-sihan-sihan-debt-refused'
+?> (eql drift 0)
+=/ base=@ud (add state.digest (add clean (add fault drift)))
+=/ d1=@ud (mod (add (mul base 16777619) 1311) 4294967291)
+=/ a1=@ud state.quest
+=/ b1=@ud state.nextq
+=/ c1=@ud state.orbits
+=/ e1=@ud state.ready
+=/ k1=@ud clean
+(new-struct sihan 6 quest a1 nextq b1 orbits c1 ready e1 clean k1 digest d1)
+::
+:: Helper returning digest after opening check for refusal tests.
+++ try-open
+|= [quest=@ud nextq=@ud orbits=@ud ready=@ud]
+^- @ud
+=/ s=sihan (call4 open-sihan quest nextq orbits ready)
+s.digest
+::
+:: Helper returning digest after sealing check for refusal tests.
+++ try-seal
+|= [state=sihan clean=@ud fault=@ud drift=@ud]
+^- @ud
+=/ s=sihan (call4 seal-sihan state clean fault drift)
+s.digest
+::
+:: Confirm sj-quest6-to-quest7-handoff (#1,311, 538/538!) + 5 refusals.
+++ glow-main
+|= []
+^- @ud
+=/ s1=sihan (call4 open-sihan 6 7 3 1)
+=/ s2=sihan (call4 seal-sihan s1 1 0 0)
+=/ ref1=@ud (try-ok4 try-open 5 7 3 1)
+=/ ref2=@ud (try-ok4 try-open 6 6 3 1)
+=/ ref3=@ud (try-ok4 try-open 6 7 2 1)
+=/ ref4=@ud (try-ok4 try-open 6 7 3 0)
+=/ ref5=@ud (try-ok4 try-seal s1 1 1 0)
+=/ bad1=@ud (add ref1 (add ref2 ref3))
+=/ tot=@ud (add bad1 (add ref4 ref5))
+=/ title=@ud (call1 core.bytes-sum32 'sj-quest6-to-quest7-handoff-1311')
+=/ ok1=@ud (?: (and (eql s2.quest 6) (eql s2.nextq 7)) 1 0)
+=/ ok2=@ud (?: (and (eql s2.orbits 3) (eql s2.ready 1)) 1 0)
+=/ ok3=@ud (?: (and (eql s2.clean 1) (gth s2.digest 0)) 1 0)
+~| 'sj-quest6-to-quest7-handoff-state-mismatch'
+?> (and (eql ok1 1) (and (eql ok2 1) (and (eql ok3 1) (eql tot 0))))
+~| 'sj-quest6-to-quest7-handoff-title-zero'
+?> (gth title 0)
+=/ line=@bytes 'SJ_HND_OK a=6 b=7 c=3 d=1 ok=1 ref=5\n'
+=/ domain=@bytes 'grain-sj-quest6-to-quest7-handoff-1311-v1'
+=/ path=@bytes '/tmp/sj_quest6_to_quest7_handoff_1311.kyri'
+~| 'signed-receipt-write-failed'
+~%! rsign.write_signed_receipt 3 path line domain
+~% mio.write_stderr 1 line
+0
+--

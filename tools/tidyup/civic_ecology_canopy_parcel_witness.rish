@@ -1,0 +1,27 @@
+# 20261230.170839-est -- Witness for Bion #1,266 (497/497):
+# Clear-Written Civic Ecology Canopy Hydrology & Biocyclic Soil Parcel.
+
+let cli = "./tools/.build/grain-ww"
+let rye = "./languages/rye/bin/rye"
+let src = "modules/tidyup/civic_ecology_canopy_parcel.glow"
+let mir = "modules/tidyup/rye/civic_ecology_canopy_parcel.rye"
+let pen = "tools/.build/civic_ecology_canopy_parcel_1266_pen"
+let bin = pen + "/civic_ecology_canopy_parcel"
+let rcp = "/tmp/civic_ecology_canopy_parcel_1266.kyri"
+
+assert (run [cli "tidyup" "check" src]).ok else "tidyup failed"
+assert (run [cli "glow" "lower" src "--check"]).ok else "mirror parity failed"
+let mk = "rm -rf " + pen + " " + rcp + " && mkdir -p " + pen
+assert (run ["sh" "-c" mk]).ok else "mk"
+let b = run [rye "build" mir ("-femit-bin=" + bin)]
+assert b.ok else ("build failed: " + b.err + b.out)
+let r = run [bin]
+assert r.ok else ("run failed: " + r.err + r.out)
+let out = r.out + r.err
+let want = "LIB_ECOL_OK a=32 b=1100 c=65 d=0 ok=1 ref=5"
+assert (out contains want) else ("bad out: " + out)
+let chk = "test -s " + rcp + " && grep -q 'sig ' " + rcp
+assert (run ["sh" "-c" chk]).ok else "missing signed receipt"
+assert (run ["rm" "-f" rcp]).ok else "rm receipt"
+let msg = "GREEN: civic_ecology_canopy_parcel -- #1,266 (497/497!) OK!"
+say msg

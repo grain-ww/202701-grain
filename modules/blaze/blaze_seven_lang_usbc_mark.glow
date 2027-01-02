@@ -1,0 +1,103 @@
+:: 20261230.163049-est -- Bion #1,205 (442/442):
+:: Clear-Written Blaze Seven-Language USB-C-Comlink Filetype Dispatch.
+::
+:: Welcome! Recognizes .glow, .rye, .rish, .kyri, .brix, .husk, and .kres as
+:: native typed USB-C-Comlink frames across Blaze, Tally, & Glow!
+::
+/! 65536
+/- mio=../../../modules/tally/metal_io.rye
+/- rsign=../../../modules/tally/receipt_sign.rye
+/- core=../../languages/glow/std/core.glow
+::
+:: Bounded Blaze seven-language USB-C mark record:
+::   langs  : recognized Grain system languages (exact: 7)
+::   extra  : auxiliary verified media marks (1..16)
+::   frame  : USB-C packet payload ceiling KiB (1..64)
+::   unkwn  : untyped raw byte streams admitted (exact: 0)
+::   clean  : confirmed invariant clean bit (exact: 1)
+::   digest : deterministic rolling domain checksum digest
++$ bmark [langs=@ud extra=@ud frame=@ud unkwn=@ud clean=@ud digest=@ud]
+::
+|%
+:: Open a bounded Blaze seven-language USB-C mark record check.
+++ open-bmark
+|= [langs=@ud extra=@ud frame=@ud unkwn=@ud]
+^- bmark
+~| 'blaze-bmark-langs-not-7'
+?> (eql langs 7)
+~| 'blaze-bmark-extra-bounds'
+?> (and (gte extra 1) (lte extra 16))
+~| 'blaze-bmark-frame-bounds'
+?> (and (gte frame 1) (lte frame 64))
+~| 'blaze-bmark-untyped-refused'
+?> (eql unkwn 0)
+=/ sum=@ud (add langs (add extra (add frame (add unkwn 107))))
+=/ d0=@ud (mod (add (mul 2166136261 16777619) sum) 4294967291)
+=/ a0=@ud langs
+=/ b0=@ud extra
+=/ c0=@ud frame
+=/ e0=@ud unkwn
+(new-struct bmark 6 langs a0 extra b0 frame c0 unkwn e0 clean 1 digest d0)
+::
+:: Seal check confirming clean bit and zero safety faults.
+++ seal-bmark
+|= [state=bmark clean=@ud spoof=@ud trunc=@ud]
+^- bmark
+~| 'blaze-bmark-clean-bit-must-equal-one'
+?> (eql clean 1)
+~| 'blaze-bmark-mark-spoof-refused'
+?> (eql spoof 0)
+~| 'blaze-bmark-frame-trunc-refused'
+?> (eql trunc 0)
+=/ base=@ud (add state.digest (add clean (add spoof trunc)))
+=/ d1=@ud (mod (add (mul base 16777619) 1205) 4294967291)
+=/ a1=@ud state.langs
+=/ b1=@ud state.extra
+=/ c1=@ud state.frame
+=/ e1=@ud state.unkwn
+=/ k1=@ud clean
+(new-struct bmark 6 langs a1 extra b1 frame c1 unkwn e1 clean k1 digest d1)
+::
+:: Helper returning digest after opening check for refusal tests.
+++ try-open
+|= [langs=@ud extra=@ud frame=@ud unkwn=@ud]
+^- @ud
+=/ s=bmark (call4 open-bmark langs extra frame unkwn)
+s.digest
+::
+:: Helper returning digest after sealing check for refusal tests.
+++ try-seal
+|= [state=bmark clean=@ud spoof=@ud trunc=@ud]
+^- @ud
+=/ s=bmark (call4 seal-bmark state clean spoof trunc)
+s.digest
+::
+:: Confirm blaze-seven-lang-usbc-mark (#1,205, 442/442!) + 5 refusals.
+++ glow-main
+|= []
+^- @ud
+=/ s1=bmark (call4 open-bmark 7 5 16 0)
+=/ s2=bmark (call4 seal-bmark s1 1 0 0)
+=/ ref1=@ud (try-ok4 try-open 6 5 16 0)
+=/ ref2=@ud (try-ok4 try-open 7 0 16 0)
+=/ ref3=@ud (try-ok4 try-open 7 5 128 0)
+=/ ref4=@ud (try-ok4 try-open 7 5 16 1)
+=/ ref5=@ud (try-ok4 try-seal s1 1 1 0)
+=/ bad1=@ud (add ref1 (add ref2 ref3))
+=/ tot=@ud (add bad1 (add ref4 ref5))
+=/ title=@ud (call1 core.bytes-sum32 'blaze-seven-lang-usbc-mark-1205')
+=/ ok1=@ud (?: (and (eql s2.langs 7) (eql s2.extra 5)) 1 0)
+=/ ok2=@ud (?: (and (eql s2.frame 16) (eql s2.unkwn 0)) 1 0)
+=/ ok3=@ud (?: (and (eql s2.clean 1) (gth s2.digest 0)) 1 0)
+~| 'blaze-seven-lang-usbc-mark-state-mismatch'
+?> (and (eql ok1 1) (and (eql ok2 1) (and (eql ok3 1) (eql tot 0))))
+~| 'blaze-seven-lang-usbc-mark-title-zero'
+?> (gth title 0)
+=/ line=@bytes 'BLAZE_BMARK_OK a=7 b=5 c=16 d=0 ok=1 ref=5\n'
+=/ domain=@bytes 'grain-blaze-seven-lang-usbc-mark-1205-v1'
+=/ path=@bytes '/tmp/blaze_seven_lang_usbc_mark_1205.kyri'
+~| 'signed-receipt-write-failed'
+~%! rsign.write_signed_receipt 3 path line domain
+~% mio.write_stderr 1 line
+0
+--

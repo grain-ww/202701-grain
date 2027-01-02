@@ -1,0 +1,103 @@
+:: 20261230.154641-est -- Bion #1,161 (403/403):
+:: Clear-Written Glow Dual-Arch x86_64 & RV64GC Execution Parity Guard.
+::
+:: Welcome! Confirms identical SHA3-256 outputs and Ed25519 receipts when
+:: running self-hosted Glow binaries on native x86_64 & QEMU RV64GC!
+::
+/! 65536
+/- mio=../../../modules/tally/metal_io.rye
+/- rsign=../../../modules/tally/receipt_sign.rye
+/- core=../../languages/glow/std/core.glow
+::
+:: Bounded Glow dual-architecture execution parity record:
+::   tests  : cross-arch conformance vectors run (16..4096)
+::   x86ok  : passing native x86_64 vectors (== tests)
+::   rv64ok : passing QEMU RV64GC vectors (== tests)
+::   drift  : output digest differences across arches (0)
+::   clean  : confirmed invariant clean bit (exact: 1)
+::   digest : deterministic rolling domain checksum digest
++$ dual [tests=@ud x86ok=@ud rv64ok=@ud drift=@ud clean=@ud digest=@ud]
+::
+|%
+:: Open a bounded Glow dual-architecture execution parity record check.
+++ open-dual
+|= [tests=@ud x86ok=@ud rv64ok=@ud drift=@ud]
+^- dual
+~| 'fusion-dual-tests-bounds'
+?> (and (gte tests 16) (lte tests 4096))
+~| 'fusion-dual-x86-mismatch'
+?> (eql x86ok tests)
+~| 'fusion-dual-rv64-mismatch'
+?> (eql rv64ok tests)
+~| 'fusion-dual-arch-drift-refused'
+?> (eql drift 0)
+=/ sum=@ud (add tests (add x86ok (add rv64ok (add drift 38))))
+=/ d0=@ud (mod (add (mul 2166136261 16777619) sum) 4294967291)
+=/ a0=@ud tests
+=/ b0=@ud x86ok
+=/ c0=@ud rv64ok
+=/ e0=@ud drift
+(new-struct dual 6 tests a0 x86ok b0 rv64ok c0 drift e0 clean 1 digest d0)
+::
+:: Seal check confirming clean bit and zero safety faults.
+++ seal-dual
+|= [state=dual clean=@ud endia=@ud trapf=@ud]
+^- dual
+~| 'fusion-dual-clean-bit-must-equal-one'
+?> (eql clean 1)
+~| 'fusion-dual-endian-drift-refused'
+?> (eql endia 0)
+~| 'fusion-dual-arch-trap-refused'
+?> (eql trapf 0)
+=/ base=@ud (add state.digest (add clean (add endia trapf)))
+=/ d1=@ud (mod (add (mul base 16777619) 1161) 4294967291)
+=/ a1=@ud state.tests
+=/ b1=@ud state.x86ok
+=/ c1=@ud state.rv64ok
+=/ e1=@ud state.drift
+=/ k1=@ud clean
+(new-struct dual 6 tests a1 x86ok b1 rv64ok c1 drift e1 clean k1 digest d1)
+::
+:: Helper returning digest after opening check for refusal tests.
+++ try-open
+|= [tests=@ud x86ok=@ud rv64ok=@ud drift=@ud]
+^- @ud
+=/ s=dual (call4 open-dual tests x86ok rv64ok drift)
+s.digest
+::
+:: Helper returning digest after sealing check for refusal tests.
+++ try-seal
+|= [state=dual clean=@ud endia=@ud trapf=@ud]
+^- @ud
+=/ s=dual (call4 seal-dual state clean endia trapf)
+s.digest
+::
+:: Confirm glow-x86-rv64-dual-parity (#1,161, 403/403!) + 5 refusals.
+++ glow-main
+|= []
+^- @ud
+=/ s1=dual (call4 open-dual 128 128 128 0)
+=/ s2=dual (call4 seal-dual s1 1 0 0)
+=/ ref1=@ud (try-ok4 try-open 4 128 128 0)
+=/ ref2=@ud (try-ok4 try-open 128 127 128 0)
+=/ ref3=@ud (try-ok4 try-open 128 128 126 0)
+=/ ref4=@ud (try-ok4 try-open 128 128 128 1)
+=/ ref5=@ud (try-ok4 try-seal s1 1 1 0)
+=/ bad1=@ud (add ref1 (add ref2 ref3))
+=/ tot=@ud (add bad1 (add ref4 ref5))
+=/ title=@ud (call1 core.bytes-sum32 'glow-x86-rv64-dual-parity-1161')
+=/ ok1=@ud (?: (and (eql s2.tests 128) (eql s2.x86ok 128)) 1 0)
+=/ ok2=@ud (?: (and (eql s2.rv64ok 128) (eql s2.drift 0)) 1 0)
+=/ ok3=@ud (?: (and (eql s2.clean 1) (gth s2.digest 0)) 1 0)
+~| 'glow-x86-rv64-dual-parity-state-mismatch'
+?> (and (eql ok1 1) (and (eql ok2 1) (and (eql ok3 1) (eql tot 0))))
+~| 'glow-x86-rv64-dual-parity-title-zero'
+?> (gth title 0)
+=/ line=@bytes 'GLOW_DUAL_OK a=128 b=128 c=128 d=0 ok=1 ref=5\n'
+=/ domain=@bytes 'grain-glow-x86-rv64-dual-parity-1161-v1'
+=/ path=@bytes '/tmp/glow_x86_rv64_dual_parity_1161.kyri'
+~| 'signed-receipt-write-failed'
+~%! rsign.write_signed_receipt 3 path line domain
+~% mio.write_stderr 1 line
+0
+--

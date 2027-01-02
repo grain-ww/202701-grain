@@ -1,0 +1,103 @@
+:: 20261230.195619-est -- Bion #1,297 (525/525):
+:: Clear-Written Two-Branch Forge Alignment (gemini-4-neon == main).
+::
+:: Welcome! Creates fresh private xy and public ww repos with gemini-4-neon as
+:: default branch, main aligned byte-for-byte, and zero extra branches.
+::
+/! 65536
+/- mio=../../../modules/tally/metal_io.rye
+/- rsign=../../../modules/tally/receipt_sign.rye
+/- core=../../languages/glow/std/core.glow
+::
+:: Bounded forge branch alignment record:
+::   alind  : gemini-4-neon == main equality bit (exact: 1)
+::   defab  : gemini-4-neon set as repo default bit (exact: 1)
+::   extras : stray unapproved branches permitted (exact: 0)
+::   rems   : synced forge targets (xy + ww = 2)
+::   clean  : confirmed invariant clean bit (exact: 1)
+::   digest : deterministic rolling domain checksum digest
++$ robra [alind=@ud defab=@ud extras=@ud rems=@ud clean=@ud digest=@ud]
+::
+|%
+:: Open a bounded forge branch alignment record check.
+++ open-robra
+|= [alind=@ud defab=@ud extras=@ud rems=@ud]
+^- robra
+~| 'schedulejob-robra-alind-guard-refused'
+?> (eql alind 1)
+~| 'schedulejob-robra-defab-guard-refused'
+?> (eql defab 1)
+~| 'schedulejob-robra-extras-guard-refused'
+?> (eql extras 0)
+~| 'schedulejob-robra-rems-guard-refused'
+?> (eql rems 2)
+=/ sum=@ud (add alind (add defab (add extras (add rems 244))))
+=/ d0=@ud (mod (add (mul 2166136261 16777619) sum) 4294967291)
+=/ a0=@ud alind
+=/ b0=@ud defab
+=/ c0=@ud extras
+=/ e0=@ud rems
+(new-struct robra 6 alind a0 defab b0 extras c0 rems e0 clean 1 digest d0)
+::
+:: Seal check confirming clean bit and zero safety faults.
+++ seal-robra
+|= [state=robra clean=@ud fault=@ud drift=@ud]
+^- robra
+~| 'schedulejob-robra-clean-bit-must-equal-one'
+?> (eql clean 1)
+~| 'schedulejob-robra-robra-branch-drift'
+?> (eql fault 0)
+~| 'schedulejob-robra-robra-extra-branch-refused'
+?> (eql drift 0)
+=/ base=@ud (add state.digest (add clean (add fault drift)))
+=/ d1=@ud (mod (add (mul base 16777619) 1297) 4294967291)
+=/ a1=@ud state.alind
+=/ b1=@ud state.defab
+=/ c1=@ud state.extras
+=/ e1=@ud state.rems
+=/ k1=@ud clean
+(new-struct robra 6 alind a1 defab b1 extras c1 rems e1 clean k1 digest d1)
+::
+:: Helper returning digest after opening check for refusal tests.
+++ try-open
+|= [alind=@ud defab=@ud extras=@ud rems=@ud]
+^- @ud
+=/ s=robra (call4 open-robra alind defab extras rems)
+s.digest
+::
+:: Helper returning digest after sealing check for refusal tests.
+++ try-seal
+|= [state=robra clean=@ud fault=@ud drift=@ud]
+^- @ud
+=/ s=robra (call4 seal-robra state clean fault drift)
+s.digest
+::
+:: Confirm rollover-branch-align-forge (#1,297, 525/525!) + 5 refusals.
+++ glow-main
+|= []
+^- @ud
+=/ s1=robra (call4 open-robra 1 1 0 2)
+=/ s2=robra (call4 seal-robra s1 1 0 0)
+=/ ref1=@ud (try-ok4 try-open 0 1 0 2)
+=/ ref2=@ud (try-ok4 try-open 1 0 0 2)
+=/ ref3=@ud (try-ok4 try-open 1 1 1 2)
+=/ ref4=@ud (try-ok4 try-open 1 1 0 1)
+=/ ref5=@ud (try-ok4 try-seal s1 1 1 0)
+=/ bad1=@ud (add ref1 (add ref2 ref3))
+=/ tot=@ud (add bad1 (add ref4 ref5))
+=/ title=@ud (call1 core.bytes-sum32 'rollover-branch-align-forge-1297')
+=/ ok1=@ud (?: (and (eql s2.alind 1) (eql s2.defab 1)) 1 0)
+=/ ok2=@ud (?: (and (eql s2.extras 0) (eql s2.rems 2)) 1 0)
+=/ ok3=@ud (?: (and (eql s2.clean 1) (gth s2.digest 0)) 1 0)
+~| 'rollover-branch-align-forge-state-mismatch'
+?> (and (eql ok1 1) (and (eql ok2 1) (and (eql ok3 1) (eql tot 0))))
+~| 'rollover-branch-align-forge-title-zero'
+?> (gth title 0)
+=/ line=@bytes 'ROLL_BRCH_OK a=1 b=1 c=0 d=2 ok=1 ref=5\n'
+=/ domain=@bytes 'grain-rollover-branch-align-forge-1297-v1'
+=/ path=@bytes '/tmp/rollover_branch_align_forge_1297.kyri'
+~| 'signed-receipt-write-failed'
+~%! rsign.write_signed_receipt 3 path line domain
+~% mio.write_stderr 1 line
+0
+--

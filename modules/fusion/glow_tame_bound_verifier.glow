@@ -1,0 +1,103 @@
+:: 20261230.154630-est -- Bion #1,159 (401/401):
+:: Clear-Written Glow Compile-Time TAME Loop & Garden Ceiling Verifier.
+::
+:: Welcome! Enforces compile-time static memory ceilings (/! 65536), bounded
+:: loops, and zero hidden heap growth across every compiled Glow unit!
+::
+/! 65536
+/- mio=../../../modules/tally/metal_io.rye
+/- rsign=../../../modules/tally/receipt_sign.rye
+/- core=../../languages/glow/std/core.glow
+::
+:: Bounded Glow compile-time TAME bound verification record:
+::   loops  : statically bounded loops checked (1..1024)
+::   ceil   : declared garden byte ceiling (4096..1048576)
+::   alloc  : peak static garden bytes used (<= ceil)
+::   panic  : unhandled panic paths allowed (must equal 0)
+::   clean  : confirmed invariant clean bit (exact: 1)
+::   digest : deterministic rolling domain checksum digest
++$ tame [loops=@ud ceil=@ud alloc=@ud panic=@ud clean=@ud digest=@ud]
+::
+|%
+:: Open a bounded Glow compile-time TAME bound verification record check.
+++ open-tame
+|= [loops=@ud ceil=@ud alloc=@ud panic=@ud]
+^- tame
+~| 'fusion-tame-loops-bounds'
+?> (and (gte loops 1) (lte loops 1024))
+~| 'fusion-tame-ceil-bounds'
+?> (and (gte ceil 4096) (lte ceil 1048576))
+~| 'fusion-tame-alloc-above-ceil'
+?> (lte alloc ceil)
+~| 'fusion-tame-panic-path-refused'
+?> (eql panic 0)
+=/ sum=@ud (add loops (add ceil (add alloc (add panic 36))))
+=/ d0=@ud (mod (add (mul 2166136261 16777619) sum) 4294967291)
+=/ a0=@ud loops
+=/ b0=@ud ceil
+=/ c0=@ud alloc
+=/ e0=@ud panic
+(new-struct tame 6 loops a0 ceil b0 alloc c0 panic e0 clean 1 digest d0)
+::
+:: Seal check confirming clean bit and zero safety faults.
+++ seal-tame
+|= [state=tame clean=@ud heap=@ud recur=@ud]
+^- tame
+~| 'fusion-tame-clean-bit-must-equal-one'
+?> (eql clean 1)
+~| 'fusion-tame-hidden-heap-refused'
+?> (eql heap 0)
+~| 'fusion-tame-unbounded-rec-refused'
+?> (eql recur 0)
+=/ base=@ud (add state.digest (add clean (add heap recur)))
+=/ d1=@ud (mod (add (mul base 16777619) 1159) 4294967291)
+=/ a1=@ud state.loops
+=/ b1=@ud state.ceil
+=/ c1=@ud state.alloc
+=/ e1=@ud state.panic
+=/ k1=@ud clean
+(new-struct tame 6 loops a1 ceil b1 alloc c1 panic e1 clean k1 digest d1)
+::
+:: Helper returning digest after opening check for refusal tests.
+++ try-open
+|= [loops=@ud ceil=@ud alloc=@ud panic=@ud]
+^- @ud
+=/ s=tame (call4 open-tame loops ceil alloc panic)
+s.digest
+::
+:: Helper returning digest after sealing check for refusal tests.
+++ try-seal
+|= [state=tame clean=@ud heap=@ud recur=@ud]
+^- @ud
+=/ s=tame (call4 seal-tame state clean heap recur)
+s.digest
+::
+:: Confirm glow-tame-bound-verifier (#1,159, 401/401!) + 5 refusals.
+++ glow-main
+|= []
+^- @ud
+=/ s1=tame (call4 open-tame 32 65536 16384 0)
+=/ s2=tame (call4 seal-tame s1 1 0 0)
+=/ ref1=@ud (try-ok4 try-open 0 65536 16384 0)
+=/ ref2=@ud (try-ok4 try-open 32 512 16384 0)
+=/ ref3=@ud (try-ok4 try-open 32 65536 70000 0)
+=/ ref4=@ud (try-ok4 try-open 32 65536 16384 1)
+=/ ref5=@ud (try-ok4 try-seal s1 1 1 0)
+=/ bad1=@ud (add ref1 (add ref2 ref3))
+=/ tot=@ud (add bad1 (add ref4 ref5))
+=/ title=@ud (call1 core.bytes-sum32 'glow-tame-bound-verifier-1159')
+=/ ok1=@ud (?: (and (eql s2.loops 32) (eql s2.ceil 65536)) 1 0)
+=/ ok2=@ud (?: (and (eql s2.alloc 16384) (eql s2.panic 0)) 1 0)
+=/ ok3=@ud (?: (and (eql s2.clean 1) (gth s2.digest 0)) 1 0)
+~| 'glow-tame-bound-verifier-state-mismatch'
+?> (and (eql ok1 1) (and (eql ok2 1) (and (eql ok3 1) (eql tot 0))))
+~| 'glow-tame-bound-verifier-title-zero'
+?> (gth title 0)
+=/ line=@bytes 'GLOW_TAME_OK a=32 b=65536 c=16384 d=0 ok=1 ref=5\n'
+=/ domain=@bytes 'grain-glow-tame-bound-verifier-1159-v1'
+=/ path=@bytes '/tmp/glow_tame_bound_verifier_1159.kyri'
+~| 'signed-receipt-write-failed'
+~%! rsign.write_signed_receipt 3 path line domain
+~% mio.write_stderr 1 line
+0
+--

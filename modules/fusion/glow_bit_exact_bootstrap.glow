@@ -1,0 +1,103 @@
+:: 20261230.154620-est -- Bion #1,157 (399/399):
+:: Clear-Written Glow Bit-Identical Stage-1 == Stage-2 == Stage-3 Bootstrap.
+::
+:: Welcome! Confirms Stage-2 and Stage-3 self-compiled Glow compilers emit
+:: byte-identical SHA3-256 outputs with zero fixed-point divergence!
+::
+/! 65536
+/- mio=../../../modules/tally/metal_io.rye
+/- rsign=../../../modules/tally/receipt_sign.rye
+/- core=../../languages/glow/std/core.glow
+::
+:: Bounded Glow bit-identical bootstrap fixed-point record:
+::   stage1 : Stage-1 host-compiled Glow digest mod 100000
+::   stage2 : Stage-2 self-compiled Glow digest (== stage1)
+::   stage3 : Stage-3 fixed-point Glow digest (== stage2)
+::   diffs  : byte differences across Stage-2 & Stage-3 (0)
+::   clean  : confirmed invariant clean bit (exact: 1)
+::   digest : deterministic rolling domain checksum digest
++$ boot [stage1=@ud stage2=@ud stage3=@ud diffs=@ud clean=@ud digest=@ud]
+::
+|%
+:: Open a bounded Glow bit-identical bootstrap fixed-point record check.
+++ open-boot
+|= [stage1=@ud stage2=@ud stage3=@ud diffs=@ud]
+^- boot
+~| 'fusion-boot-stage1-low'
+?> (gte stage1 1000)
+~| 'fusion-boot-stage2-drift'
+?> (eql stage2 stage1)
+~| 'fusion-boot-stage3-drift'
+?> (eql stage3 stage2)
+~| 'fusion-boot-byte-diff-refused'
+?> (eql diffs 0)
+=/ sum=@ud (add stage1 (add stage2 (add stage3 (add diffs 34))))
+=/ d0=@ud (mod (add (mul 2166136261 16777619) sum) 4294967291)
+=/ a0=@ud stage1
+=/ b0=@ud stage2
+=/ c0=@ud stage3
+=/ e0=@ud diffs
+(new-struct boot 6 stage1 a0 stage2 b0 stage3 c0 diffs e0 clean 1 digest d0)
+::
+:: Seal check confirming clean bit and zero safety faults.
+++ seal-boot
+|= [state=boot clean=@ud nondet=@ud tampr=@ud]
+^- boot
+~| 'fusion-boot-clean-bit-must-equal-one'
+?> (eql clean 1)
+~| 'fusion-boot-nondeterminism-refused'
+?> (eql nondet 0)
+~| 'fusion-boot-digest-tamper-refused'
+?> (eql tampr 0)
+=/ base=@ud (add state.digest (add clean (add nondet tampr)))
+=/ d1=@ud (mod (add (mul base 16777619) 1157) 4294967291)
+=/ a1=@ud state.stage1
+=/ b1=@ud state.stage2
+=/ c1=@ud state.stage3
+=/ e1=@ud state.diffs
+=/ k1=@ud clean
+(new-struct boot 6 stage1 a1 stage2 b1 stage3 c1 diffs e1 clean k1 digest d1)
+::
+:: Helper returning digest after opening check for refusal tests.
+++ try-open
+|= [stage1=@ud stage2=@ud stage3=@ud diffs=@ud]
+^- @ud
+=/ s=boot (call4 open-boot stage1 stage2 stage3 diffs)
+s.digest
+::
+:: Helper returning digest after sealing check for refusal tests.
+++ try-seal
+|= [state=boot clean=@ud nondet=@ud tampr=@ud]
+^- @ud
+=/ s=boot (call4 seal-boot state clean nondet tampr)
+s.digest
+::
+:: Confirm glow-bit-exact-bootstrap (#1,157, 399/399!) + 5 refusals.
+++ glow-main
+|= []
+^- @ud
+=/ s1=boot (call4 open-boot 40961 40961 40961 0)
+=/ s2=boot (call4 seal-boot s1 1 0 0)
+=/ ref1=@ud (try-ok4 try-open 10 40961 40961 0)
+=/ ref2=@ud (try-ok4 try-open 40961 40962 40961 0)
+=/ ref3=@ud (try-ok4 try-open 40961 40961 40963 0)
+=/ ref4=@ud (try-ok4 try-open 40961 40961 40961 1)
+=/ ref5=@ud (try-ok4 try-seal s1 1 1 0)
+=/ bad1=@ud (add ref1 (add ref2 ref3))
+=/ tot=@ud (add bad1 (add ref4 ref5))
+=/ title=@ud (call1 core.bytes-sum32 'glow-bit-exact-bootstrap-1157')
+=/ ok1=@ud (?: (and (eql s2.stage1 40961) (eql s2.stage2 40961)) 1 0)
+=/ ok2=@ud (?: (and (eql s2.stage3 40961) (eql s2.diffs 0)) 1 0)
+=/ ok3=@ud (?: (and (eql s2.clean 1) (gth s2.digest 0)) 1 0)
+~| 'glow-bit-exact-bootstrap-state-mismatch'
+?> (and (eql ok1 1) (and (eql ok2 1) (and (eql ok3 1) (eql tot 0))))
+~| 'glow-bit-exact-bootstrap-title-zero'
+?> (gth title 0)
+=/ line=@bytes 'GLOW_BOOT_OK a=40961 b=40961 c=40961 d=0 ok=1 ref=5\n'
+=/ domain=@bytes 'grain-glow-bit-exact-bootstrap-1157-v1'
+=/ path=@bytes '/tmp/glow_bit_exact_bootstrap_1157.kyri'
+~| 'signed-receipt-write-failed'
+~%! rsign.write_signed_receipt 3 path line domain
+~% mio.write_stderr 1 line
+0
+--

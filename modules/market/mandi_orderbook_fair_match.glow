@@ -1,0 +1,103 @@
+:: 20261230.164623-est -- Bion #1,238 (472/472):
+:: Clear-Written Mandi Deterministic Batch-Auction Fair Order Clearing.
+::
+:: Welcome! Clears local producer and guild orders in uniform deterministic
+:: batch auctions eliminating front-running and MEV extraction!
+::
+/! 65536
+/- mio=../../../modules/tally/metal_io.rye
+/- rsign=../../../modules/tally/receipt_sign.rye
+/- core=../../languages/glow/std/core.glow
+::
+:: Bounded Mandi fair batch-auction record:
+::   bids   : verified buy orders in batch (1..4096)
+::   asks   : verified sell orders in batch (1..4096)
+::   price  : uniform clearing price in bucs (1..100000)
+::   mevx   : front-run MEV reorderings allowed (exact: 0)
+::   clean  : confirmed invariant clean bit (exact: 1)
+::   digest : deterministic rolling domain checksum digest
++$ mand [bids=@ud asks=@ud price=@ud mevx=@ud clean=@ud digest=@ud]
+::
+|%
+:: Open a bounded Mandi fair batch-auction record check.
+++ open-mand
+|= [bids=@ud asks=@ud price=@ud mevx=@ud]
+^- mand
+~| 'market-mand-bids-bounds'
+?> (and (gte bids 1) (lte bids 4096))
+~| 'market-mand-asks-bounds'
+?> (and (gte asks 1) (lte asks 4096))
+~| 'market-mand-price-bounds'
+?> (and (gte price 1) (lte price 100000))
+~| 'market-mand-mev-reorder-refused'
+?> (eql mevx 0)
+=/ sum=@ud (add bids (add asks (add price (add mevx 155))))
+=/ d0=@ud (mod (add (mul 2166136261 16777619) sum) 4294967291)
+=/ a0=@ud bids
+=/ b0=@ud asks
+=/ c0=@ud price
+=/ e0=@ud mevx
+(new-struct mand 6 bids a0 asks b0 price c0 mevx e0 clean 1 digest d0)
+::
+:: Seal check confirming clean bit and zero safety faults.
+++ seal-mand
+|= [state=mand clean=@ud wash=@ud unbal=@ud]
+^- mand
+~| 'market-mand-clean-bit-must-equal-one'
+?> (eql clean 1)
+~| 'market-mand-wash-trade-refused'
+?> (eql wash 0)
+~| 'market-mand-fill-imbal-refused'
+?> (eql unbal 0)
+=/ base=@ud (add state.digest (add clean (add wash unbal)))
+=/ d1=@ud (mod (add (mul base 16777619) 1238) 4294967291)
+=/ a1=@ud state.bids
+=/ b1=@ud state.asks
+=/ c1=@ud state.price
+=/ e1=@ud state.mevx
+=/ k1=@ud clean
+(new-struct mand 6 bids a1 asks b1 price c1 mevx e1 clean k1 digest d1)
+::
+:: Helper returning digest after opening check for refusal tests.
+++ try-open
+|= [bids=@ud asks=@ud price=@ud mevx=@ud]
+^- @ud
+=/ s=mand (call4 open-mand bids asks price mevx)
+s.digest
+::
+:: Helper returning digest after sealing check for refusal tests.
+++ try-seal
+|= [state=mand clean=@ud wash=@ud unbal=@ud]
+^- @ud
+=/ s=mand (call4 seal-mand state clean wash unbal)
+s.digest
+::
+:: Confirm mandi-orderbook-fair-match (#1,238, 472/472!) + 5 refusals.
+++ glow-main
+|= []
+^- @ud
+=/ s1=mand (call4 open-mand 128 128 250 0)
+=/ s2=mand (call4 seal-mand s1 1 0 0)
+=/ ref1=@ud (try-ok4 try-open 0 128 250 0)
+=/ ref2=@ud (try-ok4 try-open 128 0 250 0)
+=/ ref3=@ud (try-ok4 try-open 128 128 0 0)
+=/ ref4=@ud (try-ok4 try-open 128 128 250 1)
+=/ ref5=@ud (try-ok4 try-seal s1 1 1 0)
+=/ bad1=@ud (add ref1 (add ref2 ref3))
+=/ tot=@ud (add bad1 (add ref4 ref5))
+=/ title=@ud (call1 core.bytes-sum32 'mandi-orderbook-fair-match-1238')
+=/ ok1=@ud (?: (and (eql s2.bids 128) (eql s2.asks 128)) 1 0)
+=/ ok2=@ud (?: (and (eql s2.price 250) (eql s2.mevx 0)) 1 0)
+=/ ok3=@ud (?: (and (eql s2.clean 1) (gth s2.digest 0)) 1 0)
+~| 'mandi-orderbook-fair-match-state-mismatch'
+?> (and (eql ok1 1) (and (eql ok2 1) (and (eql ok3 1) (eql tot 0))))
+~| 'mandi-orderbook-fair-match-title-zero'
+?> (gth title 0)
+=/ line=@bytes 'MKT_MAND_OK a=128 b=128 c=250 d=0 ok=1 ref=5\n'
+=/ domain=@bytes 'grain-mandi-orderbook-fair-match-1238-v1'
+=/ path=@bytes '/tmp/mandi_orderbook_fair_match_1238.kyri'
+~| 'signed-receipt-write-failed'
+~%! rsign.write_signed_receipt 3 path line domain
+~% mio.write_stderr 1 line
+0
+--

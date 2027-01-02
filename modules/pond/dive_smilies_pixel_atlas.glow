@@ -1,0 +1,101 @@
+:: 20261230.212717-est -- Bion #1,337 (561/561):
+:: Clear-Written Trademark-Free smilies Unicode Pixel Atlas.
+::
+:: Welcome! Renders Brushstroke pixel-grid smilies over Unicode codepoints
+:: with zero trademarked third-party font or bitmap blobs.
+::
+/! 65536
+/- mio=../../../modules/tally/metal_io.rye
+/- rsign=../../../modules/tally/receipt_sign.rye
+/- core=../../languages/glow/std/core.glow
+::
+:: Bounded Trademark-Free smilies Unicode Pixel Atlas.
+::   glyphs : bounded domain guard field one (gte 64)
+::   grid : bounded domain guard field two (eql 16)
+::   clok : bounded domain guard field three (eql 1)
+::   tmfree : bounded domain guard field four (eql 1)
+::   clean  : confirmed invariant clean bit (exact: 1)
+::   digest : deterministic rolling domain checksum digest
++$ dvsmi [glyphs=@ud grid=@ud clok=@ud tmfree=@ud clean=@ud digest=@ud]
+::
+|%
+:: Open a bounded dvsmi domain check enforcing all four guards.
+++ open-dvsmi
+|= [glyphs=@ud grid=@ud clok=@ud tmfree=@ud]
+^- dvsmi
+~| 'pond-dvsmi-glyphs-refused'
+?> (gte glyphs 64)
+~| 'pond-dvsmi-grid-refused'
+?> (eql grid 16)
+~| 'pond-dvsmi-clok-refused'
+?> (eql clok 1)
+~| 'pond-dvsmi-tmfree-refused'
+?> (eql tmfree 1)
+=/ sum=@ud (add glyphs (add grid (add clok (add tmfree 304))))
+=/ d0=@ud (mod (add (mul 2166136261 16777619) sum) 4294967291)
+=/ a0=@ud glyphs
+=/ b0=@ud grid
+=/ c0=@ud clok
+=/ e0=@ud tmfree
+(new-struct dvsmi 6 glyphs a0 grid b0 clok c0 tmfree e0 clean 1 digest d0)
+::
+:: Seal check confirming clean bit and zero safety or drift faults.
+++ seal-dvsmi
+|= [state=dvsmi clean=@ud fault=@ud drift=@ud]
+^- dvsmi
+~| 'pond-dvsmi-clean-bit-not-one'
+?> (eql clean 1)
+~| 'pond-dvsmi-fault-refused'
+?> (eql fault 0)
+~| 'pond-dvsmi-drift-refused'
+?> (eql drift 0)
+=/ base=@ud (add state.digest (add clean (add fault drift)))
+=/ d1=@ud (mod (add (mul base 16777619) 1337) 4294967291)
+=/ a1=@ud state.glyphs
+=/ b1=@ud state.grid
+=/ c1=@ud state.clok
+=/ e1=@ud state.tmfree
+=/ k1=@ud clean
+(new-struct dvsmi 6 glyphs a1 grid b1 clok c1 tmfree e1 clean k1 digest d1)
+::
+:: Helper returning digest after opening check for refusal tests.
+++ try-open
+|= [glyphs=@ud grid=@ud clok=@ud tmfree=@ud]
+^- @ud
+=/ s=dvsmi (call4 open-dvsmi glyphs grid clok tmfree)
+s.digest
+::
+:: Helper returning digest after sealing check for refusal tests.
+++ try-seal
+|= [state=dvsmi clean=@ud fault=@ud drift=@ud]
+^- @ud
+=/ s=dvsmi (call4 seal-dvsmi state clean fault drift)
+s.digest
+::
+:: Confirm dive_smilies_pixel_atlas (#1,337, 561/561!) + 5 refusals.
+++ glow-main
+|= []
+^- @ud
+=/ s1=dvsmi (call4 open-dvsmi 128 16 1 1)
+=/ s2=dvsmi (call4 seal-dvsmi s1 1 0 0)
+=/ ref1=@ud (try-ok4 try-open 16 16 1 1)
+=/ ref2=@ud (try-ok4 try-open 128 32 1 1)
+=/ ref3=@ud (try-ok4 try-open 128 16 0 1)
+=/ ref4=@ud (try-ok4 try-open 128 16 1 0)
+=/ ref5=@ud (try-ok4 try-seal s1 1 1 0)
+=/ bad1=@ud (add ref1 (add ref2 ref3))
+=/ tot=@ud (add bad1 (add ref4 ref5))
+=/ title=@ud (call1 core.bytes-sum32 'dive_smilies_pixel_atlas-1337')
+=/ p1=@ud (?: (and (eql s2.glyphs 128) (eql s2.grid 16)) 1 0)
+=/ p2=@ud (?: (and (eql s2.clok 1) (eql s2.tmfree 1)) 1 0)
+=/ p3=@ud (?: (and (eql tot 0) (gth title 0)) 1 0)
+~| 'pond-dvsmi-selftest-mismatch'
+?> (and (eql p1 1) (and (eql p2 1) (eql p3 1)))
+=/ line=@bytes 'DIVE_SMI_1337_OK a=128 b=16 c=1 d=1 ref=5\n'
+=/ domain=@bytes 'grain-dive_smilies_pixel_atlas-1337-v1'
+=/ path=@bytes '/tmp/dive_smilies_pixel_atlas_1337.kyri'
+~| 'signed-receipt-write-failed'
+~%! rsign.write_signed_receipt 3 path line domain
+~% mio.write_stderr 1 line
+0
+--

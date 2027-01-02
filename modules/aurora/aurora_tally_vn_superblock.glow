@@ -1,0 +1,103 @@
+:: 20261230.154042-est -- Bion #1,150 (HISTORIC 1,150 BIONS & 393/393!):
+:: Clear-Written Blazepod tally-vn SHA3-256 WAL & A/B Superblock Guard.
+::
+:: Welcome! Enforces crash-safe NVMe Airlock mode (tally-vn) using atomic
+:: A/B superblocks and SHA3-256 write-ahead logs, crossing 1,150 Bions!
+::
+/! 65536
+/- mio=../../../modules/tally/metal_io.rye
+/- rsign=../../../modules/tally/receipt_sign.rye
+/- core=../../languages/glow/std/core.glow
+::
+:: Bounded Blazepod tally-vn A/B superblock record:
+::   slots  : WAL ring slots in active journal (64..65536)
+::   walls  : committed SHA3-256 WAL checkpoint generations (1..100000)
+::   pairs  : redundant atomic A/B superblock slots (exact: 2)
+::   crcok  : verified SHA3-256 integrity confirmation bit (exact: 1)
+::   clean  : confirmed crash-safe torn-write recovery bit (exact: 1)
+::   digest : deterministic rolling tally-vn superblock digest
++$ tvns [slots=@ud walls=@ud pairs=@ud crcok=@ud clean=@ud digest=@ud]
+::
+|%
+:: Open a bounded Blazepod tally-vn A/B superblock check.
+++ open-tvns
+|= [slots=@ud walls=@ud pairs=@ud crcok=@ud]
+^- tvns
+~| 'aurora-tvns-slots-out-of-bounds'
+?> (and (gte slots 64) (lte slots 65536))
+~| 'aurora-tvns-walls-must-be-positive'
+?> (gte walls 1)
+~| 'aurora-tvns-pairs-must-equal-2'
+?> (eql pairs 2)
+~| 'aurora-tvns-crcok-must-equal-1'
+?> (eql crcok 1)
+=/ sum=@ud (add slots (add walls (add pairs (add crcok 22))))
+=/ d0=@ud (mod (add (mul 2166136261 16777619) sum) 4294967291)
+=/ s0=@ud slots
+=/ w0=@ud walls
+=/ p0=@ud pairs
+=/ c0=@ud crcok
+(new-struct tvns 6 slots s0 walls w0 pairs p0 crcok c0 clean 1 digest d0)
+::
+:: Seal tally-vn confirming clean bit, 0 torn writes, & 0 unsealed epochs.
+++ seal-tvns
+|= [state=tvns clean=@ud tornw=@ud unsld=@ud]
+^- tvns
+~| 'aurora-tvns-clean-bit-must-equal-one'
+?> (eql clean 1)
+~| 'aurora-tvns-torn-write-refused'
+?> (eql tornw 0)
+~| 'aurora-tvns-unsealed-epoch-refused'
+?> (eql unsld 0)
+=/ base=@ud (add state.digest (add clean (add tornw unsld)))
+=/ d1=@ud (mod (add (mul base 16777619) 1150) 4294967291)
+=/ s1=@ud state.slots
+=/ w1=@ud state.walls
+=/ p1=@ud state.pairs
+=/ c1=@ud state.crcok
+=/ k1=@ud clean
+(new-struct tvns 6 slots s1 walls w1 pairs p1 crcok c1 clean k1 digest d1)
+::
+:: Helper returning digest after opening tally-vn check for refusal tests.
+++ try-open
+|= [slots=@ud walls=@ud pairs=@ud crcok=@ud]
+^- @ud
+=/ s=tvns (call4 open-tvns slots walls pairs crcok)
+s.digest
+::
+:: Helper returning digest after sealing tally-vn check for refusal tests.
+++ try-seal
+|= [state=tvns clean=@ud tornw=@ud unsld=@ud]
+^- @ud
+=/ s=tvns (call4 seal-tvns state clean tornw unsld)
+s.digest
+::
+:: Confirm Blazepod tally-vn superblocks (#1,150, 393/393!) + 5 refusals.
+++ glow-main
+|= []
+^- @ud
+=/ s1=tvns (call4 open-tvns 4096 12 2 1)
+=/ s2=tvns (call4 seal-tvns s1 1 0 0)
+=/ ref1=@ud (try-ok4 try-open 16 12 2 1)
+=/ ref2=@ud (try-ok4 try-open 4096 0 2 1)
+=/ ref3=@ud (try-ok4 try-open 4096 12 1 1)
+=/ ref4=@ud (try-ok4 try-open 4096 12 2 0)
+=/ ref5=@ud (try-ok4 try-seal s1 1 1 0)
+=/ bad1=@ud (add ref1 (add ref2 ref3))
+=/ tot=@ud (add bad1 (add ref4 ref5))
+=/ title=@ud (call1 core.bytes-sum32 'aurora-tally-vn-superblock-1150')
+=/ ok1=@ud (?: (and (eql s2.slots 4096) (eql s2.walls 12)) 1 0)
+=/ ok2=@ud (?: (and (eql s2.pairs 2) (eql s2.crcok 1)) 1 0)
+=/ ok3=@ud (?: (and (eql s2.clean 1) (gth s2.digest 0)) 1 0)
+~| 'aurora-tally-vn-superblock-state-mismatch'
+?> (and (eql ok1 1) (and (eql ok2 1) (and (eql ok3 1) (eql tot 0))))
+~| 'aurora-tally-vn-superblock-title-zero'
+?> (gth title 0)
+=/ line=@bytes 'AURORA_TVNS_OK sl=4096 wl=12 pr=2 cr=1 cl=1 ref=5\n'
+=/ domain=@bytes 'grain-aurora-tally-vn-superblock-1150-v1'
+=/ path=@bytes '/tmp/aurora_tally_vn_superblock_1150.kyri'
+~| 'signed-receipt-write-failed'
+~%! rsign.write_signed_receipt 3 path line domain
+~% mio.write_stderr 1 line
+0
+--

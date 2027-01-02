@@ -1,0 +1,27 @@
+# 20261230.163054-est -- Witness for Bion #1,206 (443/443):
+# Clear-Written Amber Immutable Cold-Storage Blaze Tree Archive.
+
+let cli = "./tools/.build/grain-ww"
+let rye = "./languages/rye/bin/rye"
+let src = "modules/blaze/amber_cold_archive_vessel.glow"
+let mir = "modules/blaze/rye/amber_cold_archive_vessel.rye"
+let pen = "tools/.build/amber_cold_archive_vessel_1206_pen"
+let bin = pen + "/amber_cold_archive_vessel"
+let rcp = "/tmp/amber_cold_archive_vessel_1206.kyri"
+
+assert (run [cli "tidyup" "check" src]).ok else "tidyup failed"
+assert (run [cli "glow" "lower" src "--check"]).ok else "mirror parity failed"
+let mk = "rm -rf " + pen + " " + rcp + " && mkdir -p " + pen
+assert (run ["sh" "-c" mk]).ok else "mk"
+let b = run [rye "build" mir ("-femit-bin=" + bin)]
+assert b.ok else ("build failed: " + b.err + b.out)
+let r = run [bin]
+assert r.ok else ("run failed: " + r.err + r.out)
+let out = r.out + r.err
+let want = "AMBER_AMBV_OK a=32 b=8192 c=3 d=0 ok=1 ref=5"
+assert (out contains want) else ("bad out: " + out)
+let chk = "test -s " + rcp + " && grep -q 'sig ' " + rcp
+assert (run ["sh" "-c" chk]).ok else "missing signed receipt"
+assert (run ["rm" "-f" rcp]).ok else "rm receipt"
+let msg = "GREEN: amber_cold_archive_vessel -- #1,206 (443/443!) OK!"
+say msg

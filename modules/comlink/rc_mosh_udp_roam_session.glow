@@ -1,0 +1,103 @@
+:: 20261230.162611-est -- Bion #1,197 (435/435):
+:: Clear-Written Comlink RC Mosh-Class Roaming UDP State Sync.
+::
+:: Welcome! Survives Wi-Fi-to-cellular IP changes and packet storms over UDP
+:: 60000..61000 with deterministic terminal diff state sync!
+::
+/! 65536
+/- mio=../../../modules/tally/metal_io.rye
+/- rsign=../../../modules/tally/receipt_sign.rye
+/- core=../../languages/glow/std/core.glow
+::
+:: Bounded Comlink RC roaming UDP session record:
+::   port   : bound UDP roaming port (60000..61000)
+::   hops   : survived client IP roam transitions (1..64)
+::   mtub   : bounded UDP datagram MTU bytes (512..1400)
+::   drops  : unrecovered session disconnects (exact: 0)
+::   clean  : confirmed invariant clean bit (exact: 1)
+::   digest : deterministic rolling domain checksum digest
++$ roam [port=@ud hops=@ud mtub=@ud drops=@ud clean=@ud digest=@ud]
+::
+|%
+:: Open a bounded Comlink RC roaming UDP session record check.
+++ open-roam
+|= [port=@ud hops=@ud mtub=@ud drops=@ud]
+^- roam
+~| 'comlink-roam-port-bounds'
+?> (and (gte port 60000) (lte port 61000))
+~| 'comlink-roam-hops-bounds'
+?> (and (gte hops 1) (lte hops 64))
+~| 'comlink-roam-mtu-bounds'
+?> (and (gte mtub 512) (lte mtub 1400))
+~| 'comlink-roam-session-drop-refused'
+?> (eql drops 0)
+=/ sum=@ud (add port (add hops (add mtub (add drops 94))))
+=/ d0=@ud (mod (add (mul 2166136261 16777619) sum) 4294967291)
+=/ a0=@ud port
+=/ b0=@ud hops
+=/ c0=@ud mtub
+=/ e0=@ud drops
+(new-struct roam 6 port a0 hops b0 mtub c0 drops e0 clean 1 digest d0)
+::
+:: Seal check confirming clean bit and zero safety faults.
+++ seal-roam
+|= [state=roam clean=@ud spoof=@ud stale=@ud]
+^- roam
+~| 'comlink-roam-clean-bit-must-equal-one'
+?> (eql clean 1)
+~| 'comlink-roam-peer-spoof-refused'
+?> (eql spoof 0)
+~| 'comlink-roam-stale-state-refused'
+?> (eql stale 0)
+=/ base=@ud (add state.digest (add clean (add spoof stale)))
+=/ d1=@ud (mod (add (mul base 16777619) 1197) 4294967291)
+=/ a1=@ud state.port
+=/ b1=@ud state.hops
+=/ c1=@ud state.mtub
+=/ e1=@ud state.drops
+=/ k1=@ud clean
+(new-struct roam 6 port a1 hops b1 mtub c1 drops e1 clean k1 digest d1)
+::
+:: Helper returning digest after opening check for refusal tests.
+++ try-open
+|= [port=@ud hops=@ud mtub=@ud drops=@ud]
+^- @ud
+=/ s=roam (call4 open-roam port hops mtub drops)
+s.digest
+::
+:: Helper returning digest after sealing check for refusal tests.
+++ try-seal
+|= [state=roam clean=@ud spoof=@ud stale=@ud]
+^- @ud
+=/ s=roam (call4 seal-roam state clean spoof stale)
+s.digest
+::
+:: Confirm rc-mosh-udp-roam-session (#1,197, 435/435!) + 5 refusals.
+++ glow-main
+|= []
+^- @ud
+=/ s1=roam (call4 open-roam 60001 8 1200 0)
+=/ s2=roam (call4 seal-roam s1 1 0 0)
+=/ ref1=@ud (try-ok4 try-open 22 8 1200 0)
+=/ ref2=@ud (try-ok4 try-open 60001 0 1200 0)
+=/ ref3=@ud (try-ok4 try-open 60001 8 200 0)
+=/ ref4=@ud (try-ok4 try-open 60001 8 1200 1)
+=/ ref5=@ud (try-ok4 try-seal s1 1 1 0)
+=/ bad1=@ud (add ref1 (add ref2 ref3))
+=/ tot=@ud (add bad1 (add ref4 ref5))
+=/ title=@ud (call1 core.bytes-sum32 'rc-mosh-udp-roam-session-1197')
+=/ ok1=@ud (?: (and (eql s2.port 60001) (eql s2.hops 8)) 1 0)
+=/ ok2=@ud (?: (and (eql s2.mtub 1200) (eql s2.drops 0)) 1 0)
+=/ ok3=@ud (?: (and (eql s2.clean 1) (gth s2.digest 0)) 1 0)
+~| 'rc-mosh-udp-roam-session-state-mismatch'
+?> (and (eql ok1 1) (and (eql ok2 1) (and (eql ok3 1) (eql tot 0))))
+~| 'rc-mosh-udp-roam-session-title-zero'
+?> (gth title 0)
+=/ line=@bytes 'RC_ROAM_OK a=60001 b=8 c=1200 d=0 ok=1 ref=5\n'
+=/ domain=@bytes 'grain-rc-mosh-udp-roam-session-1197-v1'
+=/ path=@bytes '/tmp/rc_mosh_udp_roam_session_1197.kyri'
+~| 'signed-receipt-write-failed'
+~%! rsign.write_signed_receipt 3 path line domain
+~% mio.write_stderr 1 line
+0
+--

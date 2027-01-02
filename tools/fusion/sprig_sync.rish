@@ -1,0 +1,37 @@
+# tools/fusion/sprig_sync.rish -- Single-command whole-tree `tree_sprig` Husk
+# lowerer & drift verifier (`emit` or `check`).
+#
+# Stamp: 20261230.194200 (EST)
+# Usage:
+#   languages/rishi/bin/rishi run tools/fusion/sprig_sync.rish [emit|check]
+
+let mode = "check"
+if length args > 0 then let mode = args[0]
+
+let sh = "sh"
+let dash_c = "-c"
+let cmd = "set -eu; MODE=$1; HL=tools/.build/husk_lower; "
+let cmd = cmd + "if [ ! -x $HL ]; then echo REFUSED MissingHuskLower >&2; exit 1; fi; "
+let cmd = cmd + "sprig=$(awk '$1==s{print $2; exit}' s=tree_sprig .brix); "
+let cmd = cmd + "repo=$(awk '$1==s{print $2; exit}' s=seed_repo .brix); "
+let cmd = cmd + "test -n $sprig && test -n $repo; "
+let cmd = cmd + "B0=modules/apps/bloom/art-of-programming/00-your-mac-your-keys-and-the-lantern-dragon; "
+let cmd = cmd + "BR=modules/apps/bloom/art-of-programming/README; "
+let cmd = cmd + "run_one() { if [ $MODE = emit ]; then $HL $1 $2; else "
+let cmd = cmd + "  pen=tools/.build/sprig_sync_pen; mkdir -p $pen; "
+let cmd = cmd + "  out=$pen/$(basename $2).chk; $HL $1 $out; "
+let cmd = cmd + "  cmp -s $out $2 || { echo REFUSED SprigDocDrift $2 >&2; exit 1; }; fi; }; "
+let cmd = cmd + "if [ $MODE = emit ]; then $HL README.husk README.md; else grep -Fq $repo README.md; fi; "
+let cmd = cmd + "run_one $B0.husk $B0.md; "
+let cmd = cmd + "run_one $BR.husk $BR.md; "
+let cmd = cmd + "run_one context/REMOTE_ROSTER.husk context/REMOTE_ROSTER.md; "
+let cmd = cmd + "pen=tools/.build/sprig_sync_pen; mkdir -p $pen; "
+let cmd = cmd + "$HL context/templates/REDIRECT_README.husk $pen/REDIRECT_README.md; "
+let cmd = cmd + "grep -Fq $repo $pen/REDIRECT_README.md; "
+let cmd = cmd + "rm -rf $pen; "
+let cmd = cmd + "echo SPRIG_SYNC_OK mode=$MODE sprig=$sprig repo=$repo docs=5"
+
+let r = run [sh dash_c cmd "_" mode]
+if r.ok == false then say r.err
+assert r.ok else "sprig_sync failed"
+say r.out

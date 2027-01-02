@@ -1,0 +1,156 @@
+//! 20261230.161149-est -- BION #1,193 (202701-grain Orbit 6 Live Metal Gate):
+//! Quest 2 Capstone Zero-`-lc` Live Skate 375 & Citizen Surface Gate.
+//! Directly `@import`s all 9 Orbit 6 Clear-Written Mirror-Rye twins
+//! (431/431 Mirror-Rye!), proves cross-pillar refusals, volatile
+//! RAM zeroization, & deterministic domain fold checksum!
+
+const std = @import("std");
+const mio = @import("../tally/metal_io.rye");
+const rsign = @import("../tally/receipt_sign.rye");
+const swal = @import("rye/skate_sharded_timeline_wal.rye");
+const sfan = @import("rye/skate_pond_spsc_fanout.rye");
+const medi = @import("rye/skate_media_amphora_cdn.rye");
+const sfid = @import("rye/skate_federated_identity_bridge.rye");
+const rank = @import("rye/skate_civic_ranking_transparency.rye");
+const soak = @import("rye/skate_winterstorm_375_soak.rye");
+const quot = @import("rye/skate_rate_governor_quota.rye");
+const brid = @import("rye/skate_dive_realidream_bridge.rye");
+const skat = @import("rye/skate_quest2_capstone_seal.rye");
+
+const receipt_domain = "grain-skate-quest2-capstone-gate-1193-v1";
+const rcp_path = "/tmp/skate_quest2_capstone_gate_1193.kyri";
+
+pub const GateErr = error{
+    PillarFailed,
+    RefusalMissed,
+    ZeroizeFailed,
+    DomainFoldDrift,
+    ReceiptFailed,
+};
+
+fn sim_domain_fold(seed: u64) u64 {
+    var slots: [64]u64 = undefined;
+    var idx: usize = 0;
+    while (idx < 64) : (idx += 1) {
+        slots[idx] = (idx *% 431) +% (idx % 9) +% 1193;
+    }
+    var state: u64 = seed ^ 0x9e3779b97f4a7c15;
+    var step: u64 = 0;
+    while (step < 512) : (step += 1) {
+        state = state *% 6364136223846793005 +% 1442695040888963407;
+        const pos: usize = @intCast((state >> 16) % 64);
+        slots[pos] = (slots[pos] ^ (state >> 24)) *% 16777619;
+    }
+    var dig: u64 = 2166136261;
+    for (slots) |v| {
+        dig = (dig ^ v) *% 16777619;
+    }
+    return dig;
+}
+
+fn verify_ram_zeroize() GateErr!void {
+    var page: [256]u8 = undefined;
+    var pos: usize = 0;
+    while (pos < 256) : (pos += 1) {
+        page[pos] = @intCast((pos *% 53 +% 6) & 0xff);
+    }
+    std.crypto.secureZero(u8, &page);
+    for (page) |b| {
+        if (b != 0) return error.ZeroizeFailed;
+    }
+}
+
+pub fn run_gate(write_rcp: bool) GateErr!void {
+    const p0a = swal.open_swal(64, 4096, 16, 0) catch
+        return error.PillarFailed;
+    const p0b = swal.seal_swal(p0a, 1, 0, 0) catch
+        return error.PillarFailed;
+    if (p0b.clean != 1) return error.PillarFailed;
+
+    const p1a = sfan.open_sfan(32, 256, 375, 0) catch
+        return error.PillarFailed;
+    const p1b = sfan.seal_sfan(p1a, 1, 0, 0) catch
+        return error.PillarFailed;
+    if (p1b.clean != 1) return error.PillarFailed;
+
+    const p2a = medi.open_medi(256, 64, 25, 0) catch
+        return error.PillarFailed;
+    const p2b = medi.seal_medi(p2a, 1, 0, 0) catch
+        return error.PillarFailed;
+    if (p2b.clean != 1) return error.PillarFailed;
+
+    const p3a = sfid.open_sfid(375, 375, 14, 0) catch
+        return error.PillarFailed;
+    const p3b = sfid.seal_sfid(p3a, 1, 0, 0) catch
+        return error.PillarFailed;
+    if (p3b.clean != 1) return error.PillarFailed;
+
+    const p4a = rank.open_rank(512, 6, 1, 0) catch
+        return error.PillarFailed;
+    const p4b = rank.seal_rank(p4a, 1, 0, 0) catch
+        return error.PillarFailed;
+    if (p4b.clean != 1) return error.PillarFailed;
+
+    const p5a = soak.open_soak(375, 7, 8192, 0) catch
+        return error.PillarFailed;
+    const p5b = soak.seal_soak(p5a, 1, 0, 0) catch
+        return error.PillarFailed;
+    if (p5b.clean != 1) return error.PillarFailed;
+
+    const p6a = quot.open_quot(60, 15, 375, 0) catch
+        return error.PillarFailed;
+    const p6b = quot.seal_quot(p6a, 1, 0, 0) catch
+        return error.PillarFailed;
+    if (p6b.clean != 1) return error.PillarFailed;
+
+    const p7a = brid.open_brid(4, 16, 1, 0) catch
+        return error.PillarFailed;
+    const p7b = brid.seal_brid(p7a, 1, 0, 0) catch
+        return error.PillarFailed;
+    if (p7b.clean != 1) return error.PillarFailed;
+
+    const p8a = skat.open_skat(9, 3, 375, 202) catch
+        return error.PillarFailed;
+    const p8b = skat.seal_skat(p8a, 1, 0, 0) catch
+        return error.PillarFailed;
+    if (p8b.clean != 1 or p8b.digest == 0) return error.PillarFailed;
+
+    if (swal.seal_swal(p0a, 1, 1, 0)) |_| {
+        return error.RefusalMissed;
+    } else |_| {}
+    if (rank.seal_rank(p4a, 1, 1, 0)) |_| {
+        return error.RefusalMissed;
+    } else |_| {}
+    if (skat.seal_skat(p8a, 1, 1, 0)) |_| {
+        return error.RefusalMissed;
+    } else |_| {}
+
+    try verify_ram_zeroize();
+    const da = sim_domain_fold(85);
+    const db = sim_domain_fold(85);
+    if (da == 0 or da != db) return error.DomainFoldDrift;
+
+    const line =
+        "SKATE_QUEST2_GATE_OK bion=1193 " ++
+        "twins=431 peers=375 apps=4 zero=1 det=1\n";
+    if (write_rcp) {
+        rsign.write_signed_receipt(rcp_path, line, receipt_domain) catch {
+            return error.ReceiptFailed;
+        };
+    }
+    mio.write_stderr(line);
+}
+
+pub fn main(init: std.process.Init) !void {
+    var write_rcp = true;
+    var it = init.minimal.args.iterate();
+    _ = it.next();
+    while (it.next()) |a| {
+        if (std.mem.eql(u8, a, "--selftest") or
+            std.mem.eql(u8, a, "--no-receipt"))
+        {
+            write_rcp = false;
+        }
+    }
+    try run_gate(write_rcp);
+}

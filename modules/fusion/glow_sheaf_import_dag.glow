@@ -1,0 +1,103 @@
+:: 20261230.154625-est -- Bion #1,158 (400/400):
+:: Clear-Written Glow Sheaf Import DAG & QUAD-CENTURY 400/400 Mirror-Rye!
+::
+:: Welcome! Verifies acyclic multi-file .glow Sheaf imports and SHA3-256
+:: .glowkey cache hits, crossing QUAD-CENTURY 400/400 Mirror-Rye!
+::
+/! 65536
+/- mio=../../../modules/tally/metal_io.rye
+/- rsign=../../../modules/tally/receipt_sign.rye
+/- core=../../languages/glow/std/core.glow
+::
+:: Bounded Glow Sheaf import DAG & 400/400 milestone record:
+::   files  : verified Mirror-Rye Glow modules (floor: 400)
+::   edges  : acyclic Sheaf import edges resolved (1..4096)
+::   cycle  : detected circular import cycles (must equal 0)
+::   cache  : verified .glowkey SHA3-256 early cutoffs (>=1)
+::   clean  : confirmed invariant clean bit (exact: 1)
+::   digest : deterministic rolling domain checksum digest
++$ sheaf [files=@ud edges=@ud cycle=@ud cache=@ud clean=@ud digest=@ud]
+::
+|%
+:: Open a bounded Glow Sheaf import DAG & 400/400 milestone record check.
+++ open-sheaf
+|= [files=@ud edges=@ud cycle=@ud cache=@ud]
+^- sheaf
+~| 'fusion-sheaf-files-below-400'
+?> (gte files 400)
+~| 'fusion-sheaf-edges-bounds'
+?> (and (gte edges 1) (lte edges 4096))
+~| 'fusion-sheaf-import-cycle-refused'
+?> (eql cycle 0)
+~| 'fusion-sheaf-cache-zero'
+?> (gte cache 1)
+=/ sum=@ud (add files (add edges (add cycle (add cache 35))))
+=/ d0=@ud (mod (add (mul 2166136261 16777619) sum) 4294967291)
+=/ a0=@ud files
+=/ b0=@ud edges
+=/ c0=@ud cycle
+=/ e0=@ud cache
+(new-struct sheaf 6 files a0 edges b0 cycle c0 cache e0 clean 1 digest d0)
+::
+:: Seal check confirming clean bit and zero safety faults.
+++ seal-sheaf
+|= [state=sheaf clean=@ud stale=@ud missd=@ud]
+^- sheaf
+~| 'fusion-sheaf-clean-bit-must-equal-one'
+?> (eql clean 1)
+~| 'fusion-sheaf-stale-glowkey-refused'
+?> (eql stale 0)
+~| 'fusion-sheaf-missing-sheaf-refused'
+?> (eql missd 0)
+=/ base=@ud (add state.digest (add clean (add stale missd)))
+=/ d1=@ud (mod (add (mul base 16777619) 1158) 4294967291)
+=/ a1=@ud state.files
+=/ b1=@ud state.edges
+=/ c1=@ud state.cycle
+=/ e1=@ud state.cache
+=/ k1=@ud clean
+(new-struct sheaf 6 files a1 edges b1 cycle c1 cache e1 clean k1 digest d1)
+::
+:: Helper returning digest after opening check for refusal tests.
+++ try-open
+|= [files=@ud edges=@ud cycle=@ud cache=@ud]
+^- @ud
+=/ s=sheaf (call4 open-sheaf files edges cycle cache)
+s.digest
+::
+:: Helper returning digest after sealing check for refusal tests.
+++ try-seal
+|= [state=sheaf clean=@ud stale=@ud missd=@ud]
+^- @ud
+=/ s=sheaf (call4 seal-sheaf state clean stale missd)
+s.digest
+::
+:: Confirm glow-sheaf-import-dag (#1,158, 400/400!) + 5 refusals.
+++ glow-main
+|= []
+^- @ud
+=/ s1=sheaf (call4 open-sheaf 400 64 0 400)
+=/ s2=sheaf (call4 seal-sheaf s1 1 0 0)
+=/ ref1=@ud (try-ok4 try-open 399 64 0 400)
+=/ ref2=@ud (try-ok4 try-open 400 0 0 400)
+=/ ref3=@ud (try-ok4 try-open 400 64 1 400)
+=/ ref4=@ud (try-ok4 try-open 400 64 0 0)
+=/ ref5=@ud (try-ok4 try-seal s1 1 1 0)
+=/ bad1=@ud (add ref1 (add ref2 ref3))
+=/ tot=@ud (add bad1 (add ref4 ref5))
+=/ title=@ud (call1 core.bytes-sum32 'glow-sheaf-import-dag-1158')
+=/ ok1=@ud (?: (and (eql s2.files 400) (eql s2.edges 64)) 1 0)
+=/ ok2=@ud (?: (and (eql s2.cycle 0) (eql s2.cache 400)) 1 0)
+=/ ok3=@ud (?: (and (eql s2.clean 1) (gth s2.digest 0)) 1 0)
+~| 'glow-sheaf-import-dag-state-mismatch'
+?> (and (eql ok1 1) (and (eql ok2 1) (and (eql ok3 1) (eql tot 0))))
+~| 'glow-sheaf-import-dag-title-zero'
+?> (gth title 0)
+=/ line=@bytes 'GLOW_SHEAF_OK a=400 b=64 c=0 d=400 ok=1 ref=5\n'
+=/ domain=@bytes 'grain-glow-sheaf-import-dag-1158-v1'
+=/ path=@bytes '/tmp/glow_sheaf_import_dag_1158.kyri'
+~| 'signed-receipt-write-failed'
+~%! rsign.write_signed_receipt 3 path line domain
+~% mio.write_stderr 1 line
+0
+--

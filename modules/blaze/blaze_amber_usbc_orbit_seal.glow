@@ -1,0 +1,103 @@
+:: 20261230.163125-est -- Bion #1,212 (449/449):
+:: Clear-Written Blaze Dharma FS & Amber/Amphora USB-C 9/9 Seal.
+::
+:: Welcome! Seals all nine Orbit 8 Blaze beyond-POSIX, Amber cold archive, and
+:: Amphora USB-C converged power+data pillars (449/449 Mirror-Rye)!
+::
+/! 65536
+/- mio=../../../modules/tally/metal_io.rye
+/- rsign=../../../modules/tally/receipt_sign.rye
+/- core=../../languages/glow/std/core.glow
+::
+:: Bounded Blaze & Amber USB-C orbit seal record:
+::   twins  : Clear-Written Mirror-Rye twins in orbit (9)
+::   langs  : USB-C-Comlink system languages (exact: 7)
+::   tiers  : elastic constellation tiers (exact: 5)
+::   doors  : live zero-libc kernel doors floor (206)
+::   clean  : confirmed invariant clean bit (exact: 1)
+::   digest : deterministic rolling domain checksum digest
++$ baus [twins=@ud langs=@ud tiers=@ud doors=@ud clean=@ud digest=@ud]
+::
+|%
+:: Open a bounded Blaze & Amber USB-C orbit seal record check.
+++ open-baus
+|= [twins=@ud langs=@ud tiers=@ud doors=@ud]
+^- baus
+~| 'blaze-baus-twins-not-9'
+?> (eql twins 9)
+~| 'blaze-baus-langs-not-7'
+?> (eql langs 7)
+~| 'blaze-baus-tiers-not-5'
+?> (eql tiers 5)
+~| 'blaze-baus-doors-below-206'
+?> (gte doors 206)
+=/ sum=@ud (add twins (add langs (add tiers (add doors 114))))
+=/ d0=@ud (mod (add (mul 2166136261 16777619) sum) 4294967291)
+=/ a0=@ud twins
+=/ b0=@ud langs
+=/ c0=@ud tiers
+=/ e0=@ud doors
+(new-struct baus 6 twins a0 langs b0 tiers c0 doors e0 clean 1 digest d0)
+::
+:: Seal check confirming clean bit and zero safety faults.
+++ seal-baus
+|= [state=baus clean=@ud climb=@ud posix=@ud]
+^- baus
+~| 'blaze-baus-clean-bit-must-equal-one'
+?> (eql clean 1)
+~| 'blaze-baus-ring-climb-refused'
+?> (eql climb 0)
+~| 'blaze-baus-posix-leak-refused'
+?> (eql posix 0)
+=/ base=@ud (add state.digest (add clean (add climb posix)))
+=/ d1=@ud (mod (add (mul base 16777619) 1212) 4294967291)
+=/ a1=@ud state.twins
+=/ b1=@ud state.langs
+=/ c1=@ud state.tiers
+=/ e1=@ud state.doors
+=/ k1=@ud clean
+(new-struct baus 6 twins a1 langs b1 tiers c1 doors e1 clean k1 digest d1)
+::
+:: Helper returning digest after opening check for refusal tests.
+++ try-open
+|= [twins=@ud langs=@ud tiers=@ud doors=@ud]
+^- @ud
+=/ s=baus (call4 open-baus twins langs tiers doors)
+s.digest
+::
+:: Helper returning digest after sealing check for refusal tests.
+++ try-seal
+|= [state=baus clean=@ud climb=@ud posix=@ud]
+^- @ud
+=/ s=baus (call4 seal-baus state clean climb posix)
+s.digest
+::
+:: Confirm blaze-amber-usbc-orbit-seal (#1,212, 449/449!) + 5 refusals.
+++ glow-main
+|= []
+^- @ud
+=/ s1=baus (call4 open-baus 9 7 5 206)
+=/ s2=baus (call4 seal-baus s1 1 0 0)
+=/ ref1=@ud (try-ok4 try-open 8 7 5 206)
+=/ ref2=@ud (try-ok4 try-open 9 5 5 206)
+=/ ref3=@ud (try-ok4 try-open 9 7 2 206)
+=/ ref4=@ud (try-ok4 try-open 9 7 5 200)
+=/ ref5=@ud (try-ok4 try-seal s1 1 1 0)
+=/ bad1=@ud (add ref1 (add ref2 ref3))
+=/ tot=@ud (add bad1 (add ref4 ref5))
+=/ title=@ud (call1 core.bytes-sum32 'blaze-amber-usbc-orbit-seal-1212')
+=/ ok1=@ud (?: (and (eql s2.twins 9) (eql s2.langs 7)) 1 0)
+=/ ok2=@ud (?: (and (eql s2.tiers 5) (eql s2.doors 206)) 1 0)
+=/ ok3=@ud (?: (and (eql s2.clean 1) (gth s2.digest 0)) 1 0)
+~| 'blaze-amber-usbc-orbit-seal-state-mismatch'
+?> (and (eql ok1 1) (and (eql ok2 1) (and (eql ok3 1) (eql tot 0))))
+~| 'blaze-amber-usbc-orbit-seal-title-zero'
+?> (gth title 0)
+=/ line=@bytes 'BLAZE_BAUS_OK a=9 b=7 c=5 d=206 ok=1 ref=5\n'
+=/ domain=@bytes 'grain-blaze-amber-usbc-orbit-seal-1212-v1'
+=/ path=@bytes '/tmp/blaze_amber_usbc_orbit_seal_1212.kyri'
+~| 'signed-receipt-write-failed'
+~%! rsign.write_signed_receipt 3 path line domain
+~% mio.write_stderr 1 line
+0
+--

@@ -1,0 +1,27 @@
+# 20261230.160750-est -- Witness for Bion #1,174 (414/414):
+# Clear-Written Dive Four-Pane Brushstroke Native Client Shell.
+
+let cli = "./tools/.build/grain-ww"
+let rye = "./languages/rye/bin/rye"
+let src = "modules/pond/dive_four_pane_brush_shell.glow"
+let mir = "modules/pond/rye/dive_four_pane_brush_shell.rye"
+let pen = "tools/.build/dive_four_pane_brush_shell_1174_pen"
+let bin = pen + "/dive_four_pane_brush_shell"
+let rcp = "/tmp/dive_four_pane_brush_shell_1174.kyri"
+
+assert (run [cli "tidyup" "check" src]).ok else "tidyup failed"
+assert (run [cli "glow" "lower" src "--check"]).ok else "mirror parity failed"
+let mk = "rm -rf " + pen + " " + rcp + " && mkdir -p " + pen
+assert (run ["sh" "-c" mk]).ok else "mk"
+let b = run [rye "build" mir ("-femit-bin=" + bin)]
+assert b.ok else ("build failed: " + b.err + b.out)
+let r = run [bin]
+assert r.ok else ("run failed: " + r.err + r.out)
+let out = r.out + r.err
+let want = "DIVE_DPNE_OK a=4 b=12 c=24 d=60 ok=1 ref=5"
+assert (out contains want) else ("bad out: " + out)
+let chk = "test -s " + rcp + " && grep -q 'sig ' " + rcp
+assert (run ["sh" "-c" chk]).ok else "missing signed receipt"
+assert (run ["rm" "-f" rcp]).ok else "rm receipt"
+let msg = "GREEN: dive_four_pane_brush_shell -- #1,174 (414/414!) OK!"
+say msg

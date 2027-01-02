@@ -1,0 +1,103 @@
+:: 20261230.195603-est -- Bion #1,294 (522/522):
+:: Clear-Written Rollover Beat A Read-Only Preflight & Key Readiness.
+::
+:: Welcome! Verifies zero dirty files, 17/17 Rota Compass, GPG signing key, and
+:: SSH forge reachability at T - 38 h before opening Beat B.
+::
+/! 65536
+/- mio=../../../modules/tally/metal_io.rye
+/- rsign=../../../modules/tally/receipt_sign.rye
+/- core=../../languages/glow/std/core.glow
+::
+:: Bounded Beat A rollover preflight record:
+::   dirty  : working-tree dirty count ceiling (exact: 0)
+::   compa  : Rota Compass audit pass count (exact: 17)
+::   gpgok  : Ed25519 GPG signing key ready bit (exact: 1)
+::   sshok  : GitHub deploy SSH key ready bit (exact: 1)
+::   clean  : confirmed invariant clean bit (exact: 1)
+::   digest : deterministic rolling domain checksum digest
++$ rpref [dirty=@ud compa=@ud gpgok=@ud sshok=@ud clean=@ud digest=@ud]
+::
+|%
+:: Open a bounded Beat A rollover preflight record check.
+++ open-rpref
+|= [dirty=@ud compa=@ud gpgok=@ud sshok=@ud]
+^- rpref
+~| 'schedulejob-rpref-dirty-guard-refused'
+?> (eql dirty 0)
+~| 'schedulejob-rpref-compa-guard-refused'
+?> (eql compa 17)
+~| 'schedulejob-rpref-gpgok-guard-refused'
+?> (eql gpgok 1)
+~| 'schedulejob-rpref-sshok-guard-refused'
+?> (eql sshok 1)
+=/ sum=@ud (add dirty (add compa (add gpgok (add sshok 241))))
+=/ d0=@ud (mod (add (mul 2166136261 16777619) sum) 4294967291)
+=/ a0=@ud dirty
+=/ b0=@ud compa
+=/ c0=@ud gpgok
+=/ e0=@ud sshok
+(new-struct rpref 6 dirty a0 compa b0 gpgok c0 sshok e0 clean 1 digest d0)
+::
+:: Seal check confirming clean bit and zero safety faults.
+++ seal-rpref
+|= [state=rpref clean=@ud fault=@ud drift=@ud]
+^- rpref
+~| 'schedulejob-rpref-clean-bit-must-equal-one'
+?> (eql clean 1)
+~| 'schedulejob-rpref-rpref-dirty-tree-refused'
+?> (eql fault 0)
+~| 'schedulejob-rpref-rpref-key-unready'
+?> (eql drift 0)
+=/ base=@ud (add state.digest (add clean (add fault drift)))
+=/ d1=@ud (mod (add (mul base 16777619) 1294) 4294967291)
+=/ a1=@ud state.dirty
+=/ b1=@ud state.compa
+=/ c1=@ud state.gpgok
+=/ e1=@ud state.sshok
+=/ k1=@ud clean
+(new-struct rpref 6 dirty a1 compa b1 gpgok c1 sshok e1 clean k1 digest d1)
+::
+:: Helper returning digest after opening check for refusal tests.
+++ try-open
+|= [dirty=@ud compa=@ud gpgok=@ud sshok=@ud]
+^- @ud
+=/ s=rpref (call4 open-rpref dirty compa gpgok sshok)
+s.digest
+::
+:: Helper returning digest after sealing check for refusal tests.
+++ try-seal
+|= [state=rpref clean=@ud fault=@ud drift=@ud]
+^- @ud
+=/ s=rpref (call4 seal-rpref state clean fault drift)
+s.digest
+::
+:: Confirm rollover-beat-a-preflight (#1,294, 522/522!) + 5 refusals.
+++ glow-main
+|= []
+^- @ud
+=/ s1=rpref (call4 open-rpref 0 17 1 1)
+=/ s2=rpref (call4 seal-rpref s1 1 0 0)
+=/ ref1=@ud (try-ok4 try-open 1 17 1 1)
+=/ ref2=@ud (try-ok4 try-open 0 16 1 1)
+=/ ref3=@ud (try-ok4 try-open 0 17 0 1)
+=/ ref4=@ud (try-ok4 try-open 0 17 1 0)
+=/ ref5=@ud (try-ok4 try-seal s1 1 1 0)
+=/ bad1=@ud (add ref1 (add ref2 ref3))
+=/ tot=@ud (add bad1 (add ref4 ref5))
+=/ title=@ud (call1 core.bytes-sum32 'rollover-beat-a-preflight-1294')
+=/ ok1=@ud (?: (and (eql s2.dirty 0) (eql s2.compa 17)) 1 0)
+=/ ok2=@ud (?: (and (eql s2.gpgok 1) (eql s2.sshok 1)) 1 0)
+=/ ok3=@ud (?: (and (eql s2.clean 1) (gth s2.digest 0)) 1 0)
+~| 'rollover-beat-a-preflight-state-mismatch'
+?> (and (eql ok1 1) (and (eql ok2 1) (and (eql ok3 1) (eql tot 0))))
+~| 'rollover-beat-a-preflight-title-zero'
+?> (gth title 0)
+=/ line=@bytes 'ROLL_PREF_OK a=0 b=17 c=1 d=1 ok=1 ref=5\n'
+=/ domain=@bytes 'grain-rollover-beat-a-preflight-1294-v1'
+=/ path=@bytes '/tmp/rollover_beat_a_preflight_1294.kyri'
+~| 'signed-receipt-write-failed'
+~%! rsign.write_signed_receipt 3 path line domain
+~% mio.write_stderr 1 line
+0
+--

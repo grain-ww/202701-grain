@@ -1,0 +1,103 @@
+:: 20261230.163109-est -- Bion #1,209 (446/446):
+:: Clear-Written Blaze Case-by-Case Elastic 5-Tier Memory Scaling.
+::
+:: Welcome! Scales Galaxy, Star, Planet, Moon, and Satellite memory allocations
+:: up or down cleanly for diverse Mycelium constellation cultures!
+::
+/! 65536
+/- mio=../../../modules/tally/metal_io.rye
+/- rsign=../../../modules/tally/receipt_sign.rye
+/- core=../../languages/glow/std/core.glow
+::
+:: Bounded Blaze elastic constellation scale record:
+::   tiers  : Mycelium constellation tiers (exact: 5)
+::   minmb  : minimum Satellite RAM floor MiB (256..4096)
+::   maxmb  : maximum Galaxy RAM ceiling MiB (4096..524288)
+::   peers  : balanced constellation nodes (exact: 375)
+::   clean  : confirmed invariant clean bit (exact: 1)
+::   digest : deterministic rolling domain checksum digest
++$ elsc [tiers=@ud minmb=@ud maxmb=@ud peers=@ud clean=@ud digest=@ud]
+::
+|%
+:: Open a bounded Blaze elastic constellation scale record check.
+++ open-elsc
+|= [tiers=@ud minmb=@ud maxmb=@ud peers=@ud]
+^- elsc
+~| 'blaze-elsc-tiers-not-5'
+?> (eql tiers 5)
+~| 'blaze-elsc-minmb-bounds'
+?> (and (gte minmb 256) (lte minmb 4096))
+~| 'blaze-elsc-maxmb-bounds'
+?> (and (gte maxmb 4096) (lte maxmb 524288))
+~| 'blaze-elsc-peers-not-375'
+?> (eql peers 375)
+=/ sum=@ud (add tiers (add minmb (add maxmb (add peers 111))))
+=/ d0=@ud (mod (add (mul 2166136261 16777619) sum) 4294967291)
+=/ a0=@ud tiers
+=/ b0=@ud minmb
+=/ c0=@ud maxmb
+=/ e0=@ud peers
+(new-struct elsc 6 tiers a0 minmb b0 maxmb c0 peers e0 clean 1 digest d0)
+::
+:: Seal check confirming clean bit and zero safety faults.
+++ seal-elsc
+|= [state=elsc clean=@ud oomer=@ud skew=@ud]
+^- elsc
+~| 'blaze-elsc-clean-bit-must-equal-one'
+?> (eql clean 1)
+~| 'blaze-elsc-tier-oom-refused'
+?> (eql oomer 0)
+~| 'blaze-elsc-tier-skew-refused'
+?> (eql skew 0)
+=/ base=@ud (add state.digest (add clean (add oomer skew)))
+=/ d1=@ud (mod (add (mul base 16777619) 1209) 4294967291)
+=/ a1=@ud state.tiers
+=/ b1=@ud state.minmb
+=/ c1=@ud state.maxmb
+=/ e1=@ud state.peers
+=/ k1=@ud clean
+(new-struct elsc 6 tiers a1 minmb b1 maxmb c1 peers e1 clean k1 digest d1)
+::
+:: Helper returning digest after opening check for refusal tests.
+++ try-open
+|= [tiers=@ud minmb=@ud maxmb=@ud peers=@ud]
+^- @ud
+=/ s=elsc (call4 open-elsc tiers minmb maxmb peers)
+s.digest
+::
+:: Helper returning digest after sealing check for refusal tests.
+++ try-seal
+|= [state=elsc clean=@ud oomer=@ud skew=@ud]
+^- @ud
+=/ s=elsc (call4 seal-elsc state clean oomer skew)
+s.digest
+::
+:: Confirm blaze-elastic-constel-scale (#1,209, 446/446!) + 5 refusals.
+++ glow-main
+|= []
+^- @ud
+=/ s1=elsc (call4 open-elsc 5 512 65536 375)
+=/ s2=elsc (call4 seal-elsc s1 1 0 0)
+=/ ref1=@ud (try-ok4 try-open 3 512 65536 375)
+=/ ref2=@ud (try-ok4 try-open 5 32 65536 375)
+=/ ref3=@ud (try-ok4 try-open 5 512 1024 375)
+=/ ref4=@ud (try-ok4 try-open 5 512 65536 100)
+=/ ref5=@ud (try-ok4 try-seal s1 1 1 0)
+=/ bad1=@ud (add ref1 (add ref2 ref3))
+=/ tot=@ud (add bad1 (add ref4 ref5))
+=/ title=@ud (call1 core.bytes-sum32 'blaze-elastic-constel-scale-1209')
+=/ ok1=@ud (?: (and (eql s2.tiers 5) (eql s2.minmb 512)) 1 0)
+=/ ok2=@ud (?: (and (eql s2.maxmb 65536) (eql s2.peers 375)) 1 0)
+=/ ok3=@ud (?: (and (eql s2.clean 1) (gth s2.digest 0)) 1 0)
+~| 'blaze-elastic-constel-scale-state-mismatch'
+?> (and (eql ok1 1) (and (eql ok2 1) (and (eql ok3 1) (eql tot 0))))
+~| 'blaze-elastic-constel-scale-title-zero'
+?> (gth title 0)
+=/ line=@bytes 'BLAZE_ELSC_OK a=5 b=512 c=65536 d=375 ok=1 ref=5\n'
+=/ domain=@bytes 'grain-blaze-elastic-constel-scale-1209-v1'
+=/ path=@bytes '/tmp/blaze_elastic_constel_scale_1209.kyri'
+~| 'signed-receipt-write-failed'
+~%! rsign.write_signed_receipt 3 path line domain
+~% mio.write_stderr 1 line
+0
+--

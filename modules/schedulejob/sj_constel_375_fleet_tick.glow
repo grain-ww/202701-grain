@@ -1,0 +1,103 @@
+:: 20261230.195936-est -- Bion #1,308 (535/535):
+:: Clear-Written 375-Node Mycelium Constellation Synchronized Cadences.
+::
+:: Welcome! Coordinates Galaxy->Star->Planet->Moon->Satellite schedulejob ticks
+:: across all 375 peers with bounded jitter and deterministic quorum.
+::
+/! 65536
+/- mio=../../../modules/tally/metal_io.rye
+/- rsign=../../../modules/tally/receipt_sign.rye
+/- core=../../languages/glow/std/core.glow
+::
+:: Bounded 375-peer constellation schedulejob record:
+::   peers  : full Mycelium constellation node count (exact: 375)
+::   tiers  : constellation hierarchy tiers (exact: 5)
+::   jitter : maximum bounded cross-peer skew ms (<= 250)
+::   quorum : signed schedule agreement quorum bit (exact: 1)
+::   clean  : confirmed invariant clean bit (exact: 1)
+::   digest : deterministic rolling domain checksum digest
++$ sifle [peers=@ud tiers=@ud jitter=@ud quorum=@ud clean=@ud digest=@ud]
+::
+|%
+:: Open a bounded 375-peer constellation schedulejob record check.
+++ open-sifle
+|= [peers=@ud tiers=@ud jitter=@ud quorum=@ud]
+^- sifle
+~| 'schedulejob-sifle-peers-guard-refused'
+?> (eql peers 375)
+~| 'schedulejob-sifle-tiers-guard-refused'
+?> (eql tiers 5)
+~| 'schedulejob-sifle-jitter-guard-refused'
+?> (lte jitter 250)
+~| 'schedulejob-sifle-quorum-guard-refused'
+?> (eql quorum 1)
+=/ sum=@ud (add peers (add tiers (add jitter (add quorum 260))))
+=/ d0=@ud (mod (add (mul 2166136261 16777619) sum) 4294967291)
+=/ a0=@ud peers
+=/ b0=@ud tiers
+=/ c0=@ud jitter
+=/ e0=@ud quorum
+(new-struct sifle 6 peers a0 tiers b0 jitter c0 quorum e0 clean 1 digest d0)
+::
+:: Seal check confirming clean bit and zero safety faults.
+++ seal-sifle
+|= [state=sifle clean=@ud fault=@ud drift=@ud]
+^- sifle
+~| 'schedulejob-sifle-clean-bit-must-equal-one'
+?> (eql clean 1)
+~| 'schedulejob-sifle-sifle-peer-count-drift'
+?> (eql fault 0)
+~| 'schedulejob-sifle-sifle-jitter-overrun'
+?> (eql drift 0)
+=/ base=@ud (add state.digest (add clean (add fault drift)))
+=/ d1=@ud (mod (add (mul base 16777619) 1308) 4294967291)
+=/ a1=@ud state.peers
+=/ b1=@ud state.tiers
+=/ c1=@ud state.jitter
+=/ e1=@ud state.quorum
+=/ k1=@ud clean
+(new-struct sifle 6 peers a1 tiers b1 jitter c1 quorum e1 clean k1 digest d1)
+::
+:: Helper returning digest after opening check for refusal tests.
+++ try-open
+|= [peers=@ud tiers=@ud jitter=@ud quorum=@ud]
+^- @ud
+=/ s=sifle (call4 open-sifle peers tiers jitter quorum)
+s.digest
+::
+:: Helper returning digest after sealing check for refusal tests.
+++ try-seal
+|= [state=sifle clean=@ud fault=@ud drift=@ud]
+^- @ud
+=/ s=sifle (call4 seal-sifle state clean fault drift)
+s.digest
+::
+:: Confirm sj-constel-375-fleet-tick (#1,308, 535/535!) + 5 refusals.
+++ glow-main
+|= []
+^- @ud
+=/ s1=sifle (call4 open-sifle 375 5 40 1)
+=/ s2=sifle (call4 seal-sifle s1 1 0 0)
+=/ ref1=@ud (try-ok4 try-open 374 5 40 1)
+=/ ref2=@ud (try-ok4 try-open 375 4 40 1)
+=/ ref3=@ud (try-ok4 try-open 375 5 300 1)
+=/ ref4=@ud (try-ok4 try-open 375 5 40 0)
+=/ ref5=@ud (try-ok4 try-seal s1 1 1 0)
+=/ bad1=@ud (add ref1 (add ref2 ref3))
+=/ tot=@ud (add bad1 (add ref4 ref5))
+=/ title=@ud (call1 core.bytes-sum32 'sj-constel-375-fleet-tick-1308')
+=/ ok1=@ud (?: (and (eql s2.peers 375) (eql s2.tiers 5)) 1 0)
+=/ ok2=@ud (?: (and (eql s2.jitter 40) (eql s2.quorum 1)) 1 0)
+=/ ok3=@ud (?: (and (eql s2.clean 1) (gth s2.digest 0)) 1 0)
+~| 'sj-constel-375-fleet-tick-state-mismatch'
+?> (and (eql ok1 1) (and (eql ok2 1) (and (eql ok3 1) (eql tot 0))))
+~| 'sj-constel-375-fleet-tick-title-zero'
+?> (gth title 0)
+=/ line=@bytes 'SJ_FLT_OK a=375 b=5 c=40 d=1 ok=1 ref=5\n'
+=/ domain=@bytes 'grain-sj-constel-375-fleet-tick-1308-v1'
+=/ path=@bytes '/tmp/sj_constel_375_fleet_tick_1308.kyri'
+~| 'signed-receipt-write-failed'
+~%! rsign.write_signed_receipt 3 path line domain
+~% mio.write_stderr 1 line
+0
+--

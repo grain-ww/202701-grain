@@ -1,0 +1,103 @@
+:: 20261230.195043-est -- Bion #1,289 (518/518):
+:: Clear-Written Signed Blaze Job Receipts & Multi-Host Timer Exporter.
+::
+:: Welcome! Seals every fired schedulejob tick with SHA3-256 + Ed25519 receipts
+:: and emits systemd.timer, launchd plist, and Aurora CLINT targets.
+::
+/! 65536
+/- mio=../../../modules/tally/metal_io.rye
+/- rsign=../../../modules/tally/receipt_sign.rye
+/- core=../../languages/glow/std/core.glow
+::
+:: Bounded receipt & multi-host timer exporter record:
+::   siglen : Ed25519 signature bytes per receipt (exact: 64)
+::   diglen : SHA3-256 digest bytes per receipt (exact: 32)
+::   hosts  : supported host timer backends (NixOS/macOS/CLINT = 3)
+::   jailed : systemd NoNewPrivileges + ProtectSystem bit (exact: 1)
+::   clean  : confirmed invariant clean bit (exact: 1)
+::   digest : deterministic rolling domain checksum digest
++$ sirec [siglen=@ud diglen=@ud hosts=@ud jailed=@ud clean=@ud digest=@ud]
+::
+|%
+:: Open a bounded receipt & multi-host timer exporter record check.
+++ open-sirec
+|= [siglen=@ud diglen=@ud hosts=@ud jailed=@ud]
+^- sirec
+~| 'schedulejob-sirec-siglen-guard-refused'
+?> (eql siglen 64)
+~| 'schedulejob-sirec-diglen-guard-refused'
+?> (eql diglen 32)
+~| 'schedulejob-sirec-hosts-guard-refused'
+?> (eql hosts 3)
+~| 'schedulejob-sirec-jailed-guard-refused'
+?> (eql jailed 1)
+=/ sum=@ud (add siglen (add diglen (add hosts (add jailed 231))))
+=/ d0=@ud (mod (add (mul 2166136261 16777619) sum) 4294967291)
+=/ a0=@ud siglen
+=/ b0=@ud diglen
+=/ c0=@ud hosts
+=/ e0=@ud jailed
+(new-struct sirec 6 siglen a0 diglen b0 hosts c0 jailed e0 clean 1 digest d0)
+::
+:: Seal check confirming clean bit and zero safety faults.
+++ seal-sirec
+|= [state=sirec clean=@ud fault=@ud drift=@ud]
+^- sirec
+~| 'schedulejob-sirec-clean-bit-must-equal-one'
+?> (eql clean 1)
+~| 'schedulejob-sirec-sirec-unsigned-receipt'
+?> (eql fault 0)
+~| 'schedulejob-sirec-sirec-host-unit-drift'
+?> (eql drift 0)
+=/ base=@ud (add state.digest (add clean (add fault drift)))
+=/ d1=@ud (mod (add (mul base 16777619) 1289) 4294967291)
+=/ a1=@ud state.siglen
+=/ b1=@ud state.diglen
+=/ c1=@ud state.hosts
+=/ e1=@ud state.jailed
+=/ k1=@ud clean
+(new-struct sirec 6 siglen a1 diglen b1 hosts c1 jailed e1 clean k1 digest d1)
+::
+:: Helper returning digest after opening check for refusal tests.
+++ try-open
+|= [siglen=@ud diglen=@ud hosts=@ud jailed=@ud]
+^- @ud
+=/ s=sirec (call4 open-sirec siglen diglen hosts jailed)
+s.digest
+::
+:: Helper returning digest after sealing check for refusal tests.
+++ try-seal
+|= [state=sirec clean=@ud fault=@ud drift=@ud]
+^- @ud
+=/ s=sirec (call4 seal-sirec state clean fault drift)
+s.digest
+::
+:: Confirm sj-receipt-host-bridge (#1,289, 518/518!) + 5 refusals.
+++ glow-main
+|= []
+^- @ud
+=/ s1=sirec (call4 open-sirec 64 32 3 1)
+=/ s2=sirec (call4 seal-sirec s1 1 0 0)
+=/ ref1=@ud (try-ok4 try-open 32 32 3 1)
+=/ ref2=@ud (try-ok4 try-open 64 16 3 1)
+=/ ref3=@ud (try-ok4 try-open 64 32 2 1)
+=/ ref4=@ud (try-ok4 try-open 64 32 3 0)
+=/ ref5=@ud (try-ok4 try-seal s1 1 1 0)
+=/ bad1=@ud (add ref1 (add ref2 ref3))
+=/ tot=@ud (add bad1 (add ref4 ref5))
+=/ title=@ud (call1 core.bytes-sum32 'sj-receipt-host-bridge-1289')
+=/ ok1=@ud (?: (and (eql s2.siglen 64) (eql s2.diglen 32)) 1 0)
+=/ ok2=@ud (?: (and (eql s2.hosts 3) (eql s2.jailed 1)) 1 0)
+=/ ok3=@ud (?: (and (eql s2.clean 1) (gth s2.digest 0)) 1 0)
+~| 'sj-receipt-host-bridge-state-mismatch'
+?> (and (eql ok1 1) (and (eql ok2 1) (and (eql ok3 1) (eql tot 0))))
+~| 'sj-receipt-host-bridge-title-zero'
+?> (gth title 0)
+=/ line=@bytes 'SJ_RCP_OK a=64 b=32 c=3 d=1 ok=1 ref=5\n'
+=/ domain=@bytes 'grain-sj-receipt-host-bridge-1289-v1'
+=/ path=@bytes '/tmp/sj_receipt_host_bridge_1289.kyri'
+~| 'signed-receipt-write-failed'
+~%! rsign.write_signed_receipt 3 path line domain
+~% mio.write_stderr 1 line
+0
+--

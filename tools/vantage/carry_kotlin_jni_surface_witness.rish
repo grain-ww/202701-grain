@@ -1,0 +1,27 @@
+# 20261230.163346-est -- Witness for Bion #1,214 (450/450):
+# Clear-Written Carry Kotlin GrapheneOS/Android JNI & 450/450 Mirror-Rye!
+
+let cli = "./tools/.build/grain-ww"
+let rye = "./languages/rye/bin/rye"
+let src = "modules/vantage/carry_kotlin_jni_surface.glow"
+let mir = "modules/vantage/rye/carry_kotlin_jni_surface.rye"
+let pen = "tools/.build/carry_kotlin_jni_surface_1214_pen"
+let bin = pen + "/carry_kotlin_jni_surface"
+let rcp = "/tmp/carry_kotlin_jni_surface_1214.kyri"
+
+assert (run [cli "tidyup" "check" src]).ok else "tidyup failed"
+assert (run [cli "glow" "lower" src "--check"]).ok else "mirror parity failed"
+let mk = "rm -rf " + pen + " " + rcp + " && mkdir -p " + pen
+assert (run ["sh" "-c" mk]).ok else "mk"
+let b = run [rye "build" mir ("-femit-bin=" + bin)]
+assert b.ok else ("build failed: " + b.err + b.out)
+let r = run [bin]
+assert r.ok else ("run failed: " + r.err + r.out)
+let out = r.out + r.err
+let want = "CARRY_KJNI_OK a=35 b=450 c=60 d=0 ok=1 ref=5"
+assert (out contains want) else ("bad out: " + out)
+let chk = "test -s " + rcp + " && grep -q 'sig ' " + rcp
+assert (run ["sh" "-c" chk]).ok else "missing signed receipt"
+assert (run ["rm" "-f" rcp]).ok else "rm receipt"
+let msg = "GREEN: carry_kotlin_jni_surface -- #1,214 (450/450!) OK!"
+say msg

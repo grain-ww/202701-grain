@@ -1,0 +1,24 @@
+# 20261230.163141-est -- Witness for BION #1,213 (Orbit 8 Live Metal Gate):
+# Zero-`-lc` Blaze Dharma FS Beyond POSIX & Amber/Amphora USB-C Gate.
+
+let rye = "./languages/rye/bin/rye"
+let src = "modules/blaze/blaze_amber_usbc_orbit_gate.rye"
+let pen = "tools/.build/blaze_amber_usbc_orbit_gate_1213_pen"
+let bin = pen + "/blaze_amber_usbc_orbit_gate"
+let rcp = "/tmp/blaze_amber_usbc_orbit_gate_1213.kyri"
+
+let mk = "rm -rf " + pen + " " + rcp + " && mkdir -p " + pen
+assert (run ["sh" "-c" mk]).ok else "mk"
+let b = run [rye "build" src ("-femit-bin=" + bin)]
+assert b.ok else ("build failed: " + b.err + b.out)
+let r = run [bin]
+assert r.ok else ("run failed: " + r.err + r.out)
+let out = r.out + r.err
+let want = "BLAZE_AMBER_USBC_GATE_OK bion=1213 twins=449 langs=7 tiers=5 zero=1 det=1"
+assert (out contains want) else ("bad out: " + out)
+
+let chk = "test -s " + rcp + " && grep -q 'sig ' " + rcp
+assert (run ["sh" "-c" chk]).ok else "missing signed receipt"
+assert (run ["rm" "-f" rcp]).ok else "rm receipt"
+let msg = "GREEN: blaze_amber_usbc_orbit_gate -- #1,213 (1,389 Conf!) OK!"
+say msg

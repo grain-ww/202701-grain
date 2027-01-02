@@ -1,0 +1,24 @@
+# 20261230.163444-est -- Witness for BION #1,223 (Orbit 9 Live Metal Gate):
+# Quest 3 Capstone Zero-`-lc` Kotlin Carry/Mobile APK & Field Kit Gate.
+
+let rye = "./languages/rye/bin/rye"
+let src = "modules/vantage/carry_quest3_capstone_gate.rye"
+let pen = "tools/.build/carry_quest3_capstone_gate_1223_pen"
+let bin = pen + "/carry_quest3_capstone_gate"
+let rcp = "/tmp/carry_quest3_capstone_gate_1223.kyri"
+
+let mk = "rm -rf " + pen + " " + rcp + " && mkdir -p " + pen
+assert (run ["sh" "-c" mk]).ok else "mk"
+let b = run [rye "build" src ("-femit-bin=" + bin)]
+assert b.ok else ("build failed: " + b.err + b.out)
+let r = run [bin]
+assert r.ok else ("run failed: " + r.err + r.out)
+let out = r.out + r.err
+let want = "CARRY_QUEST3_GATE_OK bion=1223 twins=458 sdk=35 hosts=2 zero=1 det=1"
+assert (out contains want) else ("bad out: " + out)
+
+let chk = "test -s " + rcp + " && grep -q 'sig ' " + rcp
+assert (run ["sh" "-c" chk]).ok else "missing signed receipt"
+assert (run ["rm" "-f" rcp]).ok else "rm receipt"
+let msg = "GREEN: carry_quest3_capstone_gate -- #1,223 (1,399 Conf!) OK!"
+say msg

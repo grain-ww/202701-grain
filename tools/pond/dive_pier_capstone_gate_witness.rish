@@ -1,0 +1,21 @@
+# 20261230.212803-est -- Witness for Bion #1,343 (Quest 7 Capstone Live Metal Gate):
+# Zero-`-lc` Live Dive Pier, Conifer, Brushstroke, & 566/566 Mirror-Rye Gate.
+
+let rye = "./languages/rye/bin/rye"
+let src = "modules/pond/dive_pier_capstone_gate.rye"
+let pen = "tools/.build/dive_pier_capstone_gate_1343_pen"
+let bin = pen + "/dive_pier_capstone_gate"
+let rcp = "/tmp/dive_pier_capstone_gate_1343.kyri"
+
+let mk = "rm -rf " + pen + " " + rcp + " && mkdir -p " + pen
+assert (run ["sh" "-c" mk]).ok else "mk"
+let b = run [rye "build" src ("-femit-bin=" + bin)]
+assert b.ok else ("build failed: " + b.err + b.out)
+let r = run [bin]
+assert r.ok else ("run failed: " + r.err + r.out)
+let out = r.out + r.err
+assert (out contains "DIVE_PIER_CAPSTONE_GATE_1343_OK pillars=9 ref=3") else ("bad out: " + out)
+let chk = "test -s " + rcp + " && grep -q 'sig ' " + rcp
+assert (run ["sh" "-c" chk]).ok else "missing signed receipt"
+assert (run ["rm" "-f" rcp]).ok else "rm receipt"
+say "GREEN: dive_pier_capstone_gate -- #1,343 Quest 7 Capstone Gate OK!"
